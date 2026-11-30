@@ -8609,17 +8609,19 @@ textarea:focus {
     width: 100% !important;
   }
 
-  /* Fill full vertical screen height evenly and stretch the 6 cards equally without excess dead space */
+  /* Allow natural touch scrolling on mobile dashboard so user can scroll down and explore all bottom options */
   .dashboard-pane.mobile-app-home-view,
   .dashboard-view.mobile-app-home-view {
-    height: calc(100dvh - 64px - env(safe-area-inset-bottom, 0px)) !important;
-    max-height: calc(100dvh - 64px - env(safe-area-inset-bottom, 0px)) !important;
     min-height: calc(100dvh - 64px - env(safe-area-inset-bottom, 0px)) !important;
-    overflow: hidden !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch !important;
     display: flex !important;
     flex-direction: column !important;
     justify-content: flex-start !important;
-    padding-bottom: 0 !important;
+    padding-bottom: calc(95px + env(safe-area-inset-bottom, 0px)) !important;
     margin-bottom: 0 !important;
     width: 100% !important;
     box-sizing: border-box !important;
@@ -8710,25 +8712,25 @@ textarea:focus {
 
   /* 2. Six Prominent Touch Boxes (Full frame fit, rich proportions, captions visible) */
   .mobile-app-grid-6 {
-    flex: 1 1 0% !important;
+    flex: 0 0 auto !important;
     display: grid !important;
     grid-template-columns: repeat(2, 1fr) !important;
-    grid-template-rows: repeat(3, 1fr) !important;
-    gap: 8px !important;
-    padding: 6px 12px 10px 12px !important;
+    grid-template-rows: auto !important;
+    gap: 10px !important;
+    padding: 8px 12px 20px 12px !important;
     margin-top: 0 !important;
     position: relative !important;
     z-index: 10 !important;
     margin-bottom: 0 !important;
     width: 100% !important;
-    height: 100% !important;
-    min-height: 0 !important;
+    height: auto !important;
+    min-height: auto !important;
     box-sizing: border-box !important;
   }
 
   .mobile-app-card {
-    height: 100% !important;
-    min-height: 0 !important;
+    min-height: 84px !important;
+    height: auto !important;
     background: #ffffff !important;
     border: 1.5px solid #cbd5e1 !important;
     border-radius: 16px !important;

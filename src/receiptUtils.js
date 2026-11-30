@@ -13,11 +13,16 @@ export const getTodayISTString = () => {
 
 export const cleanDateOnly = (d) => {
   if (!d) return getTodayISTString();
-  const s = String(d).trim();
+  let s = String(d).trim();
 
-  // If string contains 1899 (Google Sheets time-only epoch artifact), return today's clean date
-  if (s.includes("1899")) {
+  // If string contains 1899 (Google Sheets time-only epoch artifact) or 0000, return today's clean date
+  if (s.includes("1899") || s.includes("0000") || s === "0") {
     return getTodayISTString();
+  }
+
+  // If string contains year 2000 artifact (e.g. 26/11/2000 or 2000-11-26), correct to current year 2026
+  if (s.includes("2000")) {
+    s = s.replace(/2000/g, "2026");
   }
 
   // Already clean DD/MM/YYYY or DD-MM-YYYY
@@ -25,14 +30,16 @@ export const cleanDateOnly = (d) => {
   if (dmyMatch) {
     const day = String(dmyMatch[1]).padStart(2, '0');
     const month = String(dmyMatch[2]).padStart(2, '0');
-    const year = dmyMatch[3];
+    let year = dmyMatch[3];
+    if (year === "2000" || parseInt(year, 10) < 2024) year = "2026";
     return `${day}/${month}/${year}`;
   }
 
   // YYYY-MM-DD or YYYY/MM/DD
   const ymdMatch = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
   if (ymdMatch) {
-    const year = ymdMatch[1];
+    let year = ymdMatch[1];
+    if (year === "2000" || parseInt(year, 10) < 2024) year = "2026";
     const month = String(ymdMatch[2]).padStart(2, '0');
     const day = String(ymdMatch[3]).padStart(2, '0');
     return `${day}/${month}/${year}`;
@@ -41,12 +48,18 @@ export const cleanDateOnly = (d) => {
   if (s.includes("GMT") || s.includes("T") || s.length > 10) {
     const parsed = new Date(s);
     if (!isNaN(parsed.getTime()) && parsed.getFullYear() > 1900) {
-      const year = parsed.getFullYear();
+      let year = parsed.getFullYear();
+      if (year === 2000 || year < 2024) year = 2026;
       const month = String(parsed.getMonth() + 1).padStart(2, '0');
       const day = String(parsed.getDate()).padStart(2, '0');
       return `${day}/${month}/${year}`;
     }
   }
+
+  if (s.match(/[-/]00$/)) {
+    s = s.replace(/[-/]00$/, "/2026");
+  }
+
   return s.length > 10 ? s.slice(0, 10) : s;
 };
 

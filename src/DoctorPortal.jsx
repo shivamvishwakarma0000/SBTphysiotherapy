@@ -6926,11 +6926,11 @@ _(Saved in patient clinic records)_`;
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "10px", marginTop: "10px" }}>
                     <div style={{ background: "#ffffff", padding: "10px 12px", borderRadius: "8px", border: "1px solid #86efac" }}>
                       <span style={{ fontSize: "11px", color: "#15803d", fontWeight: "700", display: "block" }}>TREATMENT START</span>
-                      <strong style={{ fontSize: "13.5px", color: "#0f172a" }}>{selectedPatient.dailyCourseStartDate || selectedPatient.registrationDate || patientVisits[patientVisits.length - 1]?.date || "Day 1"}</strong>
+                      <strong style={{ fontSize: "13.5px", color: "#0f172a" }}>{cleanDateOnly(selectedPatient.dailyCourseStartDate || selectedPatient.registrationDate || patientVisits[patientVisits.length - 1]?.date)}</strong>
                     </div>
                     <div style={{ background: "#ffffff", padding: "10px 12px", borderRadius: "8px", border: "1px solid #86efac" }}>
                       <span style={{ fontSize: "11px", color: "#15803d", fontWeight: "700", display: "block" }}>TREATMENT COMPLETED</span>
-                      <strong style={{ fontSize: "13.5px", color: "#0f172a" }}>{selectedPatient.treatmentCompletedDate || selectedPatient.dailyCourseEndDate || patientVisits[0]?.date || "Completed"}</strong>
+                      <strong style={{ fontSize: "13.5px", color: "#0f172a" }}>{cleanDateOnly(selectedPatient.treatmentCompletedDate || selectedPatient.dailyCourseEndDate || patientVisits[0]?.date)}</strong>
                     </div>
                     <div style={{ background: "#ffffff", padding: "10px 12px", borderRadius: "8px", border: "1px solid #86efac" }}>
                       <span style={{ fontSize: "11px", color: "#15803d", fontWeight: "700", display: "block" }}>RECOVERY CONDITION</span>

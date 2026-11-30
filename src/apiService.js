@@ -429,8 +429,8 @@ export async function restoreFromGoogleSheets() {
             firstVisitReason: rp.firstVisitReason || "Physiotherapy Consultation",
             status: patientStatus,
             totalVisits: Number(rp.totalVisits) || 0,
-            registrationDate: rp.registrationDate ? String(rp.registrationDate).slice(0, 10) : new Date().toISOString().slice(0, 10),
-            lastVisitDate: rp.lastVisitDate ? String(rp.lastVisitDate).slice(0, 10) : (rp.registrationDate ? String(rp.registrationDate).slice(0, 10) : new Date().toISOString().slice(0, 10))
+            registrationDate: rp.registrationDate ? String(rp.registrationDate).replace(/2000/g, "2026").slice(0, 10) : new Date().toISOString().slice(0, 10),
+            lastVisitDate: rp.lastVisitDate ? String(rp.lastVisitDate).replace(/2000/g, "2026").slice(0, 10) : (rp.registrationDate ? String(rp.registrationDate).replace(/2000/g, "2026").slice(0, 10) : new Date().toISOString().slice(0, 10))
           };
 
           if (cleanId) pMap.set(cleanId, patientObj);

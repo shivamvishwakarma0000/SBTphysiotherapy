@@ -5,6 +5,7 @@ import { CLINIC_LOGO_B64 } from "./pdfAssets";
 import { PatientAvatar } from "./PatientAvatar";
 import ErrorBoundary from "./ErrorBoundary";
 import PatientVisitCalendar from "./PatientVisitCalendar";
+import ClinicLeafletMap, { CLINIC_SHARE_URL, CLINIC_EXACT_LOCATION } from "./ClinicLeafletMap";
 
 export default function PatientPortal({ onClose, themeProps }) {
   const handleToggleTheme = () => {
@@ -2778,8 +2779,30 @@ export default function PatientPortal({ onClose, themeProps }) {
                 <div style={{ fontSize: "11px", fontWeight: "700", color: "#64748b", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: "4px" }}>
                   📍 Clinic / Home Address
                 </div>
-                <div style={{ fontSize: "14px", fontWeight: "700", color: "var(--heading, #0f172a)" }}>
+                <div style={{ fontSize: "14px", fontWeight: "700", color: "var(--heading, #0f172a)", marginBottom: "6px" }}>
                   {patientProfile?.address || "Vindhyachal, Mirzapur"}
+                </div>
+                <a
+                  href={CLINIC_SHARE_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  style={{
+                    display: "block",
+                    background: "#f0f9ff",
+                    border: "1px solid #38bdf8",
+                    borderRadius: "6px",
+                    padding: "6px 8px",
+                    color: "#0369a1",
+                    fontSize: "11.5px",
+                    fontWeight: "700",
+                    textDecoration: "none",
+                    lineHeight: "1.35"
+                  }}
+                >
+                  🏥 Vindhy Clinic: Atal Chauraha (Amravati), Vindhyachal, Mirzapur ↗
+                </a>
+                <div style={{ fontSize: "10.5px", color: "#047857", fontWeight: "700", marginTop: "4px" }}>
+                  👆 Click address above to open and see exact location on Google Maps
                 </div>
               </div>
 
@@ -3214,36 +3237,89 @@ export default function PatientPortal({ onClose, themeProps }) {
       )}
 
       {/* ================================================================= */}
-      {/* QUICK CONTACT CLINIC MODAL */}
+      {/* QUICK CONTACT CLINIC & LOCATION MODAL */}
       {/* ================================================================= */}
       {showContactModal && (
         <div className="patient-submodal-overlay" onClick={() => setShowContactModal(false)}>
-          <div className="patient-submodal-card" onClick={(e) => e.stopPropagation()}>
+          <div className="patient-submodal-card" onClick={(e) => e.stopPropagation()} style={{ maxWidth: "520px", width: "100%", maxHeight: "90vh", overflowY: "auto" }}>
             <div className="submodal-head">
-              <h3>📞 Contact Vindhy Physiotherapy Clinic</h3>
+              <h3>📍 Clinic Location &amp; Contact</h3>
               <button className="submodal-close" onClick={() => setShowContactModal(false)}>✕</button>
             </div>
-            <p style={{ margin: "8px 0 16px", color: "var(--text-secondary, #475569)", fontSize: "13px", lineHeight: "1.5" }}>
-              Dr. Satyam Vishwakarma and our clinical care team are available in Mirzapur/Vindhyachal for clinical consultation and home care support.
-            </p>
-            <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+
+            <div style={{ margin: "10px 0 14px 0", background: "linear-gradient(135deg, rgba(2, 132, 199, 0.08), rgba(16, 185, 129, 0.08))", border: "1.5px solid #0284c7", borderRadius: "12px", padding: "14px" }}>
+              <div style={{ display: "flex", alignItems: "flex-start", gap: "10px", marginBottom: "10px" }}>
+                <span style={{ fontSize: "24px" }}>🏥</span>
+                <div>
+                  <strong style={{ fontSize: "15px", color: "var(--text, #0f172a)", display: "block" }}>
+                    Vindhy Physiotherapy &amp; Rehab Center
+                  </strong>
+                  <span style={{ fontSize: "12.5px", color: "#0284c7", fontWeight: "700", display: "block", marginTop: "2px" }}>
+                    Dr. Satyam Vishwakarma (D.P.T., B.P.T.)
+                  </span>
+                </div>
+              </div>
+
+              {/* Clickable Google Maps Address Link */}
+              <a
+                href={CLINIC_SHARE_URL}
+                target="_blank"
+                rel="noreferrer"
+                style={{
+                  display: "block",
+                  background: "#ffffff",
+                  border: "2px solid #0284c7",
+                  borderRadius: "10px",
+                  padding: "10px 14px",
+                  color: "#0369a1",
+                  textDecoration: "none",
+                  fontWeight: "700",
+                  fontSize: "13px",
+                  lineHeight: "1.45",
+                  boxShadow: "0 2px 8px rgba(2, 132, 199, 0.15)",
+                  transition: "all 0.2s ease"
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "6px" }}>
+                  <span>📍 Atal Chauraha (Amravati), Vindhyachal, Mirzapur, Uttar Pradesh 231001</span>
+                  <span style={{ fontSize: "16px", color: "#0284c7" }}>↗</span>
+                </div>
+              </a>
+
+              {/* Explicit Text Instruction */}
+              <div style={{ marginTop: "6px", fontSize: "12px", color: "#047857", fontWeight: "700", textAlign: "center", display: "flex", alignItems: "center", justifyContent: "center", gap: "5px" }}>
+                <span>👆</span>
+                <span>Click address above to open and see exact location on Google Maps</span>
+              </div>
+
+              {/* Another Interactive Road Map (OpenStreetMap Leaflet Map) */}
+              <div style={{ marginTop: "12px", borderRadius: "10px", overflow: "hidden", border: "1.5px solid #cbd5e1" }}>
+                <div style={{ padding: "6px 10px", background: "#f1f5f9", fontSize: "11.5px", fontWeight: "700", color: "#334155", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                  <span>🗺️ Interactive Clinic Navigation Map</span>
+                  <span style={{ color: "#0284c7", fontSize: "10.5px" }}>Vindhyachal - Mirzapur</span>
+                </div>
+                <ClinicLeafletMap height="180px" autoOpenPopup={true} />
+              </div>
+            </div>
+
+            <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
               <a
                 href={`https://wa.me/919793093316?text=Hello%20Dr.%20Satyam,%20I%20am%20${encodeURIComponent(patientProfile?.name || "Patient")}%20(ID:%20${patientProfile?.patientId || "VPR"}).%20I%20have%20an%20inquiry%20regarding%20my%20physiotherapy.`}
                 target="_blank"
                 rel="noreferrer"
                 className="patient-primary-btn"
-                style={{ background: "#25D366", color: "#fff", textDecoration: "none", textAlign: "center", display: "flex", alignItems: "center", justifyContent: "center", gap: "8px" }}
+                style={{ background: "#25D366", color: "#fff", textDecoration: "none", textAlign: "center", display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", padding: "10px" }}
               >
                 <span>💬</span>
-                <span>Message Doctor on WhatsApp</span>
+                <span>Message Doctor on WhatsApp (+91 9793093316)</span>
               </a>
               <a
                 href="tel:+919793093316"
                 className="patient-secondary-btn"
-                style={{ textDecoration: "none", textAlign: "center", display: "flex", alignItems: "center", justifyContent: "center", gap: "8px" }}
+                style={{ textDecoration: "none", textAlign: "center", display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", padding: "10px" }}
               >
                 <span>📞</span>
-                <span>Call Reception (+91 9793093316)</span>
+                <span>Call Clinic Reception (+91 9793093316)</span>
               </a>
             </div>
           </div>

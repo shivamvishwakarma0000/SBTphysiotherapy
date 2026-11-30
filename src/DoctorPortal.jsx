@@ -536,6 +536,62 @@ export default function DoctorPortal({ onClose, themeProps }) {
     setExpandedVisitIds(prev => ({ ...prev, [vId]: !prev[vId] }));
   };
 
+  // Patient Demographics Editing State
+  const [showEditDemographicsModal, setShowEditDemographicsModal] = useState(false);
+  const [editDemographicsForm, setEditDemographicsForm] = useState({
+    name: "",
+    age: "",
+    gender: "Male",
+    phone: "",
+    altPhone: "",
+    address: "",
+    emergencyContact: "",
+    registrationDate: ""
+  });
+
+  const handleOpenEditDemographics = (patient) => {
+    if (!patient) return;
+    const cleanReg = cleanDateOnly(patient.registrationDate).split("/").reverse().join("-");
+    setEditDemographicsForm({
+      name: patient.name || "",
+      age: patient.age || "",
+      gender: patient.gender || "Male",
+      phone: patient.phone || "",
+      altPhone: patient.altPhone || "",
+      address: patient.address || "Vindhyachal, Mirzapur",
+      emergencyContact: patient.emergencyContact || "",
+      registrationDate: cleanReg.includes("2000") ? cleanReg.replace(/2000/g, "2026") : cleanReg
+    });
+    setShowEditDemographicsModal(true);
+  };
+
+  const handleSaveDemographics = async (e) => {
+    e.preventDefault();
+    if (!selectedPatient) return;
+    try {
+      let regDate = editDemographicsForm.registrationDate ? editDemographicsForm.registrationDate.replace(/2000/g, "2026") : new Date().toISOString().slice(0, 10);
+      const updated = {
+        ...selectedPatient,
+        name: editDemographicsForm.name,
+        age: editDemographicsForm.age,
+        gender: editDemographicsForm.gender,
+        phone: editDemographicsForm.phone,
+        altPhone: editDemographicsForm.altPhone,
+        address: editDemographicsForm.address,
+        emergencyContact: editDemographicsForm.emergencyContact,
+        registrationDate: regDate
+      };
+      await api.updatePatient(selectedPatient.patientId, updated);
+      setSelectedPatient(updated);
+      setShowEditDemographicsModal(false);
+      setLeadActionToast("✅ Patient demographic & registration details updated!");
+      setTimeout(() => setLeadActionToast(""), 3500);
+      await fetchPatients();
+    } catch (err) {
+      alert("Error updating patient details: " + err.message);
+    }
+  };
+
   // Leads Management & Direct Conversion States
   const [enquirySubTab, setEnquirySubTab] = useState("active"); // "active", "converted", "hidden", "all"
   const [enquirySearchQuery, setEnquirySearchQuery] = useState("");
@@ -969,10 +1025,11 @@ export default function DoctorPortal({ onClose, themeProps }) {
   }, [reviewQueue, currentTime]);
 
   const displayedReviews = useMemo(() => {
+    if (reviewFilterTab === "ready") return readyReviews;
     if (reviewFilterTab === "sent") return sentReviews;
     if (reviewFilterTab === "all") return reviewQueue.filter(q => q.status !== "dismissed");
     return pendingReviews;
-  }, [reviewFilterTab, pendingReviews, sentReviews, reviewQueue]);
+  }, [reviewFilterTab, readyReviews, pendingReviews, sentReviews, reviewQueue]);
 
   // Live Today's Expected Follow-Up & Self-Booked Patient Roster
   const todayKey = useMemo(() => {
@@ -1315,12 +1372,17 @@ export default function DoctorPortal({ onClose, themeProps }) {
     try {
       const data = await api.getPatients(query);
       if (data.ok) {
-        setPatients(data.patients);
+        const sanitized = (data.patients || []).map(p => ({
+          ...p,
+          registrationDate: p.registrationDate ? String(p.registrationDate).replace(/2000/g, "2026").replace(/1899/g, "2026") : p.registrationDate,
+          lastVisitDate: p.lastVisitDate ? String(p.lastVisitDate).replace(/2000/g, "2026").replace(/1899/g, "2026") : p.lastVisitDate
+        }));
+        setPatients(sanitized);
         // Ensure any newly enrolled / waiting patient has an active review queue entry
-        if (data.patients && data.patients.length > 0) {
+        if (sanitized && sanitized.length > 0) {
           const currentQueue = getReviewQueue();
           let queueUpdated = false;
-          data.patients.forEach(p => {
+          sanitized.forEach(p => {
             const hasQueue = currentQueue.some(q => q.patientId === p.patientId);
             if (!hasQueue && (p.isFirstTime !== "No" || p.status === "Waiting for Doctor" || (p.totalVisits || 0) <= 1)) {
               scheduleReviewRequest(p);
@@ -1552,7 +1614,14 @@ export default function DoctorPortal({ onClose, themeProps }) {
     if (!patient) return;
     setSelectedPatient(patient);
 
-    const existingCount = (patient.totalVisits || (patientVisits ? patientVisits.length : 0)) || 0;
+    let maxVisitNum = 0;
+    if (Array.isArray(patientVisits) && patientVisits.length > 0) {
+      patientVisits.forEach(v => {
+        const vn = parseInt(String(v.visitNumber || 0).replace(/\D/g, ""), 10);
+        if (vn > maxVisitNum) maxVisitNum = vn;
+      });
+    }
+    const existingCount = Math.max(maxVisitNum, parseInt(String(patient.totalVisits || 0).replace(/\D/g, ""), 10) || 0);
     const nextVisitNum = existingCount + 1;
     const initialConcern = patient.lastDiagnosis || patient.firstVisitReason || patient.reasonForVisit || "Physiotherapy Rehabilitation";
     const protocol = generateDailyPhysioProtocol(initialConcern, nextVisitNum);
@@ -1578,9 +1647,9 @@ export default function DoctorPortal({ onClose, themeProps }) {
       visitTime: getNowTimeStr(),
       visitNumber: nextVisitNum,
       reasonForVisit: protocol.focus || "Daily Physiotherapy Session",
-      complaint: "", // Optional: Today's Solved Symptoms / Relief Status
+      complaint: `Day ${nextVisitNum} ongoing pain management and mobility recovery.`,
       diagnosis: patient.lastDiagnosis || protocol.diagnosis || initialConcern,
-      treatmentNotes: "", // Optional: Exercise / Therapy Performed Today
+      treatmentNotes: protocol.treatment || "Manual spinal decompression, electrotherapy & guided motor rehab.",
       fee: defaultFee,
       followUpDate: tomorrowStr,
       followUpTime: "10:30 AM",
@@ -1590,78 +1659,10 @@ export default function DoctorPortal({ onClose, themeProps }) {
     setShowAddVisitModal(true);
   };
 
-  // Instant 1-Click Daily Visit Logger: No friction, 1 tap attendance & slip generation
-  const handleOneClickDailyVisit = async (patient) => {
+  // Instant 1-Click Daily Visit Logger: Opens pre-filled confirmation dialog so doctor can review, tweak diagnosis/notes/fee if needed, and confirm in 1 tap!
+  const handleOneClickDailyVisit = (patient) => {
     if (!patient) return;
-    try {
-      let maxVisitNum = 0;
-      if (Array.isArray(patientVisits) && patientVisits.length > 0) {
-        patientVisits.forEach(v => {
-          const vn = parseInt(String(v.visitNumber || 0).replace(/\D/g, ""), 10);
-          if (vn > maxVisitNum) maxVisitNum = vn;
-        });
-      }
-      const existingCount = Math.max(maxVisitNum, parseInt(String(patient.totalVisits || 0).replace(/\D/g, ""), 10) || 0);
-      const nextVisitNum = existingCount + 1;
-      const initialConcern = patient.lastDiagnosis || patient.firstVisitReason || patient.reasonForVisit || "Physiotherapy Rehabilitation";
-      const protocol = generateDailyPhysioProtocol(initialConcern, nextVisitNum);
-
-      let defaultFee = "200";
-      if (patient.packagePerSessionFee) {
-        defaultFee = String(patient.packagePerSessionFee);
-      } else if (patient.isDailyCourse && patient.packageTotalPrice && patient.dailyCourseTotalDays) {
-        defaultFee = String(Math.round(patient.packageTotalPrice / patient.dailyCourseTotalDays));
-      } else if (patient.isDailyCourse) {
-        defaultFee = "200";
-      } else if (patient.lastFee) {
-        defaultFee = String(patient.lastFee).replace(/[^0-9]/g, "") || "200";
-      }
-
-      const todayStr = new Date().toISOString().slice(0, 10);
-      const tomorrow = new Date();
-      tomorrow.setDate(tomorrow.getDate() + 1);
-      const tomorrowStr = tomorrow.toISOString().slice(0, 10);
-
-      const visitPayload = {
-        patientId: patient.patientId,
-        date: todayStr,
-        time: getNowTimeStr(),
-        visitNumber: nextVisitNum,
-        reason: protocol.focus || "Daily Physiotherapy Session",
-        complaint: `Day ${nextVisitNum} ongoing pain management and mobility recovery.`,
-        diagnosis: patient.lastDiagnosis || protocol.diagnosis || initialConcern,
-        treatmentNotes: protocol.treatment || "Manual spinal decompression, electrotherapy & guided motor rehab.",
-        fee: defaultFee,
-        status: "Completed",
-        followUpDate: tomorrowStr,
-        followUpTime: "10:30 AM"
-      };
-
-      let res;
-      if (api && typeof api.createVisit === "function") {
-        res = await api.createVisit(patient.patientId, visitPayload);
-      } else if (api && typeof api.addVisit === "function") {
-        res = await api.addVisit(patient.patientId, visitPayload);
-      } else if (typeof createVisit === "function") {
-        res = await createVisit(patient.patientId, visitPayload);
-      } else if (typeof addVisit === "function") {
-        res = await addVisit(patient.patientId, visitPayload);
-      } else {
-        throw new Error("Visit recording service is not initialized. Please refresh the page.");
-      }
-      if (res && res.ok !== false) {
-        setLeadActionToast(`⚡ Visit #${nextVisitNum} logged for ${patient.name}! Attendance marked Green.`);
-        setTimeout(() => setLeadActionToast(""), 4000);
-        await openPatientProfile(patient.patientId);
-        await fetchPatients();
-        await fetchAllVisits();
-        await fetchTodayVisits();
-        await fetchStats();
-      }
-    } catch (err) {
-      console.error("1-click daily visit error:", err);
-      alert("Error recording daily visit: " + (err.message || "Please try again."));
-    }
+    openQuickDailyVisitModal(patient);
   };
 
   const getDefaultPackagePrice = (days) => {
@@ -1924,6 +1925,10 @@ export default function DoctorPortal({ onClose, themeProps }) {
           alert(`Patient ${data.patient.name} (${data.patient.patientId}) is currently in the Waiting Queue and has not completed doctor consultation yet. Opening consultation room now.`);
           handleOpenConsultationModal(data.patient);
           return;
+        }
+        if (data.patient?.registrationDate && (data.patient.registrationDate.includes("2000") || data.patient.registrationDate.includes("1899"))) {
+          data.patient.registrationDate = data.patient.registrationDate.replace(/2000/g, "2026").replace(/1899/g, "2026");
+          api.updatePatient(data.patient.patientId, { registrationDate: data.patient.registrationDate }).catch(() => {});
         }
         setSelectedPatient(data.patient);
         setPatientVisits(data.visits);
@@ -3829,65 +3834,162 @@ _(Saved in patient clinic records)_`;
             </div>
 
             {/* ⭐ 2-Hour Post-Consultation WhatsApp Review Automation Section */}
-            <div className="review-queue-panel">
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px", marginBottom: "14px" }}>
+            <div className="review-queue-panel" style={{ background: "linear-gradient(180deg, rgba(15, 23, 42, 0.95) 0%, rgba(30, 41, 59, 0.95) 100%)", border: "1.5px solid rgba(56, 189, 248, 0.3)", borderRadius: "16px", padding: "20px", boxShadow: "0 10px 25px -5px rgba(0, 0, 0, 0.4)" }}>
+              {/* Header with Title and Control Buttons */}
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "12px", marginBottom: "16px" }}>
                 <div>
-                  <h3 style={{ margin: "0 0 4px 0", fontSize: "15px", fontWeight: "800", color: "var(--text, #ffffff)", display: "flex", alignItems: "center", gap: "8px" }}>
-                    <span>⭐</span> Patient Review Queue
+                  <div style={{ display: "inline-flex", alignItems: "center", gap: "6px", background: "rgba(16, 185, 129, 0.15)", border: "1px solid rgba(16, 185, 129, 0.3)", padding: "3px 10px", borderRadius: "20px", fontSize: "11.5px", fontWeight: "800", color: "#34d399", marginBottom: "6px" }}>
+                    <span>⭐</span>
+                    <span>AUTOMATED GOOGLE REVIEWS &amp; PATIENT CARE</span>
+                  </div>
+                  <h3 style={{ margin: "0 0 4px 0", fontSize: "18px", fontWeight: "900", color: "#ffffff", display: "flex", alignItems: "center", gap: "8px" }}>
+                    2-Hour Post-Consultation Review Hub
                   </h3>
-                  <p style={{ margin: 0, fontSize: "12px", color: "var(--text-secondary, #94a3b8)" }}>
-                    Automatically prepares a WhatsApp review link 2 hours after intake or consultation.
+                  <p style={{ margin: 0, fontSize: "13px", color: "#94a3b8", lineHeight: "1.4" }}>
+                    Smart recovery timeline automatically queues a courteous Google Review request 2 hours after every consultation or daily session.
                   </p>
                 </div>
+
                 <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
                   <button
+                    type="button"
                     className="secondary-btn"
-                    style={{ fontSize: "12px", padding: "6px 12px", background: "rgba(239, 68, 68, 0.2)", color: "#fee2e2", border: "1px solid rgba(239, 68, 68, 0.5)" }}
+                    style={{ fontSize: "12px", padding: "7px 12px", background: "rgba(239, 68, 68, 0.15)", color: "#fca5a5", border: "1px solid rgba(239, 68, 68, 0.4)", borderRadius: "8px", fontWeight: "700" }}
                     onClick={handleDismissAllReviews}
                     title="Clear all pending review alerts"
                   >
-                    ✕ Dismiss All Reviews (Don't Send)
+                    ✕ Clear Queue
                   </button>
                   <button
+                    type="button"
                     className="secondary-btn"
-                    style={{ fontSize: "12px", padding: "6px 12px" }}
+                    style={{ fontSize: "12px", padding: "7px 12px", borderRadius: "8px", fontWeight: "700", background: "rgba(2, 132, 199, 0.2)", color: "#38bdf8", border: "1px solid #0284c7" }}
                     onClick={() => setActiveTab("settings")}
-                    title="Change Google Review Link / Feedback Form URL"
+                    title="Change Google Review Link or message settings"
                   >
-                    ⚙️ Configure Review Link
+                    ⚙️ Review Settings
                   </button>
                 </div>
               </div>
 
-              {/* Queue Filter Sub-Tabs */}
+              {/* 1. Sequential 3-Step Automation Workflow Timeline */}
+              <div style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+                gap: "10px",
+                marginBottom: "16px"
+              }}>
+                <div style={{ background: "rgba(2, 132, 199, 0.1)", border: "1px solid rgba(56, 189, 248, 0.25)", borderRadius: "10px", padding: "10px 14px" }}>
+                  <div style={{ fontSize: "11px", fontWeight: "800", color: "#38bdf8", textTransform: "uppercase", letterSpacing: "0.5px" }}>Step 1: Patient Visit</div>
+                  <div style={{ fontSize: "13.5px", fontWeight: "800", color: "#ffffff", marginTop: "2px" }}>Intake / Session Done</div>
+                  <div style={{ fontSize: "11.5px", color: "#94a3b8", marginTop: "2px" }}>Recorded in clinic logs; 2h countdown starts</div>
+                </div>
+
+                <div style={{ background: "rgba(245, 158, 11, 0.1)", border: "1px solid rgba(245, 158, 11, 0.25)", borderRadius: "10px", padding: "10px 14px" }}>
+                  <div style={{ fontSize: "11px", fontWeight: "800", color: "#fbbf24", textTransform: "uppercase", letterSpacing: "0.5px" }}>Step 2: 2h Window</div>
+                  <div style={{ fontSize: "13.5px", fontWeight: "800", color: "#ffffff", marginTop: "2px" }}>Post-Rehab Recovery</div>
+                  <div style={{ fontSize: "11.5px", color: "#94a3b8", marginTop: "2px" }}>Gives patient time to experience treatment relief</div>
+                </div>
+
+                <div style={{ background: "rgba(16, 185, 129, 0.1)", border: "1px solid rgba(16, 185, 129, 0.25)", borderRadius: "10px", padding: "10px 14px" }}>
+                  <div style={{ fontSize: "11px", fontWeight: "800", color: "#34d399", textTransform: "uppercase", letterSpacing: "0.5px" }}>Step 3: 1-Tap Request</div>
+                  <div style={{ fontSize: "13.5px", fontWeight: "800", color: "#ffffff", marginTop: "2px" }}>WhatsApp Review Request</div>
+                  <div style={{ fontSize: "11.5px", color: "#94a3b8", marginTop: "2px" }}>Sends personalized text + Google Review URL</div>
+                </div>
+              </div>
+
+              {/* 2. Active Review Link Bar with Copy & Direct Test Link */}
+              <div style={{
+                background: "rgba(0, 0, 0, 0.35)",
+                border: "1.5px solid rgba(56, 189, 248, 0.35)",
+                borderRadius: "10px",
+                padding: "10px 14px",
+                marginBottom: "16px",
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                flexWrap: "wrap",
+                gap: "10px"
+              }}>
+                <div style={{ display: "flex", alignItems: "center", gap: "10px", flex: "1 1 280px" }}>
+                  <span style={{ fontSize: "20px" }}>⭐</span>
+                  <div>
+                    <div style={{ fontSize: "11px", fontWeight: "800", color: "#38bdf8", textTransform: "uppercase", letterSpacing: "0.5px" }}>Active Review Link</div>
+                    <div style={{ fontSize: "12.5px", color: "#f8fafc", fontWeight: "700", wordBreak: "break-all" }}>
+                      {reviewUrlInput || "https://share.google/zvf8bGCaBsoiHA60S"}
+                    </div>
+                  </div>
+                </div>
+
+                <div style={{ display: "flex", gap: "6px", alignItems: "center", flexWrap: "wrap" }}>
+                  <button
+                    type="button"
+                    className="secondary-btn"
+                    style={{ padding: "6px 12px", fontSize: "11.5px", fontWeight: "800", borderRadius: "6px", background: "#0284c7", color: "#ffffff", border: "none" }}
+                    onClick={() => {
+                      navigator.clipboard?.writeText(reviewUrlInput || "https://share.google/zvf8bGCaBsoiHA60S");
+                      alert("✅ Review link copied to clipboard!");
+                    }}
+                  >
+                    📋 Copy Link
+                  </button>
+                  <a
+                    href={reviewUrlInput || "https://share.google/zvf8bGCaBsoiHA60S"}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="secondary-btn"
+                    style={{ padding: "6px 12px", fontSize: "11.5px", fontWeight: "800", borderRadius: "6px", textDecoration: "none", background: "rgba(16, 185, 129, 0.2)", color: "#34d399", border: "1px solid rgba(16, 185, 129, 0.4)" }}
+                  >
+                    🚀 Test Review Link
+                  </a>
+                </div>
+              </div>
+
+              {/* 3. Queue Filter Tabs */}
               <div style={{ display: "flex", gap: "8px", marginBottom: "14px", flexWrap: "wrap" }}>
                 <button
                   type="button"
                   style={{
-                    padding: "6px 12px",
-                    borderRadius: "6px",
-                    fontSize: "12px",
-                    fontWeight: "700",
+                    padding: "7px 14px",
+                    borderRadius: "8px",
+                    fontSize: "12.5px",
+                    fontWeight: "800",
                     cursor: "pointer",
-                    background: reviewFilterTab === "pending" ? "#0284c7" : "var(--bg-card, #1e293b)",
-                    color: reviewFilterTab === "pending" ? "#ffffff" : "var(--text-secondary, #94a3b8)",
-                    border: "1px solid var(--line, #334155)"
+                    background: reviewFilterTab === "pending" ? "#0284c7" : "rgba(30, 41, 59, 0.8)",
+                    color: reviewFilterTab === "pending" ? "#ffffff" : "#94a3b8",
+                    border: "1px solid " + (reviewFilterTab === "pending" ? "#38bdf8" : "rgba(255, 255, 255, 0.1)")
                   }}
                   onClick={() => setReviewFilterTab("pending")}
                 >
-                  ⏳ Pending / Scheduled ({pendingReviews.length})
+                  ⏳ Pending Queue ({pendingReviews.length})
                 </button>
                 <button
                   type="button"
                   style={{
-                    padding: "6px 12px",
-                    borderRadius: "6px",
-                    fontSize: "12px",
-                    fontWeight: "700",
+                    padding: "7px 14px",
+                    borderRadius: "8px",
+                    fontSize: "12.5px",
+                    fontWeight: "800",
                     cursor: "pointer",
-                    background: reviewFilterTab === "sent" ? "#059669" : "var(--bg-card, #1e293b)",
-                    color: reviewFilterTab === "sent" ? "#ffffff" : "var(--text-secondary, #94a3b8)",
-                    border: "1px solid var(--line, #334155)"
+                    background: reviewFilterTab === "ready" ? "#f59e0b" : "rgba(30, 41, 59, 0.8)",
+                    color: reviewFilterTab === "ready" ? "#000000" : "#94a3b8",
+                    border: "1px solid " + (reviewFilterTab === "ready" ? "#fbbf24" : "rgba(255, 255, 255, 0.1)")
+                  }}
+                  onClick={() => setReviewFilterTab("ready")}
+                >
+                  🔔 2h Ready to Send ({readyReviews.length})
+                </button>
+                <button
+                  type="button"
+                  style={{
+                    padding: "7px 14px",
+                    borderRadius: "8px",
+                    fontSize: "12.5px",
+                    fontWeight: "800",
+                    cursor: "pointer",
+                    background: reviewFilterTab === "sent" ? "#059669" : "rgba(30, 41, 59, 0.8)",
+                    color: reviewFilterTab === "sent" ? "#ffffff" : "#94a3b8",
+                    border: "1px solid " + (reviewFilterTab === "sent" ? "#34d399" : "rgba(255, 255, 255, 0.1)")
                   }}
                   onClick={() => setReviewFilterTab("sent")}
                 >
@@ -3896,14 +3998,14 @@ _(Saved in patient clinic records)_`;
                 <button
                   type="button"
                   style={{
-                    padding: "6px 12px",
-                    borderRadius: "6px",
-                    fontSize: "12px",
-                    fontWeight: "700",
+                    padding: "7px 14px",
+                    borderRadius: "8px",
+                    fontSize: "12.5px",
+                    fontWeight: "800",
                     cursor: "pointer",
-                    background: reviewFilterTab === "all" ? "#6366f1" : "var(--bg-card, #1e293b)",
-                    color: reviewFilterTab === "all" ? "#ffffff" : "var(--text-secondary, #94a3b8)",
-                    border: "1px solid var(--line, #334155)"
+                    background: reviewFilterTab === "all" ? "#6366f1" : "rgba(30, 41, 59, 0.8)",
+                    color: reviewFilterTab === "all" ? "#ffffff" : "#94a3b8",
+                    border: "1px solid " + (reviewFilterTab === "all" ? "#818cf8" : "rgba(255, 255, 255, 0.1)")
                   }}
                   onClick={() => setReviewFilterTab("all")}
                 >
@@ -3911,16 +4013,19 @@ _(Saved in patient clinic records)_`;
                 </button>
               </div>
 
+              {/* 4. Review Cards List / Empty State */}
               {displayedReviews.length === 0 ? (
-                <div className="empty-waiting-card" style={{ padding: "20px", background: "var(--bg-card, #1e293b)", border: "1px solid var(--line, #334155)", textAlign: "center" }}>
-                  <span style={{ fontSize: "28px" }}>{reviewFilterTab === "sent" ? "📲" : "✅"}</span>
-                  <h4 style={{ margin: "6px 0 2px 0", color: "var(--text, #ffffff)", fontSize: "14px" }}>
-                    {reviewFilterTab === "sent" ? "No Reviews Sent Yet" : "No Pending Follow-Up Reviews"}
+                <div className="empty-waiting-card" style={{ padding: "28px 20px", background: "rgba(30, 41, 59, 0.6)", border: "1.5px dashed rgba(255, 255, 255, 0.15)", borderRadius: "12px", textAlign: "center" }}>
+                  <span style={{ fontSize: "32px", display: "block", marginBottom: "8px" }}>{reviewFilterTab === "sent" ? "📲" : reviewFilterTab === "ready" ? "🎉" : "✅"}</span>
+                  <h4 style={{ margin: "0 0 4px 0", color: "#ffffff", fontSize: "15px", fontWeight: "800" }}>
+                    {reviewFilterTab === "sent" ? "No Reviews Sent on WhatsApp Yet" : reviewFilterTab === "ready" ? "No Patients Ready Right Now" : "Review Queue is Clear"}
                   </h4>
-                  <p style={{ margin: 0, fontSize: "12.5px", color: "var(--text-secondary, #94a3b8)" }}>
+                  <p style={{ margin: 0, fontSize: "13px", color: "#94a3b8" }}>
                     {reviewFilterTab === "sent"
-                      ? "Once you click Send WhatsApp on any scheduled patient, their record will appear here."
-                      : "When a new patient is enrolled or consulted, their 2-hour WhatsApp follow-up will appear here until sent."}
+                      ? "When you send a WhatsApp review to a patient, they will be archived here."
+                      : reviewFilterTab === "ready"
+                      ? "Patients currently in their 2-hour window will turn ready once 2 hours elapse."
+                      : "When you log a visit or register a patient, their automated 2-hour review reminder will appear here."}
                   </p>
                 </div>
               ) : (
@@ -3933,68 +4038,100 @@ _(Saved in patient clinic records)_`;
                     return (
                       <div
                         key={q.queueId}
-                        className="patient-waiting-card"
                         style={{
-                          borderLeft: isSent ? "4px solid #10b981" : isReady ? "4px solid #10b981" : "4px solid #f59e0b",
                           background: isSent
-                            ? "linear-gradient(135deg, rgba(16, 185, 129, 0.05) 0%, var(--bg-card, #1e293b) 100%)"
+                            ? "linear-gradient(135deg, rgba(16, 185, 129, 0.08) 0%, rgba(30, 41, 59, 0.9) 100%)"
                             : isReady
-                            ? "linear-gradient(135deg, rgba(16, 185, 129, 0.08) 0%, var(--bg-card, #1e293b) 100%)"
-                            : "var(--bg-card, #1e293b)"
+                            ? "linear-gradient(135deg, rgba(245, 158, 11, 0.1) 0%, rgba(30, 41, 59, 0.9) 100%)"
+                            : "rgba(30, 41, 59, 0.8)",
+                          border: isSent
+                            ? "1.5px solid rgba(16, 185, 129, 0.4)"
+                            : isReady
+                            ? "1.5px solid rgba(245, 158, 11, 0.5)"
+                            : "1.5px solid rgba(255, 255, 255, 0.1)",
+                          borderLeft: isSent ? "5px solid #10b981" : isReady ? "5px solid #f59e0b" : "5px solid #38bdf8",
+                          borderRadius: "12px",
+                          padding: "14px",
+                          display: "flex",
+                          flexDirection: "column",
+                          gap: "10px"
                         }}
                       >
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "8px" }}>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "8px" }}>
                           <div>
-                            <strong style={{ fontSize: "15px", color: "var(--text, #ffffff)" }}>{q.patientName}</strong>
-                            <div style={{ fontSize: "12px", color: "var(--text-secondary, #94a3b8)", marginTop: "2px" }}>
-                              📞 +91 {q.phone} • ID: {q.patientId}
+                            <strong style={{ fontSize: "16px", color: "#ffffff", display: "block" }}>{q.patientName}</strong>
+                            <div style={{ fontSize: "12px", color: "#94a3b8", marginTop: "2px" }}>
+                              📞 +91 {q.phone} • ID: <span style={{ color: "#38bdf8", fontWeight: "700" }}>{q.patientId}</span>
                             </div>
                           </div>
                           <div>
                             {isSent ? (
-                              <span className="status-badge" style={{ background: "rgba(16, 185, 129, 0.2)", color: "#10b981", border: "1px solid rgba(16, 185, 129, 0.4)", fontWeight: "700", fontSize: "11px" }}>
+                              <span style={{ background: "rgba(16, 185, 129, 0.2)", color: "#34d399", border: "1px solid rgba(16, 185, 129, 0.4)", fontWeight: "800", fontSize: "11px", padding: "3px 8px", borderRadius: "6px" }}>
                                 ✓ Sent ({q.sentTimeStr || "Done"})
                               </span>
                             ) : isReady ? (
-                              <span className="status-badge" style={{ background: "#10b981", color: "#ffffff", fontWeight: "700", fontSize: "11px" }}>
+                              <span style={{ background: "#f59e0b", color: "#000000", fontWeight: "800", fontSize: "11px", padding: "3px 8px", borderRadius: "6px" }}>
                                 🔔 2h Ready to Send
                               </span>
                             ) : (
-                              <span className="status-badge" style={{ background: "rgba(2, 132, 199, 0.15)", color: "#38bdf8", border: "1px solid rgba(2, 132, 199, 0.3)", fontSize: "11px" }}>
-                                ⏳ In {minsLeft > 60 ? `${Math.floor(minsLeft / 60)}h ${minsLeft % 60}m` : `${minsLeft}m`} ({q.scheduledTimeStr})
+                              <span style={{ background: "rgba(2, 132, 199, 0.2)", color: "#38bdf8", border: "1px solid rgba(2, 132, 199, 0.4)", fontSize: "11px", fontWeight: "700", padding: "3px 8px", borderRadius: "6px" }}>
+                                ⏳ In {minsLeft > 60 ? `${Math.floor(minsLeft / 60)}h ${minsLeft % 60}m` : `${minsLeft}m`}
                               </span>
                             )}
                           </div>
                         </div>
 
-                        <div style={{ fontSize: "12px", color: "var(--text-secondary, #94a3b8)", marginBottom: "12px", background: "rgba(0,0,0,0.15)", padding: "6px 10px", borderRadius: "6px" }}>
-                          <div>🩺 <strong>Consultation:</strong> {q.diagnosis || "Physiotherapy Rehab"}</div>
-                          <div>⏱️ <strong>Intake/Done At:</strong> {q.completedTimeStr} • <strong>2h Trigger:</strong> {q.scheduledTimeStr}</div>
+                        <div style={{ fontSize: "12px", color: "#cbd5e1", background: "rgba(0, 0, 0, 0.25)", padding: "8px 10px", borderRadius: "8px" }}>
+                          <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "4px" }}>
+                            <span>🩺 <strong>Case:</strong> {q.diagnosis || "Physiotherapy Rehab"}</span>
+                          </div>
+                          <div style={{ fontSize: "11.5px", color: "#94a3b8" }}>
+                            ⏱️ <strong>Intake:</strong> {q.completedTimeStr} ➔ <strong>2h Window:</strong> {q.scheduledTimeStr}
+                          </div>
                         </div>
 
-                        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
+                        <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", alignItems: "center", marginTop: "auto" }}>
                           <button
+                            type="button"
                             className="primary-btn"
                             style={{
-                              flex: 1,
+                              flex: "2 1 150px",
                               minHeight: "38px",
                               fontSize: "12.5px",
-                              fontWeight: "700",
+                              fontWeight: "800",
                               background: isSent
                                 ? "linear-gradient(135deg, #059669, #047857)"
                                 : isReady
-                                ? "linear-gradient(135deg, #059669, #047857)"
-                                : "linear-gradient(135deg, #0284c7, #0369a1)"
+                                ? "linear-gradient(135deg, #10b981, #059669)"
+                                : "linear-gradient(135deg, #0284c7, #0369a1)",
+                              border: "none",
+                              color: "#ffffff",
+                              borderRadius: "8px"
                             }}
                             onClick={() => handleSendReviewWhatsApp(q)}
                           >
-                            📲 {isSent ? "Re-send on WhatsApp" : isReady ? "Send 2h Review Message" : "Send WhatsApp Review"}
+                            📲 {isSent ? "Re-send WhatsApp" : isReady ? "Send 2h Review" : "Send WhatsApp"}
+                          </button>
+
+                          <button
+                            type="button"
+                            className="secondary-btn"
+                            style={{ minHeight: "38px", padding: "6px 10px", fontSize: "11px", fontWeight: "700", borderRadius: "8px" }}
+                            onClick={() => {
+                              const msg = generateReviewWhatsAppMessage(q.patientName, reviewUrlInput);
+                              navigator.clipboard?.writeText(msg);
+                              alert("📋 Personalized review message text copied to clipboard!");
+                            }}
+                            title="Copy full review request message text"
+                          >
+                            📋 Copy Text
                           </button>
 
                           {!isSent && (
                             <button
+                              type="button"
                               className="secondary-btn"
-                              style={{ minHeight: "38px", padding: "6px 10px", fontSize: "11px" }}
+                              style={{ minHeight: "38px", padding: "6px 10px", fontSize: "11px", fontWeight: "700", borderRadius: "8px" }}
                               onClick={() => handleMarkReviewSent(q.queueId)}
                               title="Mark as sent manually"
                             >
@@ -4003,8 +4140,9 @@ _(Saved in patient clinic records)_`;
                           )}
 
                           <button
+                            type="button"
                             className="secondary-btn"
-                            style={{ minHeight: "38px", padding: "6px 10px", fontSize: "11px", color: "#ef4444" }}
+                            style={{ minHeight: "38px", padding: "6px 10px", fontSize: "11px", color: "#ef4444", borderRadius: "8px" }}
                             onClick={() => handleDismissReview(q.queueId)}
                             title="Dismiss and remove this review reminder"
                           >
@@ -6532,9 +6670,28 @@ _(Saved in patient clinic records)_`;
                   padding: "14px 16px",
                   boxShadow: "0 2px 8px rgba(0,0,0,0.04)"
                 }}>
-                  <strong style={{ fontSize: "13px", color: "#0284c7", display: "flex", alignItems: "center", gap: "6px", marginBottom: "8px" }}>
-                    📍 Contact & Demographics
-                  </strong>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
+                    <strong style={{ fontSize: "13px", color: "#0284c7", display: "flex", alignItems: "center", gap: "6px" }}>
+                      📍 Contact &amp; Demographics
+                    </strong>
+                    <button
+                      type="button"
+                      onClick={() => handleOpenEditDemographics(selectedPatient)}
+                      style={{
+                        background: "#e0f2fe",
+                        color: "#0369a1",
+                        border: "1px solid #bae6fd",
+                        borderRadius: "6px",
+                        padding: "3px 10px",
+                        fontSize: "11.5px",
+                        fontWeight: "700",
+                        cursor: "pointer"
+                      }}
+                      title="Edit address, phone, and registration date"
+                    >
+                      ✏️ Edit Details
+                    </button>
+                  </div>
                   <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px", fontSize: "12.5px" }}>
                     <div>
                       <span style={{ color: "#64748b", display: "block", fontSize: "11px" }}>Address</span>
@@ -6551,6 +6708,46 @@ _(Saved in patient clinic records)_`;
                     <div>
                       <span style={{ color: "#64748b", display: "block", fontSize: "11px" }}>Emergency Contact</span>
                       <strong style={{ color: "#0f172a" }}>{selectedPatient.emergencyContact || "None"}</strong>
+                    </div>
+                  </div>
+
+                  {/* Clinic Location Link & Navigation */}
+                  <div style={{ marginTop: "12px", paddingTop: "10px", borderTop: "1px dashed #cbd5e1" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "4px" }}>
+                      <span style={{ color: "#0369a1", fontSize: "11px", fontWeight: "800", textTransform: "uppercase" }}>
+                        🏥 Clinic Location &amp; Directions
+                      </span>
+                      <a
+                        href={CLINIC_SHARE_URL}
+                        target="_blank"
+                        rel="noreferrer"
+                        style={{ fontSize: "11px", color: "#0284c7", fontWeight: "700", textDecoration: "none" }}
+                      >
+                        Open Maps ↗
+                      </a>
+                    </div>
+                    <a
+                      href={CLINIC_SHARE_URL}
+                      target="_blank"
+                      rel="noreferrer"
+                      style={{
+                        display: "block",
+                        background: "#f0f9ff",
+                        border: "1.5px solid #38bdf8",
+                        borderRadius: "8px",
+                        padding: "8px 10px",
+                        color: "#0369a1",
+                        fontSize: "12px",
+                        fontWeight: "700",
+                        textDecoration: "none",
+                        lineHeight: "1.4"
+                      }}
+                    >
+                      📍 Atal Chauraha (Amravati), Vindhyachal, Mirzapur, Uttar Pradesh 231001
+                    </a>
+                    <div style={{ fontSize: "11px", color: "#059669", fontWeight: "700", marginTop: "4px", display: "flex", alignItems: "center", gap: "4px" }}>
+                      <span>👆</span>
+                      <span>Click address above to open and see exact location on Google Maps</span>
                     </div>
                   </div>
                 </div>
@@ -8053,14 +8250,17 @@ _(Saved in patient clinic records)_`;
                       borderRadius: "6px"
                     }}
                   >
-                    ⚡ Fast 1-Tap Follow-Up Visit Entry
+                    ⚡ 1-Click Today's Visit: Review &amp; Confirm
                   </span>
                   <h3 style={{ margin: "2px 0 2px 0", color: "#0f172a", fontSize: "18px", fontWeight: "800" }}>
                     {selectedPatient.name}
                   </h3>
                   <p style={{ margin: 0, color: "#64748b", fontSize: "12.5px" }}>
-                    Patient ID: <strong style={{ color: "#0284c7" }}>{selectedPatient.patientId}</strong> • Allocating: <strong style={{ color: "#16a34a" }}>Visit #{nextVisitNum} (Day {nextVisitNum})</strong>
+                    Patient ID: <strong style={{ color: "#0284c7" }}>{selectedPatient.patientId}</strong> • Logging: <strong style={{ color: "#16a34a" }}>Visit #{newVisitForm.visitNumber || nextVisitNum} (Day {newVisitForm.visitNumber || nextVisitNum})</strong>
                   </p>
+                  <div style={{ fontSize: "11.5px", color: "#047857", fontWeight: "600", marginTop: "2px" }}>
+                    ✓ Pre-filled automatically. Edit anything below or tap Confirm to log attendance &amp; generate receipt slip.
+                  </div>
                 </div>
                 <button
                   className="secondary-btn close-btn"
@@ -8526,7 +8726,7 @@ _(Saved in patient clinic records)_`;
                       cursor: "pointer"
                     }}
                   >
-                    <span>⚡ 1-Tap Save Visit &amp; Issue Receipt</span>
+                    <span>✅ Confirm &amp; Log Visit #{newVisitForm.visitNumber || nextVisitNum} (Generate Receipt)</span>
                   </button>
                   <button
                     type="button"
@@ -8542,6 +8742,159 @@ _(Saved in patient clinic records)_`;
           </div>
         );
       })()}
+
+      {/* ================= EDIT PATIENT DEMOGRAPHICS MODAL ================= */}
+      {showEditDemographicsModal && selectedPatient && (
+        <div className="add-visit-modal-overlay">
+          <div
+            className="add-visit-card"
+            style={{
+              maxWidth: "520px",
+              width: "100%",
+              maxHeight: "90vh",
+              overflowY: "auto",
+              background: "#ffffff",
+              borderRadius: "16px",
+              padding: "20px 24px",
+              border: "1.5px solid #cbd5e1",
+              boxShadow: "0 20px 45px rgba(0,0,0,0.25)",
+              color: "#0f172a"
+            }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px", paddingBottom: "10px", borderBottom: "1.5px solid #f1f5f9" }}>
+              <div>
+                <span style={{ background: "#e0f2fe", color: "#0369a1", fontSize: "11px", fontWeight: "800", padding: "2px 8px", borderRadius: "6px" }}>
+                  PATIENT DETAILS
+                </span>
+                <h3 style={{ margin: "4px 0 0 0", fontSize: "17.5px", fontWeight: "800", color: "#0f172a" }}>
+                  Edit Demographics &amp; Registration Date
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowEditDemographicsModal(false)}
+                style={{ background: "#f1f5f9", border: "1px solid #cbd5e1", borderRadius: "8px", padding: "4px 10px", cursor: "pointer", fontWeight: "700" }}
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveDemographics}>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px", marginBottom: "12px" }}>
+                <div>
+                  <label style={{ display: "block", fontSize: "12px", fontWeight: "700", color: "#334155", marginBottom: "4px" }}>
+                    Patient Full Name
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    style={{ width: "100%", padding: "8px 10px", borderRadius: "8px", border: "1.5px solid #cbd5e1", fontSize: "13px" }}
+                    value={editDemographicsForm.name}
+                    onChange={(e) => setEditDemographicsForm({ ...editDemographicsForm, name: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: "block", fontSize: "12px", fontWeight: "700", color: "#334155", marginBottom: "4px" }}>
+                    Age (Years)
+                  </label>
+                  <input
+                    type="number"
+                    style={{ width: "100%", padding: "8px 10px", borderRadius: "8px", border: "1.5px solid #cbd5e1", fontSize: "13px" }}
+                    value={editDemographicsForm.age}
+                    onChange={(e) => setEditDemographicsForm({ ...editDemographicsForm, age: e.target.value })}
+                  />
+                </div>
+              </div>
+
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px", marginBottom: "12px" }}>
+                <div>
+                  <label style={{ display: "block", fontSize: "12px", fontWeight: "700", color: "#334155", marginBottom: "4px" }}>
+                    Phone Number
+                  </label>
+                  <input
+                    type="tel"
+                    required
+                    style={{ width: "100%", padding: "8px 10px", borderRadius: "8px", border: "1.5px solid #cbd5e1", fontSize: "13px" }}
+                    value={editDemographicsForm.phone}
+                    onChange={(e) => setEditDemographicsForm({ ...editDemographicsForm, phone: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: "block", fontSize: "12px", fontWeight: "700", color: "#334155", marginBottom: "4px" }}>
+                    Registration Date (2026)
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    min="2024-01-01"
+                    max="2030-12-31"
+                    style={{ width: "100%", padding: "8px 10px", borderRadius: "8px", border: "1.5px solid #10b981", fontSize: "13px", fontWeight: "700", color: "#065f46" }}
+                    value={editDemographicsForm.registrationDate}
+                    onChange={(e) => setEditDemographicsForm({ ...editDemographicsForm, registrationDate: e.target.value })}
+                  />
+                </div>
+              </div>
+
+              <div style={{ marginBottom: "12px" }}>
+                <label style={{ display: "block", fontSize: "12px", fontWeight: "700", color: "#334155", marginBottom: "4px" }}>
+                  Residential Address
+                </label>
+                <input
+                  type="text"
+                  style={{ width: "100%", padding: "8px 10px", borderRadius: "8px", border: "1.5px solid #cbd5e1", fontSize: "13px" }}
+                  value={editDemographicsForm.address}
+                  onChange={(e) => setEditDemographicsForm({ ...editDemographicsForm, address: e.target.value })}
+                />
+              </div>
+
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px", marginBottom: "16px" }}>
+                <div>
+                  <label style={{ display: "block", fontSize: "12px", fontWeight: "700", color: "#334155", marginBottom: "4px" }}>
+                    Alternate Phone
+                  </label>
+                  <input
+                    type="tel"
+                    style={{ width: "100%", padding: "8px 10px", borderRadius: "8px", border: "1.5px solid #cbd5e1", fontSize: "13px" }}
+                    value={editDemographicsForm.altPhone}
+                    onChange={(e) => setEditDemographicsForm({ ...editDemographicsForm, altPhone: e.target.value })}
+                    placeholder="Optional"
+                  />
+                </div>
+                <div>
+                  <label style={{ display: "block", fontSize: "12px", fontWeight: "700", color: "#334155", marginBottom: "4px" }}>
+                    Emergency Contact
+                  </label>
+                  <input
+                    type="text"
+                    style={{ width: "100%", padding: "8px 10px", borderRadius: "8px", border: "1.5px solid #cbd5e1", fontSize: "13px" }}
+                    value={editDemographicsForm.emergencyContact}
+                    onChange={(e) => setEditDemographicsForm({ ...editDemographicsForm, emergencyContact: e.target.value })}
+                    placeholder="Optional"
+                  />
+                </div>
+              </div>
+
+              <div style={{ display: "flex", gap: "8px", justifyContent: "flex-end" }}>
+                <button
+                  type="button"
+                  className="secondary-btn"
+                  onClick={() => setShowEditDemographicsModal(false)}
+                  style={{ padding: "8px 16px", fontSize: "13px", cursor: "pointer" }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="primary-btn"
+                  style={{ padding: "8px 18px", fontSize: "13px", fontWeight: "800", background: "linear-gradient(135deg, #0284c7, #0369a1)", cursor: "pointer" }}
+                >
+                  💾 Save Patient Details
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* ================= PREMIUM REGISTRATION RECEIPT & PDF SLIP ================= */}
       {activeReceipt && (

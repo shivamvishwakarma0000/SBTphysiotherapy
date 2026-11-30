@@ -936,8 +936,18 @@ function Assessment() {
           </div>
           <div className="location-badge-box">
             <strong>📍 Clinic Location:</strong>
-            <span>{clinicAddress}</span>
-            <span className="timing-note">Mon – Sat: 9:00 AM – 8:00 PM</span>
+            <a
+              href={CLINIC_SHARE_URL}
+              target="_blank"
+              rel="noreferrer"
+              style={{ color: "#0284c7", fontWeight: "700", textDecoration: "none", display: "block", marginTop: "2px" }}
+            >
+              {clinicAddress} ↗
+            </a>
+            <div style={{ fontSize: "11.5px", color: "#059669", fontWeight: "700", marginTop: "3px" }}>
+              👆 Click address above to open and see exact location on Google Maps
+            </div>
+            <span className="timing-note" style={{ display: "block", marginTop: "4px" }}>Mon – Sat: 9:00 AM – 8:00 PM</span>
           </div>
         </div>
         <form className={`assessment-card ${highlightCard ? "highlight-focus" : ""}`} onSubmit={submit}>
@@ -1176,9 +1186,18 @@ function Footer({ onOpenDoctorPortal, onOpenPatientPortal, isDark = false }) {
             <span>⭐</span>
             <span>7+ Years Clinical Excellence</span>
           </div>
-          <p className="footer-address">
-            📍 {clinicLoc.address || clinicAddress}
-          </p>
+          <a
+            href={clinicLoc.shareUrl || clinicLoc.mapUrl || CLINIC_SHARE_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="footer-address"
+            style={{ textDecoration: "none", display: "block" }}
+          >
+            📍 {clinicLoc.address || clinicAddress} ↗
+          </a>
+          <div style={{ fontSize: "11px", color: "#34d399", fontWeight: "700", marginTop: "3px" }}>
+            👆 Click address above to open and see exact location on Google Maps
+          </div>
 
           {/* Social Media Follow Section */}
           <div style={{ marginTop: "12px" }}>
@@ -1284,6 +1303,9 @@ function Footer({ onOpenDoctorPortal, onOpenPatientPortal, isDark = false }) {
           >
             ↗ Open in Google Maps
           </a>
+          <div style={{ fontSize: "11px", color: "#34d399", fontWeight: "700", marginTop: "4px" }}>
+            👆 Click to open and see exact location on Google Maps
+          </div>
         </div>
       </div>
       <div className="footer-bottom-bar">

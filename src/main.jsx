@@ -254,8 +254,8 @@ function Header({ onOpenDoctorPortal, onOpenPatientPortal, onOpenDownloadApp, th
               <span className="portal-rect-icon">🔒</span>
               <span className="rect-btn-text">Doctor Portal</span>
             </button>
-            <a 
-              className="header-cta desktop-only-cta" 
+            <a
+              className="header-cta desktop-only-cta"
               href="#consultation"
               onClick={() => window.dispatchEvent(new CustomEvent("highlight-assessment"))}
             >
@@ -315,7 +315,7 @@ function Header({ onOpenDoctorPortal, onOpenPatientPortal, onOpenDownloadApp, th
                 title="Download & Install Vindhy Physiotherapy App on Android"
               >
                 <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" style={{ marginRight: '4px' }}>
-                  <path d="M17.523 15.3414c-.5511 0-.9993-.4486-.9993-.9997s.4482-.9993.9993-.9993c.551 0 .9993.4482.9993.9993.0001.5511-.4482.9997-.9993.9997m-11.046 0c-.5511 0-.9993-.4486-.9993-.9997s.4482-.9993.9993-.9993c.5511 0 .9993.4482.9993.9993 0 .5511-.4482.9997-.9993.9997m11.4045-6.02l1.9973-3.4592a.416.416 0 00-.1521-.5676.416.416 0 00-.5676.1521l-2.0223 3.503C15.5902 8.4114 13.8533 8.081 12 8.081s-3.5902.3304-5.1367.8687L4.841 5.4467a.4161.4161 0 00-.5677-.1521.4157.4157 0 00-.1521.5676l1.9973 3.4592C2.6889 11.1867.3432 14.6589 0 18.761h24c-.3432-4.1021-2.6889-7.5743-6.1185-9.4396"/>
+                  <path d="M17.523 15.3414c-.5511 0-.9993-.4486-.9993-.9997s.4482-.9993.9993-.9993c.551 0 .9993.4482.9993.9993.0001.5511-.4482.9997-.9993.9997m-11.046 0c-.5511 0-.9993-.4486-.9993-.9997s.4482-.9993.9993-.9993c.5511 0 .9993.4482.9993.9993 0 .5511-.4482.9997-.9993.9997m11.4045-6.02l1.9973-3.4592a.416.416 0 00-.1521-.5676.416.416 0 00-.5676.1521l-2.0223 3.503C15.5902 8.4114 13.8533 8.081 12 8.081s-3.5902.3304-5.1367.8687L4.841 5.4467a.4161.4161 0 00-.5677-.1521.4157.4157 0 00-.1521.5676l1.9973 3.4592C2.6889 11.1867.3432 14.6589 0 18.761h24c-.3432-4.1021-2.6889-7.5743-6.1185-9.4396" />
                 </svg>
                 Download Android App
               </button>
@@ -352,7 +352,7 @@ function Header({ onOpenDoctorPortal, onOpenPatientPortal, onOpenDownloadApp, th
                   setMobileMenuOpen(false);
                   try {
                     localStorage.setItem("active_portal", "closed");
-                  } catch (e) {}
+                  } catch (e) { }
                   if (typeof window !== "undefined") {
                     if ("caches" in window) {
                       caches.keys().then((names) => {
@@ -404,8 +404,8 @@ function Hero() {
           </div>
         </div>
         <div className="hero-actions hero-actions-centered">
-          <a 
-            className="primary-btn hero-consult-btn" 
+          <a
+            className="primary-btn hero-consult-btn"
             href="#consultation"
             onClick={() => window.dispatchEvent(new CustomEvent("highlight-assessment"))}
           >
@@ -484,8 +484,8 @@ function LeadConsultant() {
           </div>
 
           <div className="consultant-btn-group">
-            <a 
-              href="#consultation" 
+            <a
+              href="#consultation"
               className="primary-btn consultant-book-btn"
               onClick={() => window.dispatchEvent(new CustomEvent("highlight-assessment"))}
             >
@@ -1158,7 +1158,7 @@ function Footer({ onOpenDoctorPortal, onOpenPatientPortal, isDark = false }) {
     try {
       const saved = localStorage.getItem("vindhy_clinic_location");
       if (saved) return JSON.parse(saved);
-    } catch (e) {}
+    } catch (e) { }
     return CLINIC_EXACT_LOCATION;
   });
 
@@ -1382,7 +1382,7 @@ function AppDownloadModal({ isOpen, onClose, deferredPrompt, onInstalled }) {
     <div className="app-download-modal-overlay" onClick={onClose}>
       <div className="app-download-card" onClick={(e) => e.stopPropagation()}>
         <button className="download-modal-close" onClick={onClose} aria-label="Close download popup" title="Close">✕</button>
-        
+
         <div className="app-download-header">
           <img
             src="/icon-192.png"
@@ -1419,7 +1419,7 @@ function AppDownloadModal({ isOpen, onClose, deferredPrompt, onInstalled }) {
             <div className="download-modal-actions" style={{ marginBottom: "10px" }}>
               <button className="primary-btn download-btn" onClick={handleDownload} style={{ width: "100%", justifyContent: "center" }}>
                 <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" style={{ marginRight: "6px" }}>
-                  <path d="M17.523 15.3414c-.5511 0-.9993-.4486-.9993-.9997s.4482-.9993.9993-.9993c.551 0 .9993.4482.9993.9993.0001.5511-.4482.9997-.9993.9997m-11.046 0c-.5511 0-.9993-.4486-.9993-.9997s.4482-.9993.9993-.9993c.5511 0 .9993.4482.9993.9993 0 .5511-.4482.9997-.9993.9997m11.4045-6.02l1.9973-3.4592a.416.416 0 00-.1521-.5676.416.416 0 00-.5676.1521l-2.0223 3.503C15.5902 8.4114 13.8533 8.081 12 8.081s-3.5902.3304-5.1367.8687L4.841 5.4467a.4161.4161 0 00-.5677-.1521.4157.4157 0 00-.1521.5676l1.9973 3.4592C2.6889 11.1867.3432 14.6589 0 18.761h24c-.3432-4.1021-2.6889-7.5743-6.1185-9.4396"/>
+                  <path d="M17.523 15.3414c-.5511 0-.9993-.4486-.9993-.9997s.4482-.9993.9993-.9993c.551 0 .9993.4482.9993.9993.0001.5511-.4482.9997-.9993.9997m-11.046 0c-.5511 0-.9993-.4486-.9993-.9997s.4482-.9993.9993-.9993c.5511 0 .9993.4482.9993.9993 0 .5511-.4482.9997-.9993.9997m11.4045-6.02l1.9973-3.4592a.416.416 0 00-.1521-.5676.416.416 0 00-.5676.1521l-2.0223 3.503C15.5902 8.4114 13.8533 8.081 12 8.081s-3.5902.3304-5.1367.8687L4.841 5.4467a.4161.4161 0 00-.5677-.1521.4157.4157 0 00-.1521.5676l1.9973 3.4592C2.6889 11.1867.3432 14.6589 0 18.761h24c-.3432-4.1021-2.6889-7.5743-6.1185-9.4396" />
                 </svg>
                 Install Android App Now
               </button>
@@ -1510,7 +1510,7 @@ function AutoEnquiryModal({ isOpen, onClose }) {
       setStatus("success");
       try {
         sessionStorage.setItem("vindhy_auto_enquiry_dismissed", "true");
-      } catch (e) {}
+      } catch (e) { }
     } catch (err) {
       console.error(err);
       setStatus("error");
@@ -1723,7 +1723,7 @@ function App() {
     try {
       localStorage.setItem("active_portal", "doctor");
       window.location.hash = "doctor";
-    } catch (e) {}
+    } catch (e) { }
     setShowDoctorPortal(true);
     setShowPatientPortal(false);
   };
@@ -1734,7 +1734,7 @@ function App() {
       if (window.location.hash === "#doctor") {
         history.replaceState(null, "", window.location.pathname);
       }
-    } catch (e) {}
+    } catch (e) { }
     setShowDoctorPortal(false);
   };
 
@@ -1742,7 +1742,7 @@ function App() {
     try {
       localStorage.setItem("active_portal", "patient");
       window.location.hash = "patient";
-    } catch (e) {}
+    } catch (e) { }
     setShowPatientPortal(true);
     setShowDoctorPortal(false);
   };
@@ -1753,7 +1753,7 @@ function App() {
       if (window.location.hash === "#patient") {
         history.replaceState(null, "", window.location.pathname);
       }
-    } catch (e) {}
+    } catch (e) { }
     setShowPatientPortal(false);
   };
 
@@ -1849,12 +1849,12 @@ function App() {
       const hash = window.location.hash;
       const path = window.location.pathname;
       if (hash === "#doctor" || path.startsWith("/doctor")) {
-        try { localStorage.setItem("active_portal", "doctor"); } catch (e) {}
+        try { localStorage.setItem("active_portal", "doctor"); } catch (e) { }
         setShowDoctorPortal(true);
         setShowPatientPortal(false);
         setShowDownloadModal(false);
       } else if (hash === "#patient" || path.startsWith("/patient")) {
-        try { localStorage.setItem("active_portal", "patient"); } catch (e) {}
+        try { localStorage.setItem("active_portal", "patient"); } catch (e) { }
         setShowPatientPortal(true);
         setShowDoctorPortal(false);
         setShowDownloadModal(false);
@@ -1912,7 +1912,7 @@ function App() {
   const handleCloseAutoEnquiry = () => {
     try {
       sessionStorage.setItem("vindhy_auto_enquiry_dismissed", "true");
-    } catch (e) {}
+    } catch (e) { }
     setShowAutoEnquiry(false);
   };
 
@@ -1951,64 +1951,64 @@ function App() {
 
   return (
     <div className={`app-root ${themeProps.resolvedTheme}`}>
-        <AppUpdateNotifier />
-        <Header
-          onOpenDoctorPortal={openDoctorPortal}
-          onOpenPatientPortal={openPatientPortal}
-          onOpenDownloadApp={() => setShowDownloadModal(true)}
-          themeProps={themeProps}
-        />
-        <main>
-          <Hero />
-          <QuickActions />
-          <LeadConsultant />
-          <Treatments />
-          <BodyMap />
-          <Programs />
-          <PatientFAQSection />
-          <Assessment />
-          <Testimonials />
-        </main>
-        <Footer
-          onOpenDoctorPortal={openDoctorPortal}
-          onOpenPatientPortal={openPatientPortal}
-          isDark={themeProps.isDark}
-        />
+      <AppUpdateNotifier />
+      <Header
+        onOpenDoctorPortal={openDoctorPortal}
+        onOpenPatientPortal={openPatientPortal}
+        onOpenDownloadApp={() => setShowDownloadModal(true)}
+        themeProps={themeProps}
+      />
+      <main>
+        <Hero />
+        <QuickActions />
+        <LeadConsultant />
+        <Treatments />
+        <BodyMap />
+        <Programs />
+        <PatientFAQSection />
+        <Assessment />
+        <Testimonials />
+      </main>
+      <Footer
+        onOpenDoctorPortal={openDoctorPortal}
+        onOpenPatientPortal={openPatientPortal}
+        isDark={themeProps.isDark}
+      />
 
-        <WhatsAppFloating />
+      <WhatsAppFloating />
 
-        <AutoEnquiryModal
-          isOpen={showAutoEnquiry && !showDoctorPortal && !showPatientPortal}
-          onClose={handleCloseAutoEnquiry}
-        />
+      <AutoEnquiryModal
+        isOpen={showAutoEnquiry && !showDoctorPortal && !showPatientPortal}
+        onClose={handleCloseAutoEnquiry}
+      />
 
-        <AppDownloadModal
-          isOpen={showDownloadModal && !showDoctorPortal && !showPatientPortal}
-          onClose={handleDismissDownload}
-          deferredPrompt={deferredPrompt}
-          onInstalled={() => setIsAppInstalled(true)}
-        />
+      <AppDownloadModal
+        isOpen={showDownloadModal && !showDoctorPortal && !showPatientPortal}
+        onClose={handleDismissDownload}
+        deferredPrompt={deferredPrompt}
+        onInstalled={() => setIsAppInstalled(true)}
+      />
 
-        {/* Doctor Portal Modal / View */}
-        {showDoctorPortal && (
-          <ErrorBoundary fallbackMessage="Doctor Portal session is ready. Tap to reload.">
-            <DoctorPortal
-              onClose={closeDoctorPortal}
-              themeProps={themeProps}
-            />
-          </ErrorBoundary>
-        )}
+      {/* Doctor Portal Modal / View */}
+      {showDoctorPortal && (
+        <ErrorBoundary fallbackMessage="Doctor Portal session is ready. Tap to reload.">
+          <DoctorPortal
+            onClose={closeDoctorPortal}
+            themeProps={themeProps}
+          />
+        </ErrorBoundary>
+      )}
 
-        {/* Patient Recovery Portal Modal / View */}
-        {showPatientPortal && (
-          <ErrorBoundary fallbackMessage="Patient Health Portal session is ready. Tap to enter.">
-            <PatientPortal
-              onClose={closePatientPortal}
-              themeProps={themeProps}
-            />
-          </ErrorBoundary>
-        )}
-      </div>
+      {/* Patient Recovery Portal Modal / View */}
+      {showPatientPortal && (
+        <ErrorBoundary fallbackMessage="Patient Health Portal session is ready. Tap to enter.">
+          <PatientPortal
+            onClose={closePatientPortal}
+            themeProps={themeProps}
+          />
+        </ErrorBoundary>
+      )}
+    </div>
   );
 }
 

@@ -1,5 +1,5 @@
 // Vindhy Physiotherapy & Rehab Center Service Worker
-const CACHE_NAME = 'vindhy-physio-v2';
+const CACHE_NAME = 'vindhy-physio-v3';
 const STATIC_ASSETS = [
   '/',
   '/index.html',

@@ -82,7 +82,7 @@ export const formatVisitDateTimeDisplay = (dateStr, timeStr) => {
   return new Date().toISOString().slice(0, 10);
 };
 
-export const cleanFeeAmount = (val, defaultVal = "500") => {
+export const cleanFeeAmount = (val, defaultVal = "200") => {
   if (val === undefined || val === null || val === "") return defaultVal;
   const s = String(val).trim();
   if (s === "0" || s.toLowerCase().includes("pkg") || s.toLowerCase().includes("package") || s.toLowerCase().includes("free")) {
@@ -236,7 +236,7 @@ export const buildReceiptPDF = (receipt) => {
   const feeY = 165 + (splitNotes.length * 5.2);
 
   // Fee Box inside Section 2
-  const rawFee = String(visit.fee || (patient && patient.lastFee) || "500").trim();
+  const rawFee = String(visit.fee || (patient && patient.lastFee) || "200").trim();
   const cleanFeeNum = cleanFeeAmount(rawFee);
   const isPrepaid = cleanFeeNum === "0" || rawFee.toLowerCase().includes("pkg") || rawFee.toLowerCase().includes("package");
   const feeDisplayStr = isPrepaid ? "Rs. 0 (Prepaid in Package)" : `Rs. ${cleanFeeNum}`;

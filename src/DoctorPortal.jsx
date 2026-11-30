@@ -3,6 +3,8 @@ import jsPDF from "jspdf";
 import { CLINIC_LOGO_B64, DOCTOR_SIGNATURE_B64 } from "./pdfAssets";
 import {
   api,
+  createVisit,
+  addVisit,
   getWebhookUrl,
   setWebhookUrl,
   getReviewUrl,
@@ -619,13 +621,27 @@ export default function DoctorPortal({ onClose, themeProps }) {
   const filteredPatients = useMemo(() => {
     let list = [...patients];
     const todayStr = cleanDateOnly(new Date());
+
+    // If searching, search across all enrolled & completed patients
+    if (searchQuery && searchQuery.trim().length > 0) {
+      const q = searchQuery.toLowerCase().trim();
+      return list.filter(p => {
+        if (!p) return false;
+        const name = (p.name || p.patientName || "").toLowerCase();
+        const id = (p.patientId || "").toLowerCase();
+        const phone = (p.phone || "").replace(/\D/g, "");
+        const reason = (p.firstVisitReason || p.reason || p.complaint || "").toLowerCase();
+        return name.includes(q) || id.includes(q) || phone.includes(q) || reason.includes(q);
+      });
+    }
+
     if (patientFilter === "all") {
-      // Show enrolled active patients (exclude waiting and completed)
-      list = list.filter(p => p.status !== "Waiting for Doctor" && (p.totalVisits || 0) > 0 && p.status !== "Completed" && !(p.status || "").toLowerCase().includes("complete"));
+      // Show all enrolled patients (both active & completed, excluding waiting queue)
+      list = list.filter(p => p.status !== "Waiting for Doctor" && (p.totalVisits || 0) > 0);
     } else if (patientFilter === "today") {
-      list = list.filter(p => cleanDateOnly(p.lastVisitDate || p.registrationDate) === todayStr && p.status !== "Waiting for Doctor" && (p.totalVisits || 0) > 0 && p.status !== "Completed" && !(p.status || "").toLowerCase().includes("complete"));
+      list = list.filter(p => cleanDateOnly(p.lastVisitDate || p.registrationDate) === todayStr && p.status !== "Waiting for Doctor" && (p.totalVisits || 0) > 0);
     } else if (patientFilter === "active") {
-      list = list.filter(p => (p.status || "Active").toLowerCase() === "active" && p.status !== "Waiting for Doctor" && (p.totalVisits || 0) > 0 && p.status !== "Completed" && !(p.status || "").toLowerCase().includes("complete"));
+      list = list.filter(p => (p.status || "Active").toLowerCase() === "active" && p.status !== "Waiting for Doctor" && (p.totalVisits || 0) > 0 && !(p.status || "").toLowerCase().includes("complete"));
     } else if (patientFilter === "waiting") {
       list = list.filter(p => (p.status || "").toLowerCase().includes("wait") || (p.totalVisits || 0) === 0);
     } else if (patientFilter === "completed") {
@@ -640,7 +656,7 @@ export default function DoctorPortal({ onClose, themeProps }) {
       list.sort((a, b) => (b.registrationDate || b.patientId || "").localeCompare(a.registrationDate || a.patientId || ""));
     }
     return list;
-  }, [patients, patientFilter, patientSort]);
+  }, [patients, patientFilter, patientSort, searchQuery]);
 
   // Standalone Comprehensive Clinical Hindi / Hinglish / Raw English Translator
   const translateSymptomsToEnglish = (rawText) => {
@@ -1621,7 +1637,18 @@ export default function DoctorPortal({ onClose, themeProps }) {
         followUpTime: "10:30 AM"
       };
 
-      const res = await (api.createVisit ? api.createVisit(patient.patientId, visitPayload) : api.addVisit(patient.patientId, visitPayload));
+      let res;
+      if (api && typeof api.createVisit === "function") {
+        res = await api.createVisit(patient.patientId, visitPayload);
+      } else if (api && typeof api.addVisit === "function") {
+        res = await api.addVisit(patient.patientId, visitPayload);
+      } else if (typeof createVisit === "function") {
+        res = await createVisit(patient.patientId, visitPayload);
+      } else if (typeof addVisit === "function") {
+        res = await addVisit(patient.patientId, visitPayload);
+      } else {
+        throw new Error("Visit recording service is not initialized. Please refresh the page.");
+      }
       if (res && res.ok !== false) {
         setLeadActionToast(`⚡ Visit #${nextVisitNum} logged for ${patient.name}! Attendance marked Green.`);
         setTimeout(() => setLeadActionToast(""), 4000);
@@ -2654,7 +2681,7 @@ export default function DoctorPortal({ onClose, themeProps }) {
       ? `${visit.followUpDate}${visit.followUpTime ? ` (${visit.followUpTime})` : ""}`
       : "None Required (Only Today Consultation Completed / SOS)";
 
-    const cleanFeeDisplay = `₹${String(visit.fee || "500").replace(/[^0-9]/g, "")}`;
+    const cleanFeeDisplay = `₹${String(visit.fee || "200").replace(/[^0-9]/g, "")}`;
 
     // Clean, highly professional WhatsApp receipt message
     const receiptSummary = 
@@ -3600,7 +3627,7 @@ _(Saved in patient clinic records)_`;
                     { val: "1000", label: "₹1000" },
                     { val: "0", label: "₹0 (Pkg / Free)" }
                   ].map((chip) => {
-                    const isSelected = String(newPatientForm.fee || "500") === chip.val;
+                    const isSelected = String(newPatientForm.fee || "200") === chip.val;
                     return (
                       <button
                         key={chip.val}
@@ -4456,7 +4483,7 @@ _(Saved in patient clinic records)_`;
                                   diagnosis: p.lastDiagnosis || p.firstVisitReason || "Under Evaluation",
                                   treatmentNotes: "Physical evaluation & physiotherapy management.",
                                   followUpDate: "As advised by doctor",
-                                  fee: p.lastFee || "₹500",
+                                  fee: p.lastFee || "₹200",
                                   status: "Completed",
                                   doctor: "Dr. Satyam Vishwakarma"
                                 }
@@ -6389,15 +6416,26 @@ _(Saved in patient clinic records)_`;
                 </a>
 
                 {selectedPatient.status === "Completed" ? (
-                  <button
-                    type="button"
-                    className="secondary-btn"
-                    style={{ flex: "1 1 170px", minHeight: "44px", background: "rgba(59, 130, 246, 0.25)", color: "#60a5fa", borderColor: "#3b82f6", fontWeight: "800", padding: "0 14px", fontSize: "13px" }}
-                    onClick={handleReactivatePatient}
-                    title="Reactivate patient back to active treatment"
-                  >
-                    🔄 Reactivate Treatment
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      className="secondary-btn"
+                      style={{ flex: "1 1 140px", minHeight: "44px", background: "rgba(2, 132, 199, 0.25)", color: "#38bdf8", borderColor: "#0284c7", fontWeight: "800", padding: "0 14px", fontSize: "13px" }}
+                      onClick={() => openQuickDailyVisitModal(selectedPatient)}
+                      title="Log a post-discharge follow-up session or issue an official receipt"
+                    >
+                      ➕ Follow-Up Visit
+                    </button>
+                    <button
+                      type="button"
+                      className="secondary-btn"
+                      style={{ flex: "1 1 170px", minHeight: "44px", background: "rgba(59, 130, 246, 0.25)", color: "#60a5fa", borderColor: "#3b82f6", fontWeight: "800", padding: "0 14px", fontSize: "13px" }}
+                      onClick={handleReactivatePatient}
+                      title="Reactivate patient back to active treatment"
+                    >
+                      🔄 Reactivate Treatment
+                    </button>
+                  </>
                 ) : (
                   <button
                     type="button"
@@ -6650,7 +6688,7 @@ _(Saved in patient clinic records)_`;
                           <option value="" disabled>-- Select Visit Receipt ({patientVisits.length} Available) --</option>
                           {patientVisits.map((v) => (
                             <option key={v.visitId} value={v.visitId}>
-                              Visit #{v.visitNumber || 1} • {cleanDateOnly(v.date)} • ₹{cleanFeeAmount(v.fee, "500")}
+                              Visit #{v.visitNumber || 1} • {cleanDateOnly(v.date)} • ₹{cleanFeeAmount(v.fee, "200")}
                             </option>
                           ))}
                         </select>
@@ -6669,7 +6707,7 @@ _(Saved in patient clinic records)_`;
                       }}
                     >
                       {(showAllReceipts ? patientVisits : patientVisits.slice(0, 2)).map((v) => {
-                        const cleanFee = cleanFeeAmount(v.fee, "500");
+                        const cleanFee = cleanFeeAmount(v.fee, "200");
                         const isPrepaid = cleanFee === "0" || String(v.fee || "").toLowerCase().includes("pkg") || String(v.fee || "").toLowerCase().includes("package");
 
                         return (
@@ -7402,15 +7440,14 @@ _(Saved in patient clinic records)_`;
                 </div>
               )}
 
-              {/* Patient Requested Appointments & Online Bookings: HIDE IF COMPLETED */}
-              {selectedPatient.status !== "Completed" && (() => {
+              {/* Patient Requested Appointments & Online Bookings */}
+              {(() => {
                 const cleanSelectedPhone = String(selectedPatient.phone || "").replace(/\D/g, "").slice(-10);
                 const patientApts = (enquiries || []).filter(
                   (a) =>
-                    a.status !== "Completed" &&
-                    (a.linkedPatientId === selectedPatient.patientId ||
+                    a.linkedPatientId === selectedPatient.patientId ||
                     a.patientId === selectedPatient.patientId ||
-                    (cleanSelectedPhone && a.phone && String(a.phone).replace(/\D/g, "").slice(-10) === cleanSelectedPhone))
+                    (cleanSelectedPhone && a.phone && String(a.phone).replace(/\D/g, "").slice(-10) === cleanSelectedPhone)
                 );
                 if (patientApts.length === 0) return null;
                 return (
@@ -7707,6 +7744,7 @@ _(Saved in patient clinic records)_`;
                   phone={selectedPatient.phone}
                   condition={selectedPatient.firstVisitReason || selectedPatient.reason || selectedPatient.complaint || "Physiotherapy"}
                   isDoctorView={true}
+                  isCompleted={selectedPatient.status === "Completed" || (selectedPatient.status || "").toLowerCase().includes("complete")}
                   isDailyCourse={!!selectedPatient.isDailyCourse}
                   dailyCourseDuration={selectedPatient.dailyCourseDuration || ""}
                   dailyCourseStartDate={selectedPatient.dailyCourseStartDate || selectedPatient.enrollmentDate || ""}
@@ -8697,7 +8735,7 @@ _(Saved in patient clinic records)_`;
                   <div className="receipt-cell highlight-fee">
                     <span className="cell-label">Session Fee &amp; Settlement:</span>
                     {(() => {
-                      const cleanFee = cleanFeeAmount(activeReceipt.visit.fee || activeReceipt.patient?.lastFee, "500");
+                      const cleanFee = cleanFeeAmount(activeReceipt.visit.fee || activeReceipt.patient?.lastFee, "200");
                       const isPrepaid = cleanFee === "0" || String(activeReceipt.visit.fee || activeReceipt.patient?.lastFee || "").toLowerCase().includes("pkg") || String(activeReceipt.visit.fee || activeReceipt.patient?.lastFee || "").toLowerCase().includes("package");
                       return (
                         <>

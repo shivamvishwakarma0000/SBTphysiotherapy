@@ -28,7 +28,8 @@ export default function PatientVisitCalendar({
   dailyCourseDuration = "",
   dailyCourseStartDate = "",
   dailyCourseEndDate = "",
-  isDoctorView = false
+  isDoctorView = false,
+  isCompleted = false
 }) {
   const [currentDate, setCurrentDate] = useState(() => new Date());
   const [selectedDateStr, setSelectedDateStr] = useState(() => {
@@ -277,6 +278,7 @@ export default function PatientVisitCalendar({
 
   // Find the Next Follow-Up Date (ONLY upcoming follow-up >= today, never in past!)
   const nextFollowUpInfo = useMemo(() => {
+    if (isCompleted) return null;
     const todayObj = keyToDateObj(todayKey);
     const todayTime = todayObj ? todayObj.getTime() : Date.now();
 
@@ -423,6 +425,7 @@ export default function PatientVisitCalendar({
 
   // Calculate Missing / Absent days during the patient's active treatment course
   const missingDaysMap = useMemo(() => {
+    if (isCompleted) return {};
     const missing = {};
     const todayTime = keyToDateObj(todayKey)?.getTime() || Date.now();
 
@@ -577,6 +580,16 @@ export default function PatientVisitCalendar({
       recovery = Math.max(20, Math.min(95, recovery));
     }
 
+    if (isCompleted) {
+      return {
+        attendancePercentage: 100,
+        attendedDaysCount: visits.length,
+        totalScheduledElapsed: visits.length,
+        predictedRecoveryPct: 100,
+        conditionLabel: `${condName} (Recovered & Discharged)`
+      };
+    }
+
     return {
       attendancePercentage: Math.min(100, attendancePct),
       attendedDaysCount: attendedInPeriod,
@@ -584,7 +597,7 @@ export default function PatientVisitCalendar({
       predictedRecoveryPct: recovery,
       conditionLabel: condName
     };
-  }, [dailyCourseSpan, todayKey, attendedDateSet, missingDaysCount, condition, visits]);
+  }, [dailyCourseSpan, todayKey, attendedDateSet, missingDaysCount, condition, visits, isCompleted]);
 
   // Group visits, follow-ups, missing days, and appointments by DD/MM/YYYY date key
   const calendarMap = useMemo(() => {

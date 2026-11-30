@@ -867,7 +867,7 @@ export const api = {
           complaint: patient.complaint || patient.firstVisitReason || "Initial Consultation",
           diagnosis: patient.lastDiagnosis || patient.firstVisitReason || "Under Active Physiotherapy Management",
           treatmentNotes: "Comprehensive clinical intake, mobility evaluation, and physiotherapy roadmap.",
-          fee: patient.lastFee || "₹500",
+          fee: patient.lastFee || "₹200",
           followUpDate: patient.followUpDate || "As advised by doctor",
           followUpTime: "10:30 AM",
           status: "Completed",
@@ -979,7 +979,7 @@ export const api = {
       status: "Waiting for Doctor",
       totalVisits: 0,
       lastVisitDate: todayStr,
-      lastFee: payload.fee ? (String(payload.fee).startsWith("₹") ? payload.fee : `₹${String(payload.fee).replace(/[^0-9]/g, "")}`) : "₹500"
+      lastFee: payload.fee ? (String(payload.fee).startsWith("₹") ? payload.fee : `₹${String(payload.fee).replace(/[^0-9]/g, "")}`) : "₹200"
     };
 
     patients.unshift(newPatient);
@@ -1050,7 +1050,7 @@ export const api = {
       ? (cleanFeeRaw === "0" || cleanFeeRaw.toLowerCase().includes("pkg") || cleanFeeRaw.toLowerCase().includes("package")
           ? "₹0"
           : (cleanFeeRaw.startsWith("₹") ? cleanFeeRaw : `₹${cleanFeeRaw.replace(/[^0-9]/g, "")}`))
-      : (patient.lastFee || (existingVisits.length > 0 && existingVisits[0].fee) || "₹500");
+      : (patient.lastFee || (existingVisits.length > 0 && existingVisits[0].fee) || "₹200");
 
     // If patient already has a Visit #1 recorded for this intake consultation, update Visit #1 instead of duplicating to Visit #2!
     if (patient.status === "Waiting for Doctor" && existingVisits.length > 0) {
@@ -1553,7 +1553,7 @@ export const api = {
       ? (cleanFeeRaw === "0" || cleanFeeRaw.toLowerCase().includes("pkg") || cleanFeeRaw.toLowerCase().includes("package")
           ? "₹0"
           : (cleanFeeRaw.startsWith("₹") ? cleanFeeRaw : `₹${cleanFeeRaw.replace(/[^0-9]/g, "")}`))
-      : (patient.lastFee || (patient.packagePerSessionFee ? `₹${patient.packagePerSessionFee}` : "₹500"));
+      : (patient.lastFee || (patient.packagePerSessionFee ? `₹${patient.packagePerSessionFee}` : "₹200"));
 
     let finalFollowUpDate = payload.followUpDate || "";
     let finalFollowUpTime = payload.followUpTime || (payload.followUpDate ? "10:30 AM" : "");

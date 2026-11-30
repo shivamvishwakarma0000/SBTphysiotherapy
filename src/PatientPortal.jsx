@@ -528,9 +528,15 @@ export default function PatientPortal({ onClose, themeProps }) {
   const patientFirstName = patientDisplayName.split(" ")[0];
   const totalVisitsCount = recordsData?.stats?.totalVisits || recordsData?.visits?.length || 0;
 
+  const isPatientCompleted =
+    patientProfile?.status === "Completed" ||
+    (patientProfile?.status || "").toLowerCase().includes("complete") ||
+    (patientProfile?.status || "").toLowerCase().includes("recovered");
+
   const isAwaitingConsultation =
-    patientProfile?.status === "Waiting for Doctor" ||
-    ((patientProfile?.totalVisits || 0) === 0 && (recordsData?.visits?.length || 0) === 0);
+    !isPatientCompleted &&
+    (patientProfile?.status === "Waiting for Doctor" ||
+      ((patientProfile?.totalVisits || 0) === 0 && (recordsData?.visits?.length || 0) === 0));
 
   const sortedVisits = useMemo(() => {
     const list = [...(recordsData?.visits || [])];
@@ -808,6 +814,43 @@ export default function PatientPortal({ onClose, themeProps }) {
         </div>
       </header>
 
+      {/* Top Completion & Recovery Announcement Bar */}
+      {isPatientCompleted && (
+        <div style={{
+          background: "linear-gradient(90deg, #064e3b 0%, #047857 50%, #059669 100%)",
+          borderBottom: "2px solid #34d399",
+          padding: "10px 20px",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          color: "#ffffff",
+          fontSize: "13.5px",
+          fontWeight: "800",
+          boxShadow: "0 2px 8px rgba(4, 120, 87, 0.25)",
+          flexWrap: "wrap",
+          gap: "8px"
+        }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+            <span style={{ fontSize: "16px" }}>🎉</span>
+            <span>STATUS: TREATMENT COURSE COMPLETED &amp; RECOVERED</span>
+            <span style={{
+              background: "#dcfce7",
+              color: "#166534",
+              padding: "2px 10px",
+              borderRadius: "20px",
+              fontSize: "11px",
+              fontWeight: "900",
+              letterSpacing: "0.5px"
+            }}>
+              DISCHARGED
+            </span>
+          </div>
+          <span style={{ color: "#ecfdf5", fontSize: "12px", fontWeight: "600" }}>
+            ✅ Certified Discharged by Dr. Satyam Vishwakarma • All {recordsData?.visits?.length || 0} receipts &amp; records permanently available below
+          </span>
+        </div>
+      )}
+
       {/* Navigation Bar (Desktop Top Tabs & Mobile Sticky Bottom Bar) */}
       {!isAwaitingConsultation ? (
         <nav className="patient-navbar">
@@ -1063,15 +1106,34 @@ export default function PatientPortal({ onClose, themeProps }) {
                 <span className="greeting-salutation">👋 Hello, {patientFirstName}</span>
                 <h2 className="greeting-headline" style={{ color: "#ffffff", margin: "4px 0", fontSize: "22px", fontWeight: "800", textShadow: "0 2px 4px rgba(0,0,0,0.4)" }}>Take Charge of Your Recovery!</h2>
 
-                <div className="patient-hero-id-badge">
-                  <span className="id-sub-label">PATIENT ID</span>
-                  <span className="id-main-code">{patientProfile?.patientId || "VPR-2026-1007"}</span>
+                <div className="patient-hero-id-badge" style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
+                  <div style={{ display: "flex", flexDirection: "column" }}>
+                    <span className="id-sub-label">PATIENT ID</span>
+                    <span className="id-main-code">{patientProfile?.patientId || "VPR-2026-1007"}</span>
+                  </div>
+                  {isPatientCompleted && (
+                    <span style={{
+                      background: "#10b981",
+                      color: "#ffffff",
+                      padding: "4px 10px",
+                      borderRadius: "12px",
+                      fontSize: "11px",
+                      fontWeight: "900",
+                      letterSpacing: "0.5px",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "4px",
+                      boxShadow: "0 2px 6px rgba(16, 185, 129, 0.4)"
+                    }}>
+                      ✓ COMPLETED &amp; RECOVERED
+                    </span>
+                  )}
                 </div>
               </div>
             </div>
 
             {/* BIG RECOVERY & TREATMENT COMPLETE CONGRATULATION BANNER */}
-            {patientProfile?.status === "Completed" && (
+            {isPatientCompleted && (
               <div
                 className="patient-treatment-completed-banner"
                 style={{
@@ -1153,7 +1215,22 @@ export default function PatientPortal({ onClose, themeProps }) {
 
             {/* 2. Desktop Only: Status / Next Appointment Highlight */}
             <div className="app-status-highlight-card desktop-only-widget">
-              {(recordsData?.appointments?.length || 0) > 0 ? (
+              {isPatientCompleted ? (
+                <div className="status-highlight-body" style={{ borderLeft: "4px solid #10b981" }}>
+                  <div className="status-badge-row">
+                    <span className="status-indicator-dot green"></span>
+                    <span className="status-tag-text" style={{ color: "#059669" }}>TREATMENT COURSE COMPLETED</span>
+                    <span className="status-date-sub">Recovered &amp; Discharged</span>
+                  </div>
+                  <div className="status-highlight-content">
+                    <h4>{patientProfile?.recoveredCondition || patientProfile?.firstVisitReason || "Full Physiotherapy Course Completed"}</h4>
+                    <p>Total {recordsData?.visits?.length || 0} sessions attended • All official receipts permanently available</p>
+                  </div>
+                  <button className="status-action-btn" onClick={() => selectTab("receipts")}>
+                    View All Receipts ({recordsData?.visits?.length || 0}) →
+                  </button>
+                </div>
+              ) : (recordsData?.appointments?.length || 0) > 0 ? (
                 <div className="status-highlight-body">
                   <div className="status-badge-row">
                     <span className="status-indicator-dot green"></span>
@@ -1274,23 +1351,24 @@ export default function PatientPortal({ onClose, themeProps }) {
               <p style={{ color: "#e2e8f0", fontSize: "13.5px", margin: 0, opacity: 0.95 }}>Review scheduled clinic appointments and submit new appointment requests.</p>
             </div>
 
-            {patientProfile?.status === "Completed" ? (
+            {isPatientCompleted && (
               <div style={{ background: "#ecfdf5", border: "2px solid #86efac", borderRadius: "14px", padding: "18px 20px", marginBottom: "20px", color: "#166534" }}>
                 <strong style={{ fontSize: "17px", display: "flex", alignItems: "center", gap: "8px" }}>
                   🎉 Treatment Course Completed &amp; Recovered!
                 </strong>
                 <p style={{ margin: "8px 0 0 0", fontSize: "14px", color: "#15803d", lineHeight: "1.5" }}>
-                  Your physiotherapy rehabilitation is successfully finished. Routine daily visits are complete. If you ever need advice, routine checkups, or SOS consultations, you can directly message or call Dr. Satyam Vishwakarma at <strong>+91 9793093316</strong>.
+                  Your physiotherapy rehabilitation is successfully finished. Routine daily visits are complete. If you ever need advice, routine checkups, or SOS consultations, you can directly book a checkup below or call Dr. Satyam Vishwakarma at <strong>+91 9793093316</strong>.
                 </p>
               </div>
-            ) : (
+            )}
+
             <div className="appointment-booking-card" style={{ background: "#ffffff", border: "2px solid #0284c7", borderRadius: "18px", padding: "20px 22px", marginBottom: "20px", boxShadow: "0 4px 16px rgba(2, 132, 199, 0.1)" }}>
               <div className="booking-info" style={{ marginBottom: "16px" }}>
                 <span style={{ fontSize: "11px", fontWeight: "800", background: "#e0f2fe", color: "#0369a1", padding: "3px 9px", borderRadius: "6px", textTransform: "uppercase" }}>
-                  🗓️ Schedule Your Next Visit
+                  {isPatientCompleted ? "🗓️ Request Follow-Up or SOS Checkup" : "🗓️ Schedule Your Next Visit"}
                 </span>
                 <h3 className="appointment-schedule-title" style={{ color: "#0f172a", fontSize: "18.5px", fontWeight: "800", margin: "6px 0 4px 0" }}>
-                  Need to schedule your next session?
+                  {isPatientCompleted ? "Need a post-recovery follow-up or checkup?" : "Need to schedule your next session?"}
                 </h3>
                 <p style={{ color: "#475569", fontSize: "13.5px", margin: 0 }}>
                   Choose your preferred clinic date and time slot below. Your appointment will be booked instantly and sent to Dr. Satyam Vishwakarma for confirmation.
@@ -1514,7 +1592,6 @@ export default function PatientPortal({ onClose, themeProps }) {
                 </a>
               </div>
             </div>
-            )}
 
             {/* DOCTOR PRESCRIBED NEXT FOLLOW-UP SCHEDULE (ONLY UPCOMING OR TODAY) */}
             {(() => {
@@ -1577,26 +1654,21 @@ export default function PatientPortal({ onClose, themeProps }) {
             })()}
 
             {(() => {
-              const isPatientCompleted = patientProfile?.status === "Completed" || (patientProfile?.status || "").toLowerCase().includes("complete");
-              // If patient treatment is completed, or appointment is completed/hidden, remove from pending/active list
-              const activeAppointments = isPatientCompleted
-                ? []
-                : (recordsData?.appointments || []).filter(
-                    (appt) =>
-                      appt.status !== "Completed" &&
-                      appt.status !== "Hidden" &&
-                      appt.status !== "Hidden / Spam"
-                  );
+              const allAppointments = (recordsData?.appointments || []).filter(
+                (appt) =>
+                  appt.status !== "Hidden" &&
+                  appt.status !== "Hidden / Spam"
+              );
 
-              if (activeAppointments.length === 0) return null;
+              if (allAppointments.length === 0) return null;
 
               return (
                 <div className="appointments-list-container">
                   <h3 className="appointments-history-title" style={{ color: "#0f172a" }}>
-                    Appointment History &amp; Booking Enquiries ({activeAppointments.length})
+                    Appointment History &amp; Booking Enquiries ({allAppointments.length})
                   </h3>
                   <div className="appointments-grid">
-                    {activeAppointments.map((appt) => {
+                    {allAppointments.map((appt) => {
                       const isApproved = appt.status === "Approved" || appt.status === "Confirmed" || appt.status === "Booked";
                       const isRejected = appt.status === "Rejected";
                       const isCompleted = appt.status === "Completed";
@@ -1732,6 +1804,7 @@ export default function PatientPortal({ onClose, themeProps }) {
                 dailyCourseDuration={patientProfile?.dailyCourseDuration || ""}
                 dailyCourseStartDate={patientProfile?.dailyCourseStartDate || patientProfile?.enrollmentDate || ""}
                 dailyCourseEndDate={patientProfile?.dailyCourseEndDate || ""}
+                isCompleted={isPatientCompleted}
                 onSelectVisit={(v) => setPreviewReceipt(makeReceiptObj(v))}
                 onScheduleAppointment={() => setActiveTab("appointments")}
                 onSaveAppointment={async (payload) => {
@@ -2394,7 +2467,17 @@ export default function PatientPortal({ onClose, themeProps }) {
             <div className="treatment-overview-card">
               <div className="overview-header">
                 <h3>Current Physical Rehabilitation Profile</h3>
-                <span className="care-tag">Under Active Care</span>
+                <span
+                  className="care-tag"
+                  style={{
+                    background: isPatientCompleted ? "#dcfce7" : undefined,
+                    color: isPatientCompleted ? "#15803d" : undefined,
+                    border: isPatientCompleted ? "1.5px solid #86efac" : undefined,
+                    fontWeight: "800"
+                  }}
+                >
+                  {isPatientCompleted ? "✅ Treatment Course Completed & Recovered" : "Under Active Care"}
+                </span>
               </div>
 
               <div className="overview-grid">
@@ -2586,13 +2669,14 @@ export default function PatientPortal({ onClose, themeProps }) {
                   </span>
                   <span style={{
                     fontSize: "12px",
-                    background: "rgba(56, 189, 248, 0.15)",
-                    color: "#38bdf8",
+                    background: isPatientCompleted ? "rgba(16, 185, 129, 0.25)" : "rgba(56, 189, 248, 0.15)",
+                    color: isPatientCompleted ? "#34d399" : "#38bdf8",
                     padding: "3px 10px",
                     borderRadius: "6px",
-                    fontWeight: "700"
+                    fontWeight: "800",
+                    border: isPatientCompleted ? "1px solid #059669" : "none"
                   }}>
-                    {patientProfile?.status || "Active"}
+                    {isPatientCompleted ? "✅ Completed & Recovered (Discharged)" : (patientProfile?.status || "Active")}
                   </span>
                 </div>
 

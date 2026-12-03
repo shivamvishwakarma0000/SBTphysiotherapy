@@ -8579,10 +8579,11 @@ textarea:focus {
     padding-top: 0 !important;
     padding-left: 0 !important;
     padding-right: 0 !important;
-    padding-bottom: calc(66px + env(safe-area-inset-bottom, 0px)) !important;
+    padding-bottom: calc(62px + env(safe-area-inset-bottom, 0px)) !important;
     margin: 0 !important;
     width: 100% !important;
     max-width: 100% !important;
+    min-height: 100dvh !important;
     overflow-y: auto !important;
     -webkit-overflow-scrolling: touch !important;
     box-sizing: border-box !important;
@@ -8609,10 +8610,11 @@ textarea:focus {
     width: 100% !important;
   }
 
-  /* Allow natural touch scrolling on mobile dashboard so user can scroll down and explore all bottom options */
+  /* Fill full viewport down to bottom navigation cleanly while keeping touch scroll enabled */
   .dashboard-pane.mobile-app-home-view,
   .dashboard-view.mobile-app-home-view {
-    min-height: calc(100dvh - 64px - env(safe-area-inset-bottom, 0px)) !important;
+    flex: 1 1 auto !important;
+    min-height: calc(100dvh - 62px - env(safe-area-inset-bottom, 0px)) !important;
     height: auto !important;
     max-height: none !important;
     overflow-x: hidden !important;
@@ -8621,7 +8623,7 @@ textarea:focus {
     display: flex !important;
     flex-direction: column !important;
     justify-content: flex-start !important;
-    padding-bottom: calc(95px + env(safe-area-inset-bottom, 0px)) !important;
+    padding-bottom: 6px !important;
     margin-bottom: 0 !important;
     width: 100% !important;
     box-sizing: border-box !important;
@@ -8710,37 +8712,38 @@ textarea:focus {
     line-height: 1.25 !important;
   }
 
-  /* 2. Six Prominent Touch Boxes (Full frame fit, rich proportions, captions visible) */
+  /* 2. Six Prominent Touch Boxes (Stretch evenly down to bottom nav bar with zero dead white gap) */
   .mobile-app-grid-6 {
-    flex: 0 0 auto !important;
+    flex: 1 1 auto !important;
     display: grid !important;
     grid-template-columns: repeat(2, 1fr) !important;
-    grid-template-rows: auto !important;
+    grid-template-rows: repeat(3, minmax(112px, 1fr)) !important;
+    align-content: stretch !important;
     gap: 10px !important;
-    padding: 8px 12px 20px 12px !important;
+    padding: 10px 12px 4px 12px !important;
     margin-top: 0 !important;
     position: relative !important;
     z-index: 10 !important;
     margin-bottom: 0 !important;
     width: 100% !important;
     height: auto !important;
-    min-height: auto !important;
+    min-height: 0 !important;
     box-sizing: border-box !important;
   }
 
   .mobile-app-card {
-    min-height: 84px !important;
-    height: auto !important;
+    min-height: 112px !important;
+    height: 100% !important;
     background: #ffffff !important;
     border: 1.5px solid #cbd5e1 !important;
     border-radius: 16px !important;
-    padding: 8px 6px !important;
+    padding: 12px 8px !important;
     display: flex !important;
     flex-direction: column !important;
     align-items: center !important;
     justify-content: center !important;
     text-align: center !important;
-    gap: 3px !important;
+    gap: 6px !important;
     box-shadow: 0 4px 14px rgba(0, 30, 60, 0.08) !important;
     cursor: pointer !important;
     user-select: none !important;
@@ -8753,13 +8756,13 @@ textarea:focus {
   }
 
   .card-icon-bubble {
-    width: 42px !important;
-    height: 42px !important;
-    border-radius: 12px !important;
+    width: 48px !important;
+    height: 48px !important;
+    border-radius: 14px !important;
     display: flex !important;
     align-items: center !important;
     justify-content: center !important;
-    font-size: 21px !important;
+    font-size: 24px !important;
     margin-bottom: 2px !important;
     flex-shrink: 0 !important;
   }

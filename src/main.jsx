@@ -331,6 +331,31 @@ function Header({ onOpenDoctorPortal, onOpenPatientPortal, onOpenDownloadApp, th
               >
                 <span>🔒</span> Doctor Portal
               </button>
+              <a
+                href="https://shivamvishwakarma0000.github.io/vindhy-/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mobile-drawer-btn"
+                style={{
+                  background: "linear-gradient(135deg, #0d9488, #0f766e)",
+                  color: "#ffffff",
+                  border: "none",
+                  fontWeight: "800",
+                  padding: "12px 16px",
+                  borderRadius: "10px",
+                  boxShadow: "0 2px 8px rgba(13, 148, 136, 0.3)",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: "8px",
+                  textDecoration: "none",
+                  cursor: "pointer"
+                }}
+                onClick={() => setMobileMenuOpen(false)}
+                title="Open Clinic Management App"
+              >
+                <span>🗂️</span> Open Management App
+              </a>
               <button
                 type="button"
                 className="mobile-drawer-btn refresh-sync-btn"

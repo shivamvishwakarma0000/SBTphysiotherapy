@@ -236,20 +236,6 @@ function Header({ onOpenDoctorPortal, onOpenPatientPortal, onOpenDownloadApp, th
           </nav>
 
           <div className="header-actions-group">
-            <a
-              href="https://shivamvishwakarma0000.github.io/vindhy-/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="header-rect-btn management-app-rect-btn"
-              onClick={() => setMobileMenuOpen(false)}
-              title="Open Clinic Management App"
-              style={{ textDecoration: "none" }}
-            >
-              <span className="portal-rect-icon">🗂️</span>
-              <span className="rect-btn-text">Open Management App</span>
-              <span className="rect-btn-text-short">Mgmt App</span>
-            </a>
-
             <button
               className="header-rect-btn patient-portal-rect-btn"
               onClick={() => { setMobileMenuOpen(false); onOpenPatientPortal(); }}

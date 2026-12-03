@@ -10098,6 +10098,21 @@ _(Saved in patient clinic records)_`;
               <button className="close-sheet-btn" onClick={() => setShowDoctorMore(false)}>✕</button>
             </div>
             <div className="more-sheet-grid">
+              <a
+                href="https://shivamvishwakarma0000.github.io/vindhy-/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="more-sheet-item"
+                onClick={() => setShowDoctorMore(false)}
+                style={{ padding: "12px 14px", textDecoration: "none" }}
+              >
+                <span className="sheet-icon indigo">🗂️</span>
+                <div className="sheet-info">
+                  <strong style={{ fontSize: "14px", color: "#0f766e" }}>Open Management App</strong>
+                </div>
+                <span className="more-arrow">›</span>
+              </a>
+
               <button className="more-sheet-item" onClick={() => { selectDoctorTab("today"); fetchTodayVisits(); }} style={{ padding: "12px 14px" }}>
                 <span className="sheet-icon green">📅</span>
                 <div className="sheet-info">
@@ -10144,21 +10159,6 @@ _(Saved in patient clinic records)_`;
                 </div>
                 <span className="more-arrow">›</span>
               </button>
-
-              <a
-                href="https://shivamvishwakarma0000.github.io/vindhy-/"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="more-sheet-item"
-                onClick={() => setShowDoctorMore(false)}
-                style={{ padding: "12px 14px", textDecoration: "none" }}
-              >
-                <span className="sheet-icon indigo">🗂️</span>
-                <div className="sheet-info">
-                  <strong style={{ fontSize: "14px", color: "#0f766e" }}>Open Management App</strong>
-                </div>
-                <span className="more-arrow">›</span>
-              </a>
 
               <button
                 type="button"

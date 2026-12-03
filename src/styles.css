@@ -451,6 +451,19 @@ a {
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
 }
 
+.management-app-rect-btn {
+  background: linear-gradient(135deg, #10b981 0%, #0d9488 100%);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(13, 148, 136, 0.35);
+}
+
+.management-app-rect-btn:hover {
+  background: linear-gradient(135deg, #059669 0%, #0f766e 100%);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(13, 148, 136, 0.5);
+}
+
 .doctor-portal-rect-btn {
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.18);
@@ -620,12 +633,12 @@ a {
 .mobile-drawer-nav {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 0 16px;
+  gap: 2px;
+  padding: 0 14px;
 }
 
 .mobile-drawer-link {
-  padding: 10px 12px;
+  padding: 8px 12px;
   border-radius: 8px;
   color: #102a43;
   font-size: 14px;
@@ -641,9 +654,9 @@ a {
 .mobile-drawer-actions {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  margin-top: 20px;
-  padding: 18px 16px 28px;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 12px 16px 20px;
   border-top: 1px solid #d9e6ef;
 }
 
@@ -4139,8 +4152,8 @@ textarea:focus {
   }
 
   .clinic-logo-img {
-    height: 44px !important;
-    max-width: 195px !important;
+    height: 38px !important;
+    max-width: 145px !important;
   }
 
   .header-actions-group {
@@ -4148,7 +4161,7 @@ textarea:focus {
     flex: 0 0 auto !important;
     display: flex !important;
     align-items: center !important;
-    gap: 6px !important;
+    gap: 5px !important;
     margin-left: auto !important;
   }
 

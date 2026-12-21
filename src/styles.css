@@ -8645,7 +8645,7 @@ textarea:focus {
     display: none !important;
   }
 
-  /* 1. App Greeting Hero Card (Top Deep Blue/Green Zone - Spans 100% Full Viewport Width; NO radius on top side, only radius on bottom 2 corners) */
+  /* 1. App Greeting Hero Card (Top Deep Blue/Green Zone - Spans 100% Full Viewport Width; safe-area aware on iPhone & Android so Refresh + Logo never hide behind status bar) */
   .mobile-app-greeting-card {
     width: 100% !important;
     max-width: 100% !important;
@@ -8655,12 +8655,35 @@ textarea:focus {
     border-top-right-radius: 0 !important;
     border-bottom-left-radius: 20px !important;
     border-bottom-right-radius: 20px !important;
-    padding: 10px 12px 16px 12px !important;
-    gap: 2px !important;
+    padding-top: calc(max(16px, env(safe-area-inset-top, 16px)) + 8px) !important;
+    padding-right: 14px !important;
+    padding-bottom: 16px !important;
+    padding-left: 14px !important;
+    gap: 4px !important;
     background: linear-gradient(180deg, #041B2B 0%, #06304A 55%, #0878C9 100%) !important;
     box-shadow: 0 8px 24px rgba(4, 20, 36, 0.25) !important;
     flex-shrink: 0 !important;
     box-sizing: border-box !important;
+  }
+
+  @media all and (display-mode: standalone) {
+    .mobile-app-greeting-card {
+      padding-top: calc(max(32px, env(safe-area-inset-top, 28px)) + 10px) !important;
+    }
+  }
+
+  /* Clear top system bar / Dynamic Island on iPhone Safari & iOS PWA + Android Cutouts */
+  @supports (-webkit-touch-callout: none) {
+    .mobile-app-greeting-card {
+      padding-top: calc(max(62px, env(safe-area-inset-top, 56px)) + 10px) !important;
+    }
+
+    .tab-pane:not(.dashboard-pane),
+    .doctor-main-content > div:not(.dashboard-view) {
+      padding-top: calc(max(56px, env(safe-area-inset-top, 50px)) + 8px) !important;
+      padding-left: 10px !important;
+      padding-right: 10px !important;
+    }
   }
 
   .mobile-app-greeting-card.doctor-greeting {
@@ -8807,7 +8830,7 @@ textarea:focus {
   }
 
   .mobile-app-greeting-card {
-    padding: 14px 14px 26px 14px !important;
+    padding-bottom: 18px !important;
     gap: 4px !important;
   }
 
@@ -10925,10 +10948,16 @@ html, body {
 @media all and (display-mode: standalone) {
   /* Standalone PWA / Added to Home Screen on iOS & Android */
   .site-header {
-    padding-top: max(10px, env(safe-area-inset-top, 12px)) !important;
+    padding-top: max(18px, env(safe-area-inset-top, 18px)) !important;
     background: linear-gradient(135deg, #072B45 0%, #0A4360 45%, #0C5852 100%) !important;
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
+  }
+
+  @supports (-webkit-touch-callout: none) {
+    .site-header {
+      padding-top: calc(max(50px, env(safe-area-inset-top, 46px)) + 6px) !important;
+    }
   }
 }
 
@@ -13337,7 +13366,10 @@ img, video, canvas, svg {
 
   /* Doctor & Patient Portal Header in Landscape */
   .mobile-app-greeting-card {
-    padding: 8px max(14px, env(safe-area-inset-left, 0px)) 12px max(14px, env(safe-area-inset-right, 0px)) !important;
+    padding-top: calc(max(14px, env(safe-area-inset-top, 10px)) + 4px) !important;
+    padding-left: max(14px, env(safe-area-inset-left, 0px)) !important;
+    padding-right: max(14px, env(safe-area-inset-right, 0px)) !important;
+    padding-bottom: 12px !important;
     gap: 2px !important;
   }
 

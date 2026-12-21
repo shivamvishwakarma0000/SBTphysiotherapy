@@ -32,7 +32,14 @@ import {
   lockDoctorSession,
   getDoctorSessionDaysRemaining,
   doesVisitBelongToPatient,
-  getCleanPatientIdSuffix
+  getCleanPatientIdSuffix,
+  isGoogleSheetsPrimaryMode,
+  setGoogleSheetsPrimaryMode,
+  getDriveBackupConfig,
+  fetchGoogleDriveBackupStatus,
+  toggleNightlyDriveBackupIST,
+  triggerGoogleDriveBackupNow,
+  maybeRunScheduled1140PMBackup
 } from "./apiService";
 
 import { buildReceiptPDF, downloadReceiptPDF, cleanDateOnly, cleanTimeOnly, formatVisitDateTimeDisplay, cleanFeeAmount } from "./receiptUtils";
@@ -479,10 +486,14 @@ export default function DoctorPortal({ onClose, themeProps }) {
     setSelectedPlanPrice(calculatedPlanDays * 200);
   }, [calculatedPlanDays]);
 
-  // Custom Webhook Settings State
+  // Custom Webhook & Google Drive 11:40 PM IST Backup Settings State
   const [customWebhookInput, setCustomWebhookInput] = useState(() => getWebhookUrl());
   const [webhookSavedMsg, setWebhookSavedMsg] = useState("");
   const [restoreLoading, setRestoreLoading] = useState(false);
+  const [sheetsOnlyMode, setSheetsOnlyMode] = useState(() => isGoogleSheetsPrimaryMode());
+  const [driveBackupConfig, setDriveBackupConfig] = useState(() => getDriveBackupConfig());
+  const [driveBackupLoading, setDriveBackupLoading] = useState(false);
+  const [driveBackupMsg, setDriveBackupMsg] = useState("");
 
   // Supabase PostgreSQL Database States
   const [supabaseConfig, setSupabaseConfigState] = useState(() => getSupabaseConfig());
@@ -910,16 +921,31 @@ export default function DoctorPortal({ onClose, themeProps }) {
     window.addEventListener("online", handleWindowFocus);
     document.addEventListener("visibilitychange", handleWindowFocus);
 
-    // 2. Lightweight background sync loop every 15s (fast Supabase, zero lag)
+    // 2. Lightweight background sync loop every 15s + Nightly 11:40 PM IST Drive Auto-Backup guard
     syncInterval = setInterval(performLiveSync, 15000);
+    const driveBackupTimer = setInterval(() => {
+      maybeRunScheduled1140PMBackup().then(r => {
+        if (r && r.ran) setDriveBackupConfig(getDriveBackupConfig());
+      }).catch(() => {});
+    }, 60000);
+    maybeRunScheduled1140PMBackup().catch(() => {});
 
     return () => {
       clearInterval(syncInterval);
+      clearInterval(driveBackupTimer);
       window.removeEventListener("focus", handleWindowFocus);
       window.removeEventListener("online", handleWindowFocus);
       document.removeEventListener("visibilitychange", handleWindowFocus);
     };
   }, [token]);
+
+  useEffect(() => {
+    if (token && activeTab === "settings") {
+      fetchGoogleDriveBackupStatus().then(res => {
+        if (res && res.config) setDriveBackupConfig(res.config);
+      }).catch(() => {});
+    }
+  }, [token, activeTab]);
 
   useEffect(() => {
     if (token) {
@@ -1455,16 +1481,12 @@ export default function DoctorPortal({ onClose, themeProps }) {
         }
       } catch (_) {}
 
-      // 2. Fast single-round-trip cloud sync from Supabase PostgreSQL (~250ms) + fast capped Google Sheets sync
-      await Promise.all([
-        fastCloudSync().catch(() => {}),
-        getWebhookUrl()
-          ? Promise.race([
-              restoreFromGoogleSheets().catch(() => {}),
-              new Promise(resolve => setTimeout(resolve, 1400))
-            ])
-          : Promise.resolve()
-      ]);
+      // 2. Fast single-round-trip authoritative Google Sheet sync (or Supabase fallback if webhook cleared)
+      if (isGoogleSheetsPrimaryMode() && getWebhookUrl()) {
+        await restoreFromGoogleSheets().catch(() => {});
+      } else {
+        await fastCloudSync().catch(() => {});
+      }
 
       // 3. Refresh active UI state immediately
       await Promise.all([
@@ -6140,8 +6162,143 @@ _(Saved in patient clinic records)_`;
                     </strong>
                   </div>
                   <div className="status-row">
+                    <span>Active Database Mode:</span>
+                    <strong className="text-green">
+                      {sheetsOnlyMode ? "🟢 100% Google Sheet Authoritative" : "Hybrid Cloud"}
+                    </strong>
+                  </div>
+                  <div className="status-row">
                     <span>Pending Sync Records:</span>
                     <span>{stats.pendingSyncCount || 0} records</span>
+                  </div>
+                </div>
+
+                {/* Google Sheet Only Mode Switch */}
+                <div style={{
+                  marginTop: "12px",
+                  padding: "10px 12px",
+                  borderRadius: "10px",
+                  background: sheetsOnlyMode ? "rgba(16, 185, 129, 0.1)" : "rgba(148, 163, 184, 0.1)",
+                  border: sheetsOnlyMode ? "1.5px solid #10b981" : "1px solid #94a3b8",
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  gap: "10px",
+                  flexWrap: "wrap"
+                }}>
+                  <div style={{ flex: "1 1 200px" }}>
+                    <strong style={{ fontSize: "13px", display: "block", color: "var(--heading)" }}>
+                      📊 Run App 100% on Google Sheets
+                    </strong>
+                    <span style={{ fontSize: "11.5px", color: "var(--text-secondary)" }}>
+                      All edits &amp; deletes (even clearing the entire Sheet) sync identically across all devices with zero old data returning.
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className={sheetsOnlyMode ? "primary-btn" : "secondary-btn"}
+                    style={{ minHeight: "36px", padding: "6px 14px", fontSize: "12px", fontWeight: "800" }}
+                    onClick={async () => {
+                      const next = !sheetsOnlyMode;
+                      setSheetsOnlyMode(next);
+                      setGoogleSheetsPrimaryMode(next);
+                      if (next && getWebhookUrl()) {
+                        setRestoreLoading(true);
+                        await restoreFromGoogleSheets().catch(() => {});
+                        await Promise.all([fetchStats(), fetchPatients(), fetchTodayVisits(), fetchAllVisits(), fetchEnquiries()]);
+                        setRestoreLoading(false);
+                      }
+                    }}
+                  >
+                    {sheetsOnlyMode ? "✅ ON (Sheet Only)" : "⚪ Enable Sheet Only"}
+                  </button>
+                </div>
+
+                {/* Automatic Nightly 11:40 PM IST Google Drive Backup Card */}
+                <div style={{
+                  marginTop: "12px",
+                  padding: "12px 14px",
+                  borderRadius: "12px",
+                  background: "linear-gradient(135deg, rgba(14, 165, 233, 0.1), rgba(16, 185, 129, 0.08))",
+                  border: "1.5px solid #0ea5e9"
+                }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px", marginBottom: "6px" }}>
+                    <strong style={{ fontSize: "13.5px", color: "#0284c7" }}>
+                      ☁️ Daily Google Drive Backup (11:40 PM IST)
+                    </strong>
+                    <span style={{
+                      fontSize: "11px",
+                      fontWeight: "800",
+                      padding: "2px 8px",
+                      borderRadius: "999px",
+                      background: driveBackupConfig.enabled ? "#dcfce7" : "#f1f5f9",
+                      color: driveBackupConfig.enabled ? "#15803d" : "#64748b"
+                    }}>
+                      {driveBackupConfig.enabled ? "⏰ Auto 11:40 PM IST ON" : "⏸ Paused"}
+                    </span>
+                  </div>
+                  <p style={{ margin: "0 0 10px 0", fontSize: "12px", color: "var(--text-secondary)", lineHeight: "1.45" }}>
+                    Automatically saves all patients, visits, receipts, and daily data every night at <strong>11:40 PM IST</strong> into your Google Drive folder (<strong>{driveBackupConfig.folderName}</strong>).
+                  </p>
+
+                  {driveBackupConfig.lastBackupAt && (
+                    <div style={{ fontSize: "11.5px", color: "#059669", fontWeight: "700", marginBottom: "8px" }}>
+                      ✅ Last Backup: {driveBackupConfig.lastBackupAt} {driveBackupConfig.lastBackupStatus ? `• ${driveBackupConfig.lastBackupStatus}` : ""}
+                    </div>
+                  )}
+
+                  {driveBackupMsg && (
+                    <div style={{ fontSize: "12px", color: "#0284c7", fontWeight: "700", marginBottom: "8px" }}>
+                      {driveBackupMsg}
+                    </div>
+                  )}
+
+                  <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                    <button
+                      type="button"
+                      className={driveBackupConfig.enabled ? "secondary-btn" : "primary-btn"}
+                      disabled={driveBackupLoading}
+                      style={{ flex: "1 1 150px", minHeight: "38px", fontSize: "12px", fontWeight: "800" }}
+                      onClick={async () => {
+                        setDriveBackupLoading(true);
+                        const nextEnabled = !driveBackupConfig.enabled;
+                        const res = await toggleNightlyDriveBackupIST(nextEnabled);
+                        setDriveBackupConfig(res.config);
+                        setDriveBackupMsg(nextEnabled ? "✅ Nightly 11:40 PM IST Google Drive backup enabled!" : "⏸ Auto nightly Drive backup paused.");
+                        setDriveBackupLoading(false);
+                        setTimeout(() => setDriveBackupMsg(""), 5000);
+                      }}
+                    >
+                      {driveBackupConfig.enabled ? "⏸ Pause 11:40 PM Auto" : "⏰ Enable 11:40 PM Auto"}
+                    </button>
+                    <button
+                      type="button"
+                      className="primary-btn"
+                      disabled={driveBackupLoading}
+                      style={{ flex: "1 1 170px", minHeight: "38px", fontSize: "12px", fontWeight: "800", background: "linear-gradient(135deg, #0284c7, #0369a1)" }}
+                      onClick={async () => {
+                        setDriveBackupLoading(true);
+                        setDriveBackupMsg("⏳ Creating Google Drive backup snapshot...");
+                        const res = await triggerGoogleDriveBackupNow("MANUAL_BUTTON");
+                        setDriveBackupConfig(res.config);
+                        setDriveBackupMsg(res.ok ? "✅ Backed up cleanly to Google Drive!" : "⚠️ Backup request sent to Apps Script.");
+                        setDriveBackupLoading(false);
+                        setTimeout(() => setDriveBackupMsg(""), 6000);
+                      }}
+                    >
+                      {driveBackupLoading ? "⏳ Backing Up..." : "💾 Backup to Drive Now"}
+                    </button>
+                    {driveBackupConfig.folderUrl && (
+                      <a
+                        href={driveBackupConfig.folderUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="secondary-btn"
+                        style={{ minHeight: "38px", fontSize: "12px", fontWeight: "800", display: "inline-flex", alignItems: "center", textDecoration: "none", padding: "0 12px" }}
+                      >
+                        📂 Open Drive Folder ↗
+                      </a>
+                    )}
                   </div>
                 </div>
 

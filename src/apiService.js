@@ -54,8 +54,62 @@ const KEYS = {
   REVIEW_QUEUE: "vindhy_review_queue",
   DELETED_PATIENT_IDS: "vindhy_deleted_patient_ids",
   DELETED_VISIT_IDS: "vindhy_deleted_visit_ids",
-  DELETED_ENQUIRY_IDS: "vindhy_deleted_enquiry_ids"
+  DELETED_ENQUIRY_IDS: "vindhy_deleted_enquiry_ids",
+  SHEETS_ONLY_MODE: "vindhy_sheets_only_mode",
+  DRIVE_BACKUP_CONFIG: "vindhy_drive_backup_config",
+  RECENT_SHEET_OPS: "vindhy_recent_sheet_ops"
 };
+
+export function isGoogleSheetsPrimaryMode() {
+  try {
+    const raw = localStorage.getItem(KEYS.SHEETS_ONLY_MODE);
+    // Default ON whenever a Google Sheets Webhook URL is active so Sheets is 100% authoritative
+    if (raw === null || raw === undefined) return Boolean(getWebhookUrl());
+    return raw === "true" && Boolean(getWebhookUrl());
+  } catch {
+    return Boolean(getWebhookUrl());
+  }
+}
+
+export function setGoogleSheetsPrimaryMode(enabled) {
+  try {
+    localStorage.setItem(KEYS.SHEETS_ONLY_MODE, enabled ? "true" : "false");
+  } catch (_) {}
+}
+
+function getRecentSheetOps() {
+  const now = Date.now();
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEYS.RECENT_SHEET_OPS) || "{}");
+    const upserts = {};
+    const deletes = {};
+    Object.entries(raw.upserts || {}).forEach(([k, ts]) => {
+      if (now - Number(ts) < 12000) upserts[k] = Number(ts);
+    });
+    Object.entries(raw.deletes || {}).forEach(([k, ts]) => {
+      if (now - Number(ts) < 25000) deletes[k] = Number(ts);
+    });
+    return { upserts, deletes };
+  } catch {
+    return { upserts: {}, deletes: {} };
+  }
+}
+
+function markRecentSheetOp(type, id) {
+  const cleanId = String(id || "").trim();
+  if (!cleanId) return;
+  try {
+    const ops = getRecentSheetOps();
+    if (type === "delete") {
+      ops.deletes[cleanId] = Date.now();
+      delete ops.upserts[cleanId];
+    } else {
+      ops.upserts[cleanId] = Date.now();
+      delete ops.deletes[cleanId];
+    }
+    localStorage.setItem(KEYS.RECENT_SHEET_OPS, JSON.stringify(ops));
+  } catch (_) {}
+}
 
 // Helper: Get configured Webhook URL
 export function getWebhookUrl() {
@@ -560,8 +614,25 @@ function purgeRemovedDuplicatePatientsFromCloud(removedDuplicateIds = [], canoni
   }
 }
 
-// Fast Cloud Pull (Single parallel round-trip via Supabase PostgreSQL, ~250ms)
+// Unified Cloud Sync (100% Authoritative Google Sheets Mode when Webhook configured, fast single round-trip)
 export async function fastCloudSync() {
+  if (isGoogleSheetsPrimaryMode() && getWebhookUrl()) {
+    try {
+      const sheetRes = await restoreFromGoogleSheets();
+      if (sheetRes && sheetRes.ok) {
+        return {
+          ok: true,
+          source: "google_sheets",
+          patients: getLocal(KEYS.PATIENTS, []),
+          visits: getLocal(KEYS.VISITS, []),
+          enquiries: getLocal(KEYS.ENQUIRIES, [])
+        };
+      }
+    } catch (err) {
+      console.warn("Google Sheets fast sync fallback:", err);
+    }
+  }
+
   if (!isSupabaseConnected()) return { ok: false };
   try {
     const [, cloudData] = await Promise.all([
@@ -683,22 +754,24 @@ function initializeLocalDatabase() {
     );
   };
 
-  // Ensure arrays exist with seed data fallback if empty
+  // Ensure arrays exist cleanly without reviving deleted records from static seed JSON when Cloud Webhook is active
+  const hasWebhook = Boolean(getWebhookUrl());
+  const rawPatientsVal = localStorage.getItem(KEYS.PATIENTS);
   const storedPatients = getLocal(KEYS.PATIENTS, null);
-  if (!storedPatients || storedPatients.length === 0) {
-    setLocal(KEYS.PATIENTS, Array.isArray(defaultSeedPatients) ? defaultSeedPatients.filter(p => !isDummyEntity(p)) : []);
-  } else {
-    // Clean corrupt null/undefined records and dummy test patients
+  if (rawPatientsVal === null) {
+    setLocal(KEYS.PATIENTS, hasWebhook ? [] : (Array.isArray(defaultSeedPatients) ? defaultSeedPatients.filter(p => !isDummyEntity(p)) : []));
+  } else if (Array.isArray(storedPatients)) {
     const cleanPts = storedPatients.filter(p => p && p.patientId && !isDummyEntity(p));
     if (cleanPts.length !== storedPatients.length) {
       setLocal(KEYS.PATIENTS, cleanPts);
     }
   }
 
+  const rawVisitsVal = localStorage.getItem(KEYS.VISITS);
   const storedVisits = getLocal(KEYS.VISITS, null);
-  if (!storedVisits || storedVisits.length === 0) {
-    setLocal(KEYS.VISITS, Array.isArray(defaultSeedVisits) ? defaultSeedVisits.filter(v => !isDummyEntity(v)) : []);
-  } else {
+  if (rawVisitsVal === null) {
+    setLocal(KEYS.VISITS, hasWebhook ? [] : (Array.isArray(defaultSeedVisits) ? defaultSeedVisits.filter(v => !isDummyEntity(v)) : []));
+  } else if (Array.isArray(storedVisits)) {
     const cleanVts = storedVisits.filter(v => v && v.visitId && !isDummyEntity(v));
     if (cleanVts.length !== storedVisits.length) {
       setLocal(KEYS.VISITS, cleanVts);
@@ -718,6 +791,7 @@ export function clearLocalPatientsCache() {
   localStorage.removeItem(KEYS.DELETED_PATIENT_IDS);
   localStorage.removeItem(KEYS.DELETED_VISIT_IDS);
   localStorage.removeItem(KEYS.DELETED_ENQUIRY_IDS);
+  localStorage.removeItem(KEYS.RECENT_SHEET_OPS);
   setLocal(KEYS.PATIENTS, []);
   setLocal(KEYS.VISITS, []);
   setLocal(KEYS.ENQUIRIES, []);
@@ -726,27 +800,52 @@ export function clearLocalPatientsCache() {
 // Run init
 initializeLocalDatabase();
 
-// Sync single item to Google Sheet Webhook in background (Non-blocking & blazing fast)
-export function syncToGoogleSheets(action, data) {
+// Sync single mutation to Google Sheet Webhook (with short recent-op guard + clean CORS/no-cors POST)
+export async function syncToGoogleSheets(action, data) {
   const webhookUrl = getWebhookUrl();
-  if (!webhookUrl) return Promise.resolve({ ok: false, reason: "No webhook URL configured" });
+  if (!webhookUrl) return { ok: false, reason: "No webhook URL configured" };
 
   try {
+    const targetId = data?.patientId || data?.visitId || data?.enquiryId || data?.id || "";
+    if (String(action || "").startsWith("delete_") && targetId) {
+      markRecentSheetOp("delete", targetId);
+    } else if (targetId) {
+      markRecentSheetOp("upsert", targetId);
+    }
+
     const payload = JSON.stringify({ action, data });
-    // Fire-and-forget with keepalive so Sheet deletes/updates survive page reloads
-    fetch(webhookUrl, {
-      method: "POST",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: payload,
-      mode: "no-cors",
-      keepalive: true
-    }).catch(err => {
-      console.warn("Google Sheets push notice:", err);
-    });
-    return Promise.resolve({ ok: true });
+    try {
+      const controller = new AbortController();
+      const tId = setTimeout(() => controller.abort(), 3200);
+      const res = await fetch(webhookUrl, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: payload,
+        keepalive: true,
+        signal: controller.signal
+      });
+      clearTimeout(tId);
+      const text = await res.text().catch(() => "");
+      try {
+        const json = JSON.parse(text);
+        return json && typeof json === "object" ? json : { ok: true };
+      } catch {
+        return { ok: true };
+      }
+    } catch (_) {
+      // Fallback to no-cors if redirect/CORS throws on restricted browsers
+      fetch(webhookUrl, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: payload,
+        mode: "no-cors",
+        keepalive: true
+      }).catch(() => {});
+      return { ok: true };
+    }
   } catch (err) {
     console.warn("Google Sheets push error:", err);
-    return Promise.resolve({ ok: false, error: err.message });
+    return { ok: false, error: err.message };
   }
 }
 
@@ -757,213 +856,219 @@ if (typeof window !== "undefined") {
   window.syncToGoogleSheets = syncToGoogleSheets;
 }
 
-/// Restore / Fetch all rows from Google Sheet Webhook (Google Sheets as Source of Truth)
+// Sync Supabase mirror cleanly when Google Sheets is authoritative (removes Sheet-deleted rows from Supabase)
+async function alignSupabaseMirrorWithSheet(sheetPatients, sheetVisits, sheetEnquiries) {
+  if (!isSupabaseConnected()) return;
+  try {
+    const { patients: sbP = [], visits: sbV = [], enquiries: sbE = [] } = await supabasePullAllData();
+    const sheetPIds = new Set(sheetPatients.map(p => String(p.patientId || "").trim()));
+    const sheetVIds = new Set(sheetVisits.map(v => String(v.visitId || "").trim()));
+    const sheetEIds = new Set(sheetEnquiries.map(e => String(e.id || e.enquiryId || "").trim()));
+
+    const ops = getRecentSheetOps();
+
+    sbP.forEach(p => {
+      const pid = String(p.patientId || "").trim();
+      if (pid && !sheetPIds.has(pid) && !ops.upserts[pid]) {
+        supabaseDeletePatient(pid).catch(() => {});
+      }
+    });
+    sbV.forEach(v => {
+      const vid = String(v.visitId || "").trim();
+      if (vid && !sheetVIds.has(vid) && !ops.upserts[vid]) {
+        supabaseDeleteVisit(vid).catch(() => {});
+      }
+    });
+    sbE.forEach(e => {
+      const eid = String(e.id || e.enquiryId || "").trim();
+      if (eid && !sheetEIds.has(eid) && !ops.upserts[eid]) {
+        supabaseDeleteEnquiry(eid).catch(() => {});
+      }
+    });
+  } catch (_) {}
+}
+
+let _inflightSheetRestorePromise = null;
+
+/// Restore / Fetch all rows from Google Sheet Webhook (Google Sheets as 100% Authoritative Source of Truth)
 export async function restoreFromGoogleSheets() {
+  if (_inflightSheetRestorePromise) return _inflightSheetRestorePromise;
+
   const webhookUrl = getWebhookUrl();
   if (!webhookUrl) {
     throw new Error("No Google Sheets Webhook URL set. Please provide your Webhook URL in Settings.");
   }
 
-  const url = webhookUrl.includes("?") 
-    ? `${webhookUrl}&action=fetchAll` 
-    : `${webhookUrl}?action=fetchAll`;
+  const sep = webhookUrl.includes("?") ? "&" : "?";
+  const url = `${webhookUrl}${sep}action=fetchAll&_t=${Date.now()}`;
 
-  try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 3800);
-    const res = await fetch(url, { signal: controller.signal });
-    clearTimeout(timeoutId);
-    const text = await res.text();
-    let data = { ok: false };
+  _inflightSheetRestorePromise = (async () => {
     try {
-      data = JSON.parse(text);
-    } catch {
-      // If Apps Script returns HTML or plain text on redirect
-      return { 
-        ok: true, 
-        patientsCount: getLocal(KEYS.PATIENTS, []).length, 
-        visitsCount: getLocal(KEYS.VISITS, []).length, 
-        message: "Webhook connected (Active Cloud Mode)" 
-      };
-    }
-
-    if (data && (data.patients || data.visits || data.enquiries)) {
-      const deletedPatientIds = new Set(getLocal(KEYS.DELETED_PATIENT_IDS, []));
-      const deletedVisitIds = new Set(getLocal(KEYS.DELETED_VISIT_IDS, []));
-      const deletedEnquiryIds = new Set(getLocal(KEYS.DELETED_ENQUIRY_IDS, []));
-
-      const normPhone = (ph) => String(ph || "").replace(/\D/g, "").slice(-10);
-
-      const pMap = new Map();
-      const phoneToIdMap = new Map();
-
-      // 1. Process Google Sheets Patients
-      (data.patients || []).forEach(rp => {
-        if (rp && (rp.patientId || rp.phone)) {
-          const cleanId = String(rp.patientId || "").trim();
-          if (cleanId && deletedPatientIds.has(cleanId)) return;
-          const cleanPhone = rp.phone ? String(rp.phone).trim() : "";
-          const nPh = normPhone(cleanPhone);
-
-          const patientStatus = (rp.status && String(rp.status).trim()) 
-            ? String(rp.status).trim() 
-            : (Number(rp.totalVisits) > 0 ? "Active" : "Waiting for Doctor");
-
-          const patientObj = {
-            ...rp,
-            patientId: cleanId,
-            name: rp.name || rp.patientName || "Patient",
-            phone: cleanPhone,
-            age: Number(rp.age) || rp.age || "",
-            gender: rp.gender || "Male",
-            address: rp.address || "Vindhyachal, Mirzapur",
-            firstVisitReason: rp.firstVisitReason || "Physiotherapy Consultation",
-            status: patientStatus,
-            totalVisits: Number(rp.totalVisits) || 0,
-            registrationDate: rp.registrationDate ? String(rp.registrationDate).replace(/2000/g, "2026").slice(0, 10) : new Date().toISOString().slice(0, 10),
-            lastVisitDate: rp.lastVisitDate ? String(rp.lastVisitDate).replace(/2000/g, "2026").slice(0, 10) : (rp.registrationDate ? String(rp.registrationDate).replace(/2000/g, "2026").slice(0, 10) : new Date().toISOString().slice(0, 10))
-          };
-
-          if (cleanId) pMap.set(cleanId, patientObj);
-          if (nPh) phoneToIdMap.set(nPh, cleanId || nPh);
-        }
-      });
-
-      // Merge all locally registered / Supabase patients so newly enrolled or consulted patients NEVER disappear
-      const currentLocalPatients = getLocal(KEYS.PATIENTS, []);
-      currentLocalPatients.forEach(lp => {
-        if (lp && lp.patientId && !deletedPatientIds.has(lp.patientId)) {
-          if (!pMap.has(lp.patientId)) {
-            pMap.set(lp.patientId, lp);
-          } else {
-            const sheetP = pMap.get(lp.patientId);
-            const maxVisits = Math.max(Number(lp.totalVisits) || 0, Number(sheetP.totalVisits) || 0);
-            let resolvedStatus = lp.status || sheetP.status || "Active";
-            if (maxVisits > 0) {
-              resolvedStatus = (lp.status === "Completed" || sheetP.status === "Completed") ? "Completed" : "Active";
-            } else if (lp.status === "Active" || sheetP.status === "Active") {
-              resolvedStatus = "Active";
-            } else {
-              resolvedStatus = lp.status || sheetP.status || "Waiting for Doctor";
-            }
-            pMap.set(lp.patientId, { ...sheetP, ...lp, status: resolvedStatus, totalVisits: maxVisits });
-          }
-        }
-      });
-
-
-      // 2. Process Google Sheets Visits + PRESERVE local/Supabase visits so new/edited receipts NEVER vanish or clash
-      const vMap = new Map();
-      (data.visits || []).forEach(rv => {
-        if (rv && (rv.visitId || rv.patientId)) {
-          const pSuffix = getCleanPatientIdSuffix(rv.patientId) || rv.patientId || "PT";
-          const cleanVId = String(rv.visitId || `VST-${pSuffix}-${rv.visitNumber || 1}`).trim();
-          if (deletedVisitIds.has(cleanVId)) return;
-          if (rv.patientId && deletedPatientIds.has(String(rv.patientId).trim())) return;
-          vMap.set(cleanVId, {
-            ...rv,
-            visitId: cleanVId,
-            date: rv.date ? String(rv.date).replace(/2000/g, "2026") : rv.date
-          });
-        }
-      });
-
-      const currentLocalVisits = getLocal(KEYS.VISITS, []);
-      currentLocalVisits.forEach(lv => {
-        if (lv && lv.visitId && !deletedVisitIds.has(lv.visitId)) {
-          if (lv.patientId && deletedPatientIds.has(String(lv.patientId).trim())) return;
-          // Local/Supabase state wins for already-known visits so edits and freshly generated consult receipts aren't overwritten by stale sheet rows
-          const existing = vMap.get(lv.visitId);
-          vMap.set(lv.visitId, existing ? { ...existing, ...lv } : lv);
-        }
-      });
-
-      const mergedVisits = Array.from(vMap.values());
-
-      // 3. Recover any patient present in visits ONLY if patientId is completely missing from pMap (never merge distinct patients by phone alone!)
-      mergedVisits.forEach(v => {
-        const vName = String(v.patientName || "").trim();
-        const vPid = String(v.patientId || "").trim();
-        if (!vPid || deletedPatientIds.has(vPid)) return;
-
-        if (!pMap.has(vPid)) {
-          pMap.set(vPid, {
-            patientId: vPid,
-            name: vName || "Patient",
-            phone: v.phone ? String(v.phone).trim() : "",
-            age: 35,
-            gender: "Male",
-            address: "Vindhyachal, Mirzapur",
-            firstVisitReason: v.reason || v.complaint || "Physiotherapy Rehabilitation",
-            status: "Active",
-            totalVisits: 1,
-            registrationDate: v.date ? String(v.date).replace(/2000/g, "2026").slice(0, 10) : new Date().toISOString().slice(0, 10),
-            lastVisitDate: v.date ? String(v.date).replace(/2000/g, "2026").slice(0, 10) : new Date().toISOString().slice(0, 10)
-          });
-        }
-      });
-
-      const mergedPatients = Array.from(pMap.values());
-
-      // 4. Merge Enquiries (Sheet + local unsynced, strictly filtering deleted enquiry tombstones)
-      const eMap = new Map();
-      (data.enquiries || []).forEach(re => {
-        const eid = re ? String(re.id || re.enquiryId || "").trim() : "";
-        const altId = re ? String(re.enquiryId || re.id || "").trim() : "";
-        if (eid && !deletedEnquiryIds.has(eid) && (!altId || !deletedEnquiryIds.has(altId))) {
-          eMap.set(eid, { ...re, id: eid });
-        }
-      });
-      getLocal(KEYS.ENQUIRIES, []).forEach(le => {
-        const eid = le ? String(le.id || le.enquiryId || "").trim() : "";
-        const altId = le ? String(le.enquiryId || le.id || "").trim() : "";
-        if (eid && !deletedEnquiryIds.has(eid) && (!altId || !deletedEnquiryIds.has(altId))) {
-          const existing = eMap.get(eid);
-          eMap.set(eid, existing ? { ...existing, ...le, id: eid } : { ...le, id: eid });
-        }
-      });
-      const mergedEnquiries = Array.from(eMap.values());
-
-      // 5. Deduplicate any duplicate patients & merge their visits cleanly
-      const deduped = deduplicatePatientsAndMergeVisits(mergedPatients, mergedVisits);
-      if (deduped.removedDuplicateIds.length > 0) {
-        purgeRemovedDuplicatePatientsFromCloud(deduped.removedDuplicateIds, deduped.patients, deduped.visits);
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 4500);
+      const res = await fetch(url, { signal: controller.signal, cache: "no-store" });
+      clearTimeout(timeoutId);
+      const text = await res.text();
+      let data = { ok: false };
+      try {
+        data = JSON.parse(text);
+      } catch {
+        return {
+          ok: true,
+          patientsCount: getLocal(KEYS.PATIENTS, []).length,
+          visitsCount: getLocal(KEYS.VISITS, []).length,
+          message: "Webhook connected (Active Cloud Mode)"
+        };
       }
 
-      // If any deleted enquiries slipped back in Google Sheets, quietly purge them from Sheet in background
-      const deletedSheetEnqs = (data.enquiries || []).filter(re => {
-        const eid = re ? String(re.id || re.enquiryId || "").trim() : "";
-        return eid && deletedEnquiryIds.has(eid);
-      });
-      deletedSheetEnqs.forEach(de => {
-        const eid = String(de.id || de.enquiryId || "").trim();
-        if (eid) syncToGoogleSheets("delete_enquiry", { enquiryId: eid, id: eid });
-      });
+      if (data && (Array.isArray(data.patients) || Array.isArray(data.visits) || Array.isArray(data.enquiries))) {
+        const recentOps = getRecentSheetOps();
+        const deletedPatientIds = new Set(getLocal(KEYS.DELETED_PATIENT_IDS, []).map(id => String(id).trim()));
+        const deletedVisitIds = new Set(getLocal(KEYS.DELETED_VISIT_IDS, []).map(id => String(id).trim()));
+        const deletedEnquiryIds = new Set(getLocal(KEYS.DELETED_ENQUIRY_IDS, []).map(id => String(id).trim()));
 
-      // Keep newest patients easily accessible while keeping consistent storage
-      setLocal(KEYS.PATIENTS, deduped.patients);
-      setLocal(KEYS.VISITS, deduped.visits);
-      setLocal(KEYS.ENQUIRIES, mergedEnquiries);
+        // Also include very fresh (<25s) local deletes while in-flight POST completes
+        Object.keys(recentOps.deletes).forEach(did => {
+          deletedPatientIds.add(did);
+          deletedVisitIds.add(did);
+          deletedEnquiryIds.add(did);
+        });
 
+        const normPhone = (ph) => String(ph || "").replace(/\D/g, "").slice(-10);
+        const pMap = new Map();
+
+        // 1. Authoritative Google Sheets Patients
+        (data.patients || []).forEach(rp => {
+          if (rp && (rp.patientId || rp.phone)) {
+            const cleanId = String(rp.patientId || "").trim();
+            if (cleanId && deletedPatientIds.has(cleanId)) return;
+            const cleanPhone = rp.phone ? String(rp.phone).trim() : "";
+
+            const patientStatus = (rp.status && String(rp.status).trim())
+              ? String(rp.status).trim()
+              : (Number(rp.totalVisits) > 0 ? "Active" : "Waiting for Doctor");
+
+            const patientObj = {
+              ...rp,
+              patientId: cleanId,
+              name: rp.name || rp.patientName || "Patient",
+              phone: cleanPhone,
+              age: Number(rp.age) || rp.age || "",
+              gender: rp.gender || "Male",
+              address: rp.address || "Vindhyachal, Mirzapur",
+              firstVisitReason: rp.firstVisitReason || "Physiotherapy Consultation",
+              status: patientStatus,
+              totalVisits: Number(rp.totalVisits) || 0,
+              registrationDate: rp.registrationDate ? String(rp.registrationDate).replace(/2000/g, "2026").slice(0, 10) : new Date().toISOString().slice(0, 10),
+              lastVisitDate: rp.lastVisitDate ? String(rp.lastVisitDate).replace(/2000/g, "2026").slice(0, 10) : (rp.registrationDate ? String(rp.registrationDate).replace(/2000/g, "2026").slice(0, 10) : new Date().toISOString().slice(0, 10))
+            };
+
+            if (cleanId) pMap.set(cleanId, patientObj);
+          }
+        });
+
+        // Only keep brand-new (<12s) local writes that might still be in flight via doPost; NEVER resurrect old Sheet-deleted data!
+        getLocal(KEYS.PATIENTS, []).forEach(lp => {
+          if (!lp || !lp.patientId || deletedPatientIds.has(lp.patientId)) return;
+          if (recentOps.upserts[lp.patientId]) {
+            pMap.set(lp.patientId, { ...(pMap.get(lp.patientId) || {}), ...lp });
+          }
+        });
+
+        // 2. Authoritative Google Sheets Visits
+        const vMap = new Map();
+        (data.visits || []).forEach(rv => {
+          if (rv && (rv.visitId || rv.patientId)) {
+            const pSuffix = getCleanPatientIdSuffix(rv.patientId) || rv.patientId || "PT";
+            const cleanVId = String(rv.visitId || `VST-${pSuffix}-${rv.visitNumber || 1}`).trim();
+            if (deletedVisitIds.has(cleanVId)) return;
+            if (rv.patientId && deletedPatientIds.has(String(rv.patientId).trim())) return;
+            vMap.set(cleanVId, {
+              ...rv,
+              visitId: cleanVId,
+              date: rv.date ? String(rv.date).replace(/2000/g, "2026") : rv.date
+            });
+          }
+        });
+
+        getLocal(KEYS.VISITS, []).forEach(lv => {
+          if (!lv || !lv.visitId || deletedVisitIds.has(lv.visitId)) return;
+          if (lv.patientId && deletedPatientIds.has(String(lv.patientId).trim())) return;
+          if (recentOps.upserts[lv.visitId]) {
+            vMap.set(lv.visitId, { ...(vMap.get(lv.visitId) || {}), ...lv });
+          }
+        });
+
+        const mergedPatients = Array.from(pMap.values());
+        const mergedVisits = Array.from(vMap.values()).filter(v => {
+          const pid = String(v.patientId || "").trim();
+          return !pid || pMap.has(pid) || Boolean(recentOps.upserts[pid]);
+        });
+
+        // 3. Authoritative Google Sheets Enquiries (strictly honoring tombstones)
+        const eMap = new Map();
+        (data.enquiries || []).forEach(re => {
+          const eid = re ? String(re.id || re.enquiryId || "").trim() : "";
+          const altId = re ? String(re.enquiryId || re.id || "").trim() : "";
+          if (eid && !deletedEnquiryIds.has(eid) && (!altId || !deletedEnquiryIds.has(altId))) {
+            eMap.set(eid, { ...re, id: eid });
+          }
+        });
+        getLocal(KEYS.ENQUIRIES, []).forEach(le => {
+          const eid = le ? String(le.id || le.enquiryId || "").trim() : "";
+          const altId = le ? String(le.enquiryId || le.id || "").trim() : "";
+          if (eid && !deletedEnquiryIds.has(eid) && (!altId || !deletedEnquiryIds.has(altId)) && recentOps.upserts[eid]) {
+            eMap.set(eid, { ...(eMap.get(eid) || {}), ...le, id: eid });
+          }
+        });
+        const mergedEnquiries = Array.from(eMap.values());
+
+        // 4. Deduplicate any duplicate patients & merge their visits cleanly
+        const deduped = deduplicatePatientsAndMergeVisits(mergedPatients, mergedVisits);
+        if (deduped.removedDuplicateIds.length > 0) {
+          purgeRemovedDuplicatePatientsFromCloud(deduped.removedDuplicateIds, deduped.patients, deduped.visits);
+        }
+
+        // Clean any tombstone-deleted enquiries still lurking in Sheet
+        (data.enquiries || []).forEach(re => {
+          const eid = re ? String(re.id || re.enquiryId || "").trim() : "";
+          if (eid && deletedEnquiryIds.has(eid)) {
+            syncToGoogleSheets("delete_enquiry", { enquiryId: eid, id: eid });
+          }
+        });
+
+        // Replace local state 100% authoritatively with Google Sheets
+        setLocal(KEYS.PATIENTS, deduped.patients);
+        setLocal(KEYS.VISITS, deduped.visits);
+        setLocal(KEYS.ENQUIRIES, mergedEnquiries);
+
+        // Keep Supabase cleanly aligned with Sheets deletions (non-blocking)
+        alignSupabaseMirrorWithSheet(deduped.patients, deduped.visits, mergedEnquiries);
+
+        return {
+          ok: true,
+          patientsCount: deduped.patients.length,
+          visitsCount: deduped.visits.length,
+          enquiriesCount: mergedEnquiries.length,
+          message: `Synced ${deduped.patients.length} patients and ${deduped.visits.length} visits from Google Sheets.`
+        };
+      }
+
+      return { ok: true, message: "Sync complete." };
+    } catch (err) {
+      console.warn("restoreFromGoogleSheets notice:", err);
       return {
-        ok: true,
-        patientsCount: deduped.patients.length,
-        visitsCount: deduped.visits.length,
-        enquiriesCount: mergedEnquiries.length,
-        message: `Synced ${deduped.patients.length} patients and ${deduped.visits.length} visits.`
+        ok: false,
+        patientsCount: getLocal(KEYS.PATIENTS, []).length,
+        visitsCount: getLocal(KEYS.VISITS, []).length,
+        message: "Using offline cache (Sheet unreachable)"
       };
+    } finally {
+      _inflightSheetRestorePromise = null;
     }
+  })();
 
-    return { ok: true, message: "Sync complete." };
-  } catch (err) {
-    console.warn("restoreFromGoogleSheets notice:", err);
-    return { 
-      ok: true, 
-      patientsCount: getLocal(KEYS.PATIENTS, []).length, 
-      visitsCount: getLocal(KEYS.VISITS, []).length, 
-      message: "Connected via Cloud Link" 
-    };
-  }
+  return _inflightSheetRestorePromise;
 }
 
 // Unified API Router for Doctor Portal
@@ -1115,8 +1220,8 @@ export const api = {
     // 0. Sync tombstones across devices first
     await syncDeletedTombstones();
 
-    // If Supabase is connected, optionally fetch fresh records
-    if (isSupabaseConnected()) {
+    // If Google Sheets Primary Mode is OFF and Supabase is connected, fetch fresh Supabase patients
+    if (!isGoogleSheetsPrimaryMode() && isSupabaseConnected()) {
       try {
         const sbPatients = await supabaseGetPatients();
         if (sbPatients && sbPatients.length > 0) {
@@ -1619,12 +1724,15 @@ export const api = {
       }
     }
 
-    // 5. Sync deletion to Google Sheets Webhook
-    syncToGoogleSheets("delete_patient", {
-      patientId,
-      phone: patientToDelete?.phone || "",
-      name: patientToDelete?.name || ""
-    });
+    // 5. Sync deletion to Google Sheets Webhook & wait briefly so sheet deletes complete cleanly
+    await Promise.race([
+      syncToGoogleSheets("delete_patient", {
+        patientId,
+        phone: patientToDelete?.phone || "",
+        name: patientToDelete?.name || ""
+      }),
+      new Promise(r => setTimeout(r, 1500))
+    ]);
 
     return { ok: true, message: `Patient ${patientId} permanently deleted.` };
   },
@@ -1690,7 +1798,10 @@ export const api = {
       }
     }
 
-    syncToGoogleSheets("delete_visit", { visitId });
+    await Promise.race([
+      syncToGoogleSheets("delete_visit", { visitId }),
+      new Promise(r => setTimeout(r, 1500))
+    ]);
 
     // Broadcast live event for PatientPortal and other tabs
     try {
@@ -2047,8 +2158,10 @@ export const api = {
   },
 
   async getTodayVisits() {
-    await syncDeletedTombstones();
-    if (isSupabaseConnected()) {
+    if (!isGoogleSheetsPrimaryMode()) {
+      await syncDeletedTombstones();
+    }
+    if (!isGoogleSheetsPrimaryMode() && isSupabaseConnected()) {
       try {
         const sbVisits = await supabaseGetVisits();
         if (sbVisits && sbVisits.length > 0) {
@@ -2080,8 +2193,10 @@ export const api = {
   },
 
   async getAllVisits() {
-    await syncDeletedTombstones();
-    if (isSupabaseConnected()) {
+    if (!isGoogleSheetsPrimaryMode()) {
+      await syncDeletedTombstones();
+    }
+    if (!isGoogleSheetsPrimaryMode() && isSupabaseConnected()) {
       try {
         const sbVisits = await supabaseGetVisits();
         if (sbVisits && sbVisits.length > 0) {
@@ -2120,7 +2235,9 @@ export const api = {
 
   // 5. ENQUIRIES
   async getEnquiries() {
-    await syncDeletedTombstones();
+    if (!isGoogleSheetsPrimaryMode()) {
+      await syncDeletedTombstones();
+    }
     const deletedEnquiryIds = new Set(getLocal(KEYS.DELETED_ENQUIRY_IDS, []).map(id => String(id).trim()));
     const isNotDeletedEnq = (e) => {
       if (!e) return false;
@@ -2129,7 +2246,7 @@ export const api = {
       return (!eid || !deletedEnquiryIds.has(eid)) && (!altId || !deletedEnquiryIds.has(altId));
     };
 
-    if (isSupabaseConnected()) {
+    if (!isGoogleSheetsPrimaryMode() && isSupabaseConnected()) {
       try {
         const sbEnqs = await supabaseGetEnquiries();
         if (Array.isArray(sbEnqs)) {
@@ -2297,8 +2414,11 @@ export const api = {
       }
     }
 
-    // Delete from Google Sheets permanently
-    syncToGoogleSheets("delete_enquiry", { enquiryId: cleanId, id: cleanId });
+    // Delete from Google Sheets permanently and await briefly so Refresh doesn't race it
+    await Promise.race([
+      syncToGoogleSheets("delete_enquiry", { enquiryId: cleanId, id: cleanId }),
+      new Promise(r => setTimeout(r, 1500))
+    ]);
     return { ok: true, message: "Online booking permanently deleted from all records." };
   },
 
@@ -2624,9 +2744,16 @@ export const patientApi = {
       );
     };
 
-    // Always pull fast fresh patients from Supabase first so newly consulted patients can sign in immediately on their phone!
+    // Always pull authoritative sheet data first so deleted/new patients match Google Sheets across all devices!
     let p = null;
-    if (isSupabaseConnected()) {
+    if (isGoogleSheetsPrimaryMode() && getWebhookUrl()) {
+      try {
+        await restoreFromGoogleSheets();
+        p = findPatientMatch(getLocal(KEYS.PATIENTS, []));
+      } catch (e) {}
+    }
+
+    if (!p && isSupabaseConnected()) {
       try {
         await fastCloudSync();
         p = findPatientMatch(getLocal(KEYS.PATIENTS, []));
@@ -2639,14 +2766,7 @@ export const patientApi = {
       p = findPatientMatch(getLocal(KEYS.PATIENTS, []));
     }
 
-    if (!p && getWebhookUrl()) {
-      try {
-        await restoreFromGoogleSheets();
-        p = findPatientMatch(getLocal(KEYS.PATIENTS, []));
-      } catch (e) {}
-    }
-
-    if (!p && Array.isArray(defaultSeedPatients)) {
+    if (!p && !getWebhookUrl() && Array.isArray(defaultSeedPatients)) {
       p = findPatientMatch(defaultSeedPatients);
       if (p) {
         const currentPts = getLocal(KEYS.PATIENTS, []);
@@ -2715,7 +2835,11 @@ export const patientApi = {
     if (!storedPatient) return { ok: false, error: "No patient session found." };
 
     let p = null;
-    if (isSupabaseConnected()) {
+    if (isGoogleSheetsPrimaryMode() && getWebhookUrl()) {
+      try {
+        await restoreFromGoogleSheets();
+      } catch (_) {}
+    } else if (isSupabaseConnected()) {
       try {
         const [, cloudPatients] = await Promise.all([
           syncDeletedTombstones(),
@@ -2765,10 +2889,16 @@ export const patientApi = {
     if (!storedPatient) return { ok: false, error: "No patient session found." };
 
     let p = null;
+    if (isGoogleSheetsPrimaryMode() && getWebhookUrl()) {
+      try {
+        await restoreFromGoogleSheets();
+      } catch (_) {}
+    }
+
     const deletedVisitIds = new Set(getLocal(KEYS.DELETED_VISIT_IDS, []));
     let allVisits = getLocal(KEYS.VISITS, []).filter(v => v && v.visitId && !deletedVisitIds.has(v.visitId));
 
-    if (isSupabaseConnected()) {
+    if (!isGoogleSheetsPrimaryMode() && isSupabaseConnected()) {
       try {
         const [, cloudPatients, sbVisits] = await Promise.all([
           syncDeletedTombstones(forceCloudSync),
@@ -3037,6 +3167,118 @@ export const patientApi = {
     return getReviewWhatsAppUrl(phone, patientName, reviewUrl);
   }
 };
+
+// =============================================================================
+// GOOGLE DRIVE DAILY AUTO-BACKUP (11:40 PM IST) HELPERS
+// =============================================================================
+function getCurrentISTParts() {
+  const now = new Date();
+  const fmt = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false
+  });
+  const parts = {};
+  fmt.formatToParts(now).forEach(pt => {
+    parts[pt.type] = pt.value;
+  });
+  const dateIST = `${parts.year}-${parts.month}-${parts.day}`;
+  const hourIST = parseInt(parts.hour || "0", 10);
+  const minuteIST = parseInt(parts.minute || "0", 10);
+  return { dateIST, hourIST, minuteIST };
+}
+
+export function getDriveBackupConfig() {
+  const defaults = {
+    enabled: true,
+    scheduleLabel: "Daily 11:40 PM IST (Asia/Kolkata)",
+    lastBackupAt: "",
+    lastBackupDateIST: "",
+    lastBackupStatus: "",
+    lastBackupUrl: "",
+    lastSheetSnapshotUrl: "",
+    folderUrl: "",
+    folderName: "Vindhy Physio & Rehab Daily Backups"
+  };
+  try {
+    const saved = getLocal(KEYS.DRIVE_BACKUP_CONFIG, null);
+    return saved ? { ...defaults, ...saved } : defaults;
+  } catch {
+    return defaults;
+  }
+}
+
+export function saveDriveBackupConfig(updates = {}) {
+  const current = getDriveBackupConfig();
+  const next = { ...current, ...updates };
+  setLocal(KEYS.DRIVE_BACKUP_CONFIG, next);
+  return next;
+}
+
+export async function fetchGoogleDriveBackupStatus() {
+  const webhookUrl = getWebhookUrl();
+  if (!webhookUrl) return { ok: false, config: getDriveBackupConfig() };
+  try {
+    const sep = webhookUrl.includes("?") ? "&" : "?";
+    const res = await fetch(`${webhookUrl}${sep}action=backup_status&_t=${Date.now()}`, { cache: "no-store" });
+    const data = await res.json();
+    if (data && data.ok) {
+      const updated = saveDriveBackupConfig({
+        enabled: data.enabled !== undefined ? Boolean(data.enabled) : getDriveBackupConfig().enabled,
+        lastBackupAt: data.lastBackupAt || getDriveBackupConfig().lastBackupAt,
+        lastBackupDateIST: data.lastBackupDate || getDriveBackupConfig().lastBackupDateIST,
+        lastBackupStatus: data.lastBackupStatus || getDriveBackupConfig().lastBackupStatus,
+        lastBackupUrl: data.lastBackupUrl || getDriveBackupConfig().lastBackupUrl,
+        lastSheetSnapshotUrl: data.lastSheetSnapshotUrl || getDriveBackupConfig().lastSheetSnapshotUrl,
+        folderUrl: data.folderUrl || getDriveBackupConfig().folderUrl,
+        folderName: data.folderName || "Vindhy Physio & Rehab Daily Backups"
+      });
+      return { ok: true, config: updated };
+    }
+  } catch (_) {}
+  return { ok: false, config: getDriveBackupConfig() };
+}
+
+export async function toggleNightlyDriveBackupIST(enabled) {
+  const saved = saveDriveBackupConfig({ enabled: Boolean(enabled) });
+  const action = enabled ? "enable_nightly_drive_backup" : "disable_nightly_drive_backup";
+  const res = await syncToGoogleSheets(action, { enabled: Boolean(enabled), timeIST: "23:40" });
+  if (res && res.folderUrl) {
+    saveDriveBackupConfig({ folderUrl: res.folderUrl });
+  }
+  return { ok: true, config: getDriveBackupConfig(), cloudResponse: res };
+}
+
+export async function triggerGoogleDriveBackupNow(source = "MANUAL_SETTINGS") {
+  const { dateIST } = getCurrentISTParts();
+  const res = await syncToGoogleSheets("backup_to_drive_now", { source, dateIST });
+  const istNowLabel = `${dateIST} ${new Date().toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: true })} IST`;
+  const updated = saveDriveBackupConfig({
+    lastBackupAt: (res && res.timestampIST) || istNowLabel,
+    lastBackupDateIST: (res && res.backupDateIST) || dateIST,
+    lastBackupStatus: (res && res.message) || "Google Drive Backup Requested",
+    lastBackupUrl: (res && res.jsonFileUrl) || getDriveBackupConfig().lastBackupUrl,
+    lastSheetSnapshotUrl: (res && res.sheetSnapshotUrl) || getDriveBackupConfig().lastSheetSnapshotUrl,
+    folderUrl: (res && res.folderUrl) || getDriveBackupConfig().folderUrl
+  });
+  return { ok: res?.ok !== false, config: updated, result: res };
+}
+
+export async function maybeRunScheduled1140PMBackup() {
+  const cfg = getDriveBackupConfig();
+  if (!cfg.enabled || !getWebhookUrl()) return { ran: false };
+  const { dateIST, hourIST, minuteIST } = getCurrentISTParts();
+  // Fire once per day at or after 11:40 PM IST (23:40) if today's Drive backup hasn't run yet
+  if (hourIST === 23 && minuteIST >= 40 && cfg.lastBackupDateIST !== dateIST) {
+    await triggerGoogleDriveBackupNow("AUTO_CLIENT_1140PM_IST");
+    return { ran: true, dateIST };
+  }
+  return { ran: false };
+}
 
 // Global and top-level helper exports to guarantee zero undefined errors
 export const addVisit = (...args) => api.addVisit(...args);

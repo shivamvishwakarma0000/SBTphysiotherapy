@@ -275,6 +275,14 @@ function doGet(e) {
       return handleDoctorFetchAll(ss);
     }
 
+    if (action === "backup_status" || action === "get_backup_status") {
+      return handleDoctorGetBackupStatus(ss);
+    }
+
+    if (action === "backup_to_drive_now") {
+      return runNightlyDriveBackupIST("MANUAL_GET");
+    }
+
     if (action === "doctor_patient_search") {
       return handleDoctorPatientSearch(ss, params.query);
     }
@@ -352,6 +360,10 @@ function doPost(e) {
     if (action === "doctor_sync_appointment") return handleDoctorSyncAppointment(ss, data);
     if (action === "doctor_sync_receipt") return handleDoctorSyncReceipt(ss, data);
     if (action === "doctor_sync_treatment_plan") return handleDoctorSyncTreatmentPlan(ss, data);
+    if (action === "backup_to_drive_now") return runNightlyDriveBackupIST("MANUAL_PORTAL");
+    if (action === "enable_nightly_drive_backup") return enableNightlyDriveBackupTrigger();
+    if (action === "disable_nightly_drive_backup") return disableNightlyDriveBackupTrigger();
+    if (action === "get_backup_status" || action === "backup_status") return handleDoctorGetBackupStatus(ss);
 
     return errorResponse("INVALID_ACTION", "Action '" + action + "' not supported.");
   } catch (err) {
@@ -976,7 +988,19 @@ function handleDoctorSyncPatient(ss, data) {
     data.firstVisitReason || "",
     data.status || "Active",
     data.createdAt || new Date().toISOString(),
-    new Date().toISOString()
+    new Date().toISOString(),
+    data.lastDiagnosis || "",
+    data.lastFee || "",
+    data.followUpDate || "",
+    data.followUpTime || "",
+    data.isDailyCourse ? "true" : "false",
+    data.dailyCourseDuration || "",
+    data.dailyCourseStartDate || "",
+    data.dailyCourseEndDate || "",
+    data.packageTotalPrice || "",
+    data.packagePerSessionFee || "",
+    data.recoveredCondition || "",
+    data.treatmentCompletedDate || ""
   ];
 
   if (existingRow > 0) {
@@ -993,13 +1017,18 @@ function handleDoctorSyncVisit(ss, data) {
   var sheet = ss.getSheetByName("VISITS") || ss.insertSheet("VISITS");
   var rows = sheet.getLastRow() > 1 ? sheet.getRange(2, 1, sheet.getLastRow() - 1, 1).getValues() : [];
   var existingRow = -1;
+  var targetVid = String(data.visitId || "").trim().toUpperCase();
 
   for (var i = 0; i < rows.length; i++) {
-    if (String(rows[i][0]) === String(data.visitId)) {
+    if (String(rows[i][0] || "").trim().toUpperCase() === targetVid) {
       existingRow = i + 2;
       break;
     }
   }
+
+  var parsedFee = (data.fee !== undefined && data.fee !== null && String(data.fee).trim() !== "")
+    ? String(data.fee).replace(/[^0-9]/g, "")
+    : (data.amount !== undefined && data.amount !== null && String(data.amount).trim() !== "" ? String(data.amount).replace(/[^0-9]/g, "") : "200");
 
   var rowVals = [
     data.visitId || "",
@@ -1017,10 +1046,12 @@ function handleDoctorSyncVisit(ss, data) {
     data.status || "Completed",
     data.doctor || "Dr. Satyam Vishwakarma",
     data.appointmentId || "",
-    data.amount || 500,
+    parsedFee === "" ? "200" : parsedFee,
     data.patientVisible !== false,
     data.createdAt || new Date().toISOString(),
-    new Date().toISOString()
+    new Date().toISOString(),
+    data.followUpTime || "",
+    data.paymentMode || "Cash"
   ];
 
   if (existingRow > 0) {
@@ -1168,31 +1199,65 @@ function handleDoctorSyncPatientAuth(ss, data) {
 }
 
 function handleDoctorDeletePatient(ss, data) {
+  var targetId = String((data && data.patientId) || "").trim().toUpperCase();
+  var targetPhone = normalizePhone(data && data.phone);
+
   var pSheet = ss.getSheetByName("PATIENTS");
   if (pSheet && pSheet.getLastRow() > 1) {
-    var pValues = pSheet.getRange(2, 1, pSheet.getLastRow() - 1, 1).getValues();
+    var pCols = Math.max(pSheet.getLastColumn(), 6);
+    var pValues = pSheet.getRange(2, 1, pSheet.getLastRow() - 1, pCols).getValues();
     for (var i = pValues.length - 1; i >= 0; i--) {
-      if (String(pValues[i][0]).trim().toUpperCase() === String(data.patientId).trim().toUpperCase()) {
+      var rId = String(pValues[i][0] || "").trim().toUpperCase();
+      var rPh = normalizePhone(pValues[i][5]);
+      if ((targetId && rId === targetId) || (targetPhone.length === 10 && rPh === targetPhone)) {
         pSheet.deleteRow(i + 2);
       }
     }
   }
-  logAudit("DOCTOR", AUTHORIZED_DOCTOR_EMAIL, "DELETE_PATIENT", data.patientId, "OK");
-  return successResponse({ patientId: data.patientId }, "Patient removed from Sheet.");
+
+  // Cascade delete all visits, appointments, receipts & plans belonging to this patient so they NEVER resurrect
+  var vSheet = ss.getSheetByName("VISITS");
+  if (vSheet && vSheet.getLastRow() > 1) {
+    var vCols = Math.max(vSheet.getLastColumn(), 4);
+    var vValues = vSheet.getRange(2, 1, vSheet.getLastRow() - 1, vCols).getValues();
+    for (var j = vValues.length - 1; j >= 0; j--) {
+      var vPid = String(vValues[j][1] || "").trim().toUpperCase();
+      var vPh = normalizePhone(vValues[j][3]);
+      if ((targetId && vPid === targetId) || (targetPhone.length === 10 && vPh === targetPhone)) {
+        vSheet.deleteRow(j + 2);
+      }
+    }
+  }
+
+  ["APPOINTMENTS", "RECEIPTS", "TREATMENT_PLANS"].forEach(function(tabName) {
+    var sh = ss.getSheetByName(tabName);
+    if (sh && sh.getLastRow() > 1 && targetId) {
+      var vals = sh.getRange(2, 1, sh.getLastRow() - 1, 2).getValues();
+      for (var k = vals.length - 1; k >= 0; k--) {
+        if (String(vals[k][1] || "").trim().toUpperCase() === targetId) {
+          sh.deleteRow(k + 2);
+        }
+      }
+    }
+  });
+
+  logAudit("DOCTOR", AUTHORIZED_DOCTOR_EMAIL, "DELETE_PATIENT", targetId || targetPhone, "OK");
+  return successResponse({ patientId: targetId }, "Patient and associated sheet records removed.");
 }
 
 function handleDoctorDeleteVisit(ss, data) {
+  var targetVid = String((data && data.visitId) || "").trim().toUpperCase();
   var vSheet = ss.getSheetByName("VISITS");
-  if (vSheet && vSheet.getLastRow() > 1) {
+  if (targetVid && vSheet && vSheet.getLastRow() > 1) {
     var vValues = vSheet.getRange(2, 1, vSheet.getLastRow() - 1, 1).getValues();
     for (var i = vValues.length - 1; i >= 0; i--) {
-      if (String(vValues[i][0]) === String(data.visitId)) {
+      if (String(vValues[i][0] || "").trim().toUpperCase() === targetVid) {
         vSheet.deleteRow(i + 2);
       }
     }
   }
-  logAudit("DOCTOR", AUTHORIZED_DOCTOR_EMAIL, "DELETE_VISIT", data.visitId, "OK");
-  return successResponse({ visitId: data.visitId }, "Visit removed from Sheet.");
+  logAudit("DOCTOR", AUTHORIZED_DOCTOR_EMAIL, "DELETE_VISIT", targetVid, "OK");
+  return successResponse({ visitId: targetVid }, "Visit removed from Sheet.");
 }
 
 function handleDoctorDeleteEnquiry(ss, data) {
@@ -1399,17 +1464,18 @@ function handleDoctorTogglePatientStatus(ss, data) {
   return errorResponse("NOT_FOUND", "Patient auth not found.");
 }
 
-function handleDoctorFetchAll(ss) {
+function collectSheetSnapshotData_(ss) {
   var patients = [];
   var visits = [];
   var enquiries = [];
 
   var pSheet = ss.getSheetByName("PATIENTS");
   if (pSheet && pSheet.getLastRow() > 1) {
-    var pData = pSheet.getRange(2, 1, pSheet.getLastRow() - 1, 12).getValues();
+    var pCols = Math.min(Math.max(pSheet.getLastColumn(), 12), 26);
+    var pData = pSheet.getRange(2, 1, pSheet.getLastRow() - 1, pCols).getValues();
     pData.forEach(function(r) {
       if (r[0]) {
-        patients.push({
+        var obj = {
           patientId: String(r[0]),
           registrationDate: String(r[1]),
           name: String(r[2]),
@@ -1422,14 +1488,27 @@ function handleDoctorFetchAll(ss) {
           emergencyContact: String(r[9]),
           firstVisitReason: String(r[10]),
           status: String(r[11]) || "Active"
-        });
+        };
+        if (pCols >= 15 && r[14]) obj.lastDiagnosis = String(r[14]);
+        if (pCols >= 16 && r[15]) obj.lastFee = String(r[15]);
+        if (pCols >= 17 && r[16]) obj.followUpDate = String(r[16]);
+        if (pCols >= 18 && r[17]) obj.followUpTime = String(r[17]);
+        if (pCols >= 19 && String(r[18]).toLowerCase() === "true") obj.isDailyCourse = true;
+        if (pCols >= 20 && r[19]) obj.dailyCourseDuration = String(r[19]);
+        if (pCols >= 21 && r[20]) obj.dailyCourseStartDate = String(r[20]);
+        if (pCols >= 22 && r[21]) obj.dailyCourseEndDate = String(r[21]);
+        if (pCols >= 23 && r[22]) obj.packageTotalPrice = Number(r[22]) || 0;
+        if (pCols >= 24 && r[23]) obj.packagePerSessionFee = Number(r[23]) || 200;
+        if (pCols >= 25 && r[24]) obj.recoveredCondition = String(r[24]);
+        if (pCols >= 26 && r[25]) obj.treatmentCompletedDate = String(r[25]);
+        patients.push(obj);
       }
     });
   }
 
   var vSheet = ss.getSheetByName("VISITS");
   if (vSheet && vSheet.getLastRow() > 1) {
-    var vCols = Math.min(Math.max(vSheet.getLastColumn(), 14), 16);
+    var vCols = Math.min(Math.max(vSheet.getLastColumn(), 14), 21);
     var vData = vSheet.getRange(2, 1, vSheet.getLastRow() - 1, vCols).getValues();
     vData.forEach(function(r) {
       if (r[0] && r[1]) {
@@ -1452,7 +1531,9 @@ function handleDoctorFetchAll(ss) {
           followUpDate: String(r[11]),
           status: String(r[12]) || "Completed",
           doctor: String(r[13]) || "Dr. Satyam Vishwakarma",
-          fee: cleanAmtStr || "₹200"
+          fee: cleanAmtStr || "₹200",
+          followUpTime: (vCols >= 20 && r[19]) ? String(r[19]) : "",
+          paymentMode: (vCols >= 21 && r[20]) ? String(r[20]) : "Cash"
         });
       }
     });
@@ -1479,9 +1560,185 @@ function handleDoctorFetchAll(ss) {
     });
   }
 
+  return { patients: patients, visits: visits, enquiries: enquiries };
+}
+
+function handleDoctorFetchAll(ss) {
+  var snap = collectSheetSnapshotData_(ss);
+  return successResponse(snap, "All records retrieved successfully.");
+}
+
+// =============================================================================
+// 11. AUTOMATIC NIGHTLY GOOGLE DRIVE BACKUP (11:40 PM IST DAILY)
+// =============================================================================
+var DRIVE_BACKUP_FOLDER_NAME = "Vindhy Physio & Rehab Daily Backups";
+
+function getOrCreateDriveBackupFolder_() {
+  var folders = DriveApp.getFoldersByName(DRIVE_BACKUP_FOLDER_NAME);
+  if (folders.hasNext()) {
+    return folders.next();
+  }
+  return DriveApp.createFolder(DRIVE_BACKUP_FOLDER_NAME);
+}
+
+/**
+ * Runs automatically every night at 11:40 PM IST via time-based trigger,
+ * or manually from Settings -> "Backup to Google Drive Now".
+ * Creates BOTH a daily JSON backup and a Google Sheet snapshot in Google Drive.
+ */
+function runNightlyDriveBackupIST(triggerSource) {
+  try {
+    var ss = getDatabaseSpreadsheet();
+    var folder = getOrCreateDriveBackupFolder_();
+    var now = new Date();
+    var dateIST = Utilities.formatDate(now, "Asia/Kolkata", "yyyy-MM-dd");
+    var timestampIST = Utilities.formatDate(now, "Asia/Kolkata", "yyyy-MM-dd HH:mm:ss 'IST'");
+    var snap = collectSheetSnapshotData_(ss);
+
+    var todaysPatients = snap.patients.filter(function(p) {
+      return String(p.registrationDate || "").slice(0, 10) === dateIST;
+    });
+    var todaysVisits = snap.visits.filter(function(v) {
+      return String(v.date || "").slice(0, 10) === dateIST;
+    });
+    var todaysEnquiries = snap.enquiries.filter(function(e) {
+      return String(e.date || "").slice(0, 10) === dateIST;
+    });
+
+    var payload = {
+      clinic: "Vindhy Physiotherapy & Rehab Center",
+      doctor: "Dr. Satyam Vishwakarma",
+      backupDateIST: dateIST,
+      backupTimestampIST: timestampIST,
+      triggerSource: triggerSource || "NIGHTLY_1140PM_IST",
+      summary: {
+        totalPatients: snap.patients.length,
+        totalVisits: snap.visits.length,
+        totalEnquiries: snap.enquiries.length,
+        todayNewPatients: todaysPatients.length,
+        todayVisitsCount: todaysVisits.length,
+        todayBookingsCount: todaysEnquiries.length
+      },
+      data: snap
+    };
+
+    var jsonFileName = "VindhyPhysio_Backup_" + dateIST + ".json";
+    var jsonContent = JSON.stringify(payload, null, 2);
+    var existingJsonFiles = folder.getFilesByName(jsonFileName);
+    var jsonFile;
+    if (existingJsonFiles.hasNext()) {
+      jsonFile = existingJsonFiles.next();
+      jsonFile.setContent(jsonContent);
+    } else {
+      jsonFile = folder.createFile(jsonFileName, jsonContent, MimeType.PLAIN_TEXT);
+    }
+
+    var sheetCopyName = "VindhyPhysio_SheetSnapshot_" + dateIST;
+    var existingCopies = folder.getFilesByName(sheetCopyName);
+    var sheetCopyFile;
+    if (existingCopies.hasNext()) {
+      existingCopies.next().setTrashed(true);
+    }
+    sheetCopyFile = DriveApp.getFileById(ss.getId()).makeCopy(sheetCopyName, folder);
+
+    var props = PropertiesService.getScriptProperties();
+    props.setProperty("LAST_DRIVE_BACKUP_AT", timestampIST);
+    props.setProperty("LAST_DRIVE_BACKUP_DATE", dateIST);
+    props.setProperty("LAST_DRIVE_BACKUP_URL", jsonFile.getUrl());
+    props.setProperty("LAST_DRIVE_SHEET_URL", sheetCopyFile.getUrl());
+    props.setProperty("LAST_DRIVE_FOLDER_URL", folder.getUrl());
+    props.setProperty("LAST_DRIVE_BACKUP_STATUS", "SUCCESS (" + snap.patients.length + " pts, " + snap.visits.length + " visits)");
+
+    logAudit("DOCTOR", AUTHORIZED_DOCTOR_EMAIL, "DRIVE_BACKUP", jsonFileName, "OK");
+
+    return successResponse({
+      backupDateIST: dateIST,
+      timestampIST: timestampIST,
+      folderName: DRIVE_BACKUP_FOLDER_NAME,
+      folderUrl: folder.getUrl(),
+      jsonFileName: jsonFileName,
+      jsonFileUrl: jsonFile.getUrl(),
+      sheetSnapshotUrl: sheetCopyFile.getUrl(),
+      counts: payload.summary
+    }, "Backed up cleanly to Google Drive (" + timestampIST + ").");
+  } catch (err) {
+    try {
+      PropertiesService.getScriptProperties().setProperty("LAST_DRIVE_BACKUP_STATUS", "ERROR: " + err.toString());
+    } catch (_) {}
+    return errorResponse("DRIVE_BACKUP_FAILED", err.toString());
+  }
+}
+
+function enableNightlyDriveBackupTrigger() {
+  try {
+    var triggers = ScriptApp.getProjectTriggers();
+    for (var i = 0; i < triggers.length; i++) {
+      if (triggers[i].getHandlerFunction() === "runNightlyDriveBackupIST") {
+        ScriptApp.deleteTrigger(triggers[i]);
+      }
+    }
+    ScriptApp.newTrigger("runNightlyDriveBackupIST")
+      .timeBased()
+      .everyDays(1)
+      .atHour(23)
+      .nearMinute(40)
+      .inTimezone("Asia/Kolkata")
+      .create();
+
+    var props = PropertiesService.getScriptProperties();
+    props.setProperty("AUTO_DRIVE_BACKUP_ENABLED", "true");
+    var folder = getOrCreateDriveBackupFolder_();
+    props.setProperty("LAST_DRIVE_FOLDER_URL", folder.getUrl());
+
+    logAudit("DOCTOR", AUTHORIZED_DOCTOR_EMAIL, "ENABLE_NIGHTLY_BACKUP", "23:40 IST", "OK");
+    return successResponse({
+      enabled: true,
+      schedule: "Daily 11:40 PM IST (Asia/Kolkata)",
+      folderUrl: folder.getUrl()
+    }, "Automatic daily 11:40 PM IST Google Drive backup enabled!");
+  } catch (err) {
+    return errorResponse("TRIGGER_SETUP_ERROR", err.toString());
+  }
+}
+
+function disableNightlyDriveBackupTrigger() {
+  try {
+    var triggers = ScriptApp.getProjectTriggers();
+    for (var i = 0; i < triggers.length; i++) {
+      if (triggers[i].getHandlerFunction() === "runNightlyDriveBackupIST") {
+        ScriptApp.deleteTrigger(triggers[i]);
+      }
+    }
+    PropertiesService.getScriptProperties().setProperty("AUTO_DRIVE_BACKUP_ENABLED", "false");
+    return successResponse({ enabled: false }, "Nightly Google Drive backup paused.");
+  } catch (err) {
+    return errorResponse("TRIGGER_DISABLE_ERROR", err.toString());
+  }
+}
+
+function handleDoctorGetBackupStatus(ss) {
+  var props = PropertiesService.getScriptProperties();
+  var triggers = [];
+  var hasTrigger = false;
+  try {
+    triggers = ScriptApp.getProjectTriggers();
+    for (var i = 0; i < triggers.length; i++) {
+      if (triggers[i].getHandlerFunction() === "runNightlyDriveBackupIST") {
+        hasTrigger = true;
+        break;
+      }
+    }
+  } catch (_) {}
+
   return successResponse({
-    patients: patients,
-    visits: visits,
-    enquiries: enquiries
-  }, "All records retrieved successfully.");
+    enabled: hasTrigger || props.getProperty("AUTO_DRIVE_BACKUP_ENABLED") === "true",
+    schedule: "Daily 11:40 PM IST (Asia/Kolkata)",
+    lastBackupAt: props.getProperty("LAST_DRIVE_BACKUP_AT") || "",
+    lastBackupDate: props.getProperty("LAST_DRIVE_BACKUP_DATE") || "",
+    lastBackupStatus: props.getProperty("LAST_DRIVE_BACKUP_STATUS") || "",
+    lastBackupUrl: props.getProperty("LAST_DRIVE_BACKUP_URL") || "",
+    lastSheetSnapshotUrl: props.getProperty("LAST_DRIVE_SHEET_URL") || "",
+    folderUrl: props.getProperty("LAST_DRIVE_FOLDER_URL") || "",
+    folderName: DRIVE_BACKUP_FOLDER_NAME
+  }, "Drive backup status retrieved.");
 }

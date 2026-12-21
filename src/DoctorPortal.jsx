@@ -311,8 +311,8 @@ export default function DoctorPortal({ onClose, themeProps }) {
   const [allVisits, setAllVisits] = useState([]);
   const [isDoctorRefreshing, setIsDoctorRefreshing] = useState(false);
   const [doctorRefreshDone, setDoctorRefreshDone] = useState(false);
-  const [todayViewMode, setTodayViewMode] = useState("calendar"); // "calendar" or "queue"
-  const [doctorProfileVisitMode, setDoctorProfileVisitMode] = useState("timeline"); // "timeline" by default as requested, or "calendar"
+  const [todayViewMode, setTodayViewMode] = useState("queue");
+  const [duplicateExistingPatient, setDuplicateExistingPatient] = useState(null);
   const [enquiries, setEnquiries] = useState([]);
   const [selectedPatient, setSelectedPatient] = useState(() => {
     try {
@@ -1455,8 +1455,16 @@ export default function DoctorPortal({ onClose, themeProps }) {
         }
       } catch (_) {}
 
-      // 2. Fast single-round-trip cloud sync from Supabase PostgreSQL (~250ms)
-      await fastCloudSync().catch(() => {});
+      // 2. Fast single-round-trip cloud sync from Supabase PostgreSQL (~250ms) + fast capped Google Sheets sync
+      await Promise.all([
+        fastCloudSync().catch(() => {}),
+        getWebhookUrl()
+          ? Promise.race([
+              restoreFromGoogleSheets().catch(() => {}),
+              new Promise(resolve => setTimeout(resolve, 1400))
+            ])
+          : Promise.resolve()
+      ]);
 
       // 3. Refresh active UI state immediately
       await Promise.all([
@@ -1473,16 +1481,6 @@ export default function DoctorPortal({ onClose, themeProps }) {
           setSelectedPatient(latestDetails.patient);
           setPatientVisits(latestDetails.visits || []);
         }
-      }
-
-      // 4. Reconcile Google Sheets cleanly in background without blocking refresh speed
-      if (getWebhookUrl()) {
-        restoreFromGoogleSheets().then(() => {
-          fetchStats();
-          fetchPatients();
-          fetchTodayVisits();
-          fetchAllVisits();
-        }).catch(() => {});
       }
 
       setDoctorRefreshDone(true);
@@ -1618,6 +1616,7 @@ export default function DoctorPortal({ onClose, themeProps }) {
   const handleEnrollPatient = async (e) => {
     e.preventDefault();
     setEnrollError("");
+    setDuplicateExistingPatient(null);
     setEnrollLoading(true);
     try {
       const data = await api.createPatient(newPatientForm);
@@ -1652,6 +1651,9 @@ export default function DoctorPortal({ onClose, themeProps }) {
       setShareFeedback(`✅ Patient ${data.patient.name} (${data.patient.patientId}) enrolled and added to Waiting Queue!`);
       setTimeout(() => setShareFeedback(""), 4000);
     } catch (err) {
+      if (err && err.duplicate && err.existingPatient) {
+        setDuplicateExistingPatient(err.existingPatient);
+      }
       setEnrollError(err.message);
     } finally {
       setEnrollLoading(false);
@@ -2241,7 +2243,7 @@ export default function DoctorPortal({ onClose, themeProps }) {
 
     setConvertLoading(true);
     try {
-      // 1. Create Patient Record
+      // 1. Create or reuse Patient Record safely without duplicates
       const pRes = await api.createPatient({
         name: convertingLeadForm.name.trim(),
         age: convertingLeadForm.age ? Number(convertingLeadForm.age) : 30,
@@ -2249,7 +2251,8 @@ export default function DoctorPortal({ onClose, themeProps }) {
         phone: convertingLeadForm.phone.trim(),
         address: convertingLeadForm.address.trim(),
         reasonForVisit: convertingLeadForm.reasonForVisit,
-        complaint: convertingLeadForm.complaint
+        complaint: convertingLeadForm.complaint,
+        allowExistingOnConvert: true
       });
 
       const createdPatient = pRes.patient;
@@ -3068,7 +3071,7 @@ _(Saved in patient clinic records)_`;
               <span style={{ display: "inline-block", transform: isDoctorRefreshing ? "rotate(360deg)" : "none", transition: isDoctorRefreshing ? "transform 0.8s linear infinite" : "none" }}>
                 {doctorRefreshDone ? "✅" : "🔄"}
               </span>
-              <span>{isDoctorRefreshing ? "Refreshing..." : (doctorRefreshDone ? "Done!" : "Refresh")}</span>
+              <span>{isDoctorRefreshing ? "Syncing..." : (doctorRefreshDone ? "Synced!" : "Refresh")}</span>
             </button>
             <button className="logout-btn" onClick={handleLogout} title="Logout">
               Logout
@@ -3460,7 +3463,21 @@ _(Saved in patient clinic records)_`;
               </div>
             </div>
 
-            {enrollError && <div className="auth-alert error">{enrollError}</div>}
+            {enrollError && (
+              <div className="auth-alert error" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
+                <span>{enrollError}</span>
+                {duplicateExistingPatient && (
+                  <button
+                    type="button"
+                    className="primary-btn"
+                    style={{ padding: "6px 14px", fontSize: "12.5px", borderRadius: "8px", fontWeight: "800" }}
+                    onClick={() => openPatientProfile(duplicateExistingPatient.patientId)}
+                  >
+                    Open Existing Profile ({duplicateExistingPatient.patientId}) ➔
+                  </button>
+                )}
+              </div>
+            )}
 
             <form onSubmit={handleEnrollPatient} className="enroll-form-card">
               <h3 className="form-section-title">1. Patient Personal & Contact Information</h3>
@@ -3508,10 +3525,32 @@ _(Saved in patient clinic records)_`;
                       required
                       maxLength="10"
                       value={newPatientForm.phone}
-                      onChange={(e) => setNewPatientForm({ ...newPatientForm, phone: e.target.value })}
+                      onChange={(e) => {
+                        setEnrollError("");
+                        setDuplicateExistingPatient(null);
+                        setNewPatientForm({ ...newPatientForm, phone: e.target.value });
+                      }}
                       placeholder="9876543210"
                     />
                   </div>
+                  {(() => {
+                    const typedPh = String(newPatientForm.phone || "").replace(/\D/g, "").slice(-10);
+                    if (typedPh.length !== 10) return null;
+                    const dupPt = patients.find(p => String(p.phone || "").replace(/\D/g, "").slice(-10) === typedPh);
+                    if (!dupPt) return null;
+                    return (
+                      <div style={{ marginTop: "6px", padding: "6px 10px", background: "#fef2f2", border: "1px solid #fca5a5", borderRadius: "8px", fontSize: "12px", color: "#b91c1c", fontWeight: "700", display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                        <span>⚠️ Already registered: {dupPt.name} ({dupPt.patientId})</span>
+                        <button
+                          type="button"
+                          onClick={() => openPatientProfile(dupPt.patientId)}
+                          style={{ background: "#dc2626", color: "#fff", border: "none", borderRadius: "6px", padding: "3px 8px", fontSize: "11px", fontWeight: "800", cursor: "pointer" }}
+                        >
+                          Open Profile ➔
+                        </button>
+                      </div>
+                    );
+                  })()}
                 </label>
                 <label>
                   Alternate Phone (Optional)
@@ -7264,8 +7303,26 @@ _(Saved in patient clinic records)_`;
                 </div>
               )}
 
-              {/* 4. DAILY REHABILITATION COURSE PROTOCOL & CONSECUTIVE FOLLOW-UP CARD (Active Patients Only) */}
+              {/* 4. COLLAPSIBLE OPTIONAL DAILY REHAB COURSE PROTOCOL */}
               {selectedPatient.status !== "Completed" && (
+                <details
+                  className="daily-course-control-details"
+                  style={{
+                    background: selectedPatient.isDailyCourse ? "rgba(16, 185, 129, 0.08)" : "#f8fafc",
+                    border: selectedPatient.isDailyCourse ? "1.5px solid #10b981" : "1px solid #cbd5e1",
+                    borderRadius: "12px",
+                    padding: "10px 14px",
+                    marginBottom: "16px"
+                  }}
+                >
+                  <summary style={{ cursor: "pointer", fontWeight: "800", fontSize: "13px", color: selectedPatient.isDailyCourse ? "#065f46" : "#334155", listStyle: "none", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
+                    <span>
+                      {selectedPatient.isDailyCourse
+                        ? `🔄 Active Daily Plan: ${selectedPatient.dailyCourseDuration || "Daily Rehab"} (${patientVisits.length}/${selectedPatient.dailyCourseTotalDays || 10} visits)`
+                        : "⚙️ Optional: Daily Therapy Package / Course Plan"}
+                    </span>
+                    <span style={{ fontSize: "11.5px", color: "#0284c7", fontWeight: "700" }}>Tap to configure ▾</span>
+                  </summary>
                 <div
                   className="daily-course-control-card"
                   style={{
@@ -7275,7 +7332,7 @@ _(Saved in patient clinic records)_`;
                     border: selectedPatient.isDailyCourse ? "1.5px solid #10b981" : "1.5px solid #cbd5e1",
                     borderRadius: "14px",
                     padding: "16px 18px",
-                    marginBottom: "16px"
+                    marginTop: "10px"
                   }}
                 >
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "10px" }}>
@@ -7754,7 +7811,7 @@ _(Saved in patient clinic records)_`;
                                 transition: "all 0.2s ease"
                               }}
                             >
-                              <span>🔒 Lock &amp; Activate {calculatedPlanDays} Days Schedule in Calendar</span>
+                              <span>🔒 Lock &amp; Activate {calculatedPlanDays} Days Rehab Plan</span>
                             </button>
                           </div>
                         </div>
@@ -7762,6 +7819,7 @@ _(Saved in patient clinic records)_`;
                     </div>
                   </div>
                 </div>
+                </details>
               )}
 
               {/* Patient Requested Appointments & Online Bookings */}
@@ -7995,44 +8053,11 @@ _(Saved in patient clinic records)_`;
                 );
               })()}
 
-              {/* 5. CHRONOLOGICAL VISITS TIMELINE & CALENDAR */}
+              {/* 5. CHRONOLOGICAL VISITS TIMELINE (Visit Calendar removed as requested) */}
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px", flexWrap: "wrap", gap: "8px" }}>
-                <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-                  <button
-                    type="button"
-                    style={{
-                      background: doctorProfileVisitMode === "calendar" ? "var(--stitch-blue, #2563EB)" : "rgba(15, 23, 42, 0.06)",
-                      color: doctorProfileVisitMode === "calendar" ? "#ffffff" : "#0f172a",
-                      border: "none",
-                      padding: "8px 16px",
-                      borderRadius: "8px",
-                      fontSize: "12.5px",
-                      fontWeight: "800",
-                      cursor: "pointer",
-                      boxShadow: doctorProfileVisitMode === "calendar" ? "0 2px 8px rgba(37,99,235,0.3)" : "none"
-                    }}
-                    onClick={() => setDoctorProfileVisitMode("calendar")}
-                  >
-                    📅 Visit Calendar
-                  </button>
-                  <button
-                    type="button"
-                    style={{
-                      background: doctorProfileVisitMode === "timeline" ? "var(--stitch-blue, #2563EB)" : "rgba(15, 23, 42, 0.06)",
-                      color: doctorProfileVisitMode === "timeline" ? "#ffffff" : "#0f172a",
-                      border: "none",
-                      padding: "8px 16px",
-                      borderRadius: "8px",
-                      fontSize: "12.5px",
-                      fontWeight: "800",
-                      cursor: "pointer",
-                      boxShadow: doctorProfileVisitMode === "timeline" ? "0 2px 8px rgba(37,99,235,0.3)" : "none"
-                    }}
-                    onClick={() => setDoctorProfileVisitMode("timeline")}
-                  >
-                    📜 Timeline List ({patientVisits.length})
-                  </button>
-                </div>
+                <h4 style={{ margin: 0, fontSize: "14.5px", fontWeight: "800", color: "#0f172a", display: "flex", alignItems: "center", gap: "6px" }}>
+                  <span>📜 Clinical Visits &amp; Receipts Timeline ({patientVisits.length})</span>
+                </h4>
                 {selectedPatient.status !== "Completed" && (
                   <button
                     type="button"
@@ -8055,32 +8080,7 @@ _(Saved in patient clinic records)_`;
                 )}
               </div>
 
-              {doctorProfileVisitMode === "calendar" && (
-                <PatientVisitCalendar
-                  visits={patientVisits}
-                  appointments={enquiries.filter(
-                    (e) =>
-                      e.linkedPatientId === selectedPatient.patientId ||
-                      (e.phone && selectedPatient.phone && String(e.phone).replace(/\D/g, "").slice(-10) === String(selectedPatient.phone).replace(/\D/g, "").slice(-10))
-                  )}
-                  patientName={selectedPatient.name}
-                  patientId={selectedPatient.patientId}
-                  phone={selectedPatient.phone}
-                  condition={selectedPatient.firstVisitReason || selectedPatient.reason || selectedPatient.complaint || "Physiotherapy"}
-                  isDoctorView={true}
-                  isCompleted={selectedPatient.status === "Completed" || (selectedPatient.status || "").toLowerCase().includes("complete")}
-                  isDailyCourse={!!selectedPatient.isDailyCourse}
-                  dailyCourseDuration={selectedPatient.dailyCourseDuration || ""}
-                  dailyCourseStartDate={selectedPatient.dailyCourseStartDate || selectedPatient.enrollmentDate || ""}
-                  dailyCourseEndDate={selectedPatient.dailyCourseEndDate || ""}
-                  onSetFollowUpDate={handleSetPatientFollowUp}
-                  onSelectVisit={(v) => handleFinalizeAndIssueReceipt(selectedPatient, v)}
-                  onScheduleAppointment={() => openQuickDailyVisitModal(selectedPatient)}
-                />
-              )}
-
-              {doctorProfileVisitMode === "timeline" && (
-                <div className="visit-timeline">
+              <div className="visit-timeline">
                 {patientVisits.map(v => {
                   const isExpanded = !!expandedVisitIds[v.visitId];
                   return (
@@ -8323,7 +8323,6 @@ _(Saved in patient clinic records)_`;
                   </div>
                 )}
               </div>
-            )}
             </div>
           </div>
         </div>

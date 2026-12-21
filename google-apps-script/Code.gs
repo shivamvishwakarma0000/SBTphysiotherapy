@@ -947,11 +947,16 @@ function handleDoctorGetPatientDetails(ss, patientId) {
 
 function handleDoctorSyncPatient(ss, data) {
   var sheet = ss.getSheetByName("PATIENTS") || ss.insertSheet("PATIENTS");
-  var rows = sheet.getLastRow() > 1 ? sheet.getRange(2, 1, sheet.getLastRow() - 1, 1).getValues() : [];
+  var lastRow = sheet.getLastRow();
+  var rows = lastRow > 1 ? sheet.getRange(2, 1, lastRow - 1, 6).getValues() : [];
   var existingRow = -1;
+  var incomingId = String(data.patientId || "").trim().toUpperCase();
+  var incomingPhone = normalizePhone(data.phone);
 
   for (var i = 0; i < rows.length; i++) {
-    if (String(rows[i][0]).trim().toUpperCase() === String(data.patientId).trim().toUpperCase()) {
+    var rowId = String(rows[i][0] || "").trim().toUpperCase();
+    var rowPhone = normalizePhone(rows[i][5]);
+    if (rowId === incomingId || (incomingPhone.length === 10 && rowPhone.length === 10 && rowPhone === incomingPhone)) {
       existingRow = i + 2;
       break;
     }
@@ -1191,17 +1196,18 @@ function handleDoctorDeleteVisit(ss, data) {
 }
 
 function handleDoctorDeleteEnquiry(ss, data) {
+  var targetId = String((data && (data.enquiryId || data.id)) || "").trim().toUpperCase();
   var eSheet = ss.getSheetByName("ENQUIRIES");
-  if (eSheet && eSheet.getLastRow() > 1) {
+  if (targetId && eSheet && eSheet.getLastRow() > 1) {
     var eValues = eSheet.getRange(2, 1, eSheet.getLastRow() - 1, 1).getValues();
     for (var i = eValues.length - 1; i >= 0; i--) {
-      if (String(eValues[i][0]) === String(data.enquiryId)) {
+      if (String(eValues[i][0] || "").trim().toUpperCase() === targetId) {
         eSheet.deleteRow(i + 2);
       }
     }
   }
-  logAudit("DOCTOR", AUTHORIZED_DOCTOR_EMAIL, "DELETE_ENQUIRY", data.enquiryId, "OK");
-  return successResponse({ enquiryId: data.enquiryId }, "Enquiry removed from Sheet.");
+  logAudit("DOCTOR", AUTHORIZED_DOCTOR_EMAIL, "DELETE_ENQUIRY", targetId, "OK");
+  return successResponse({ enquiryId: targetId }, "Enquiry removed from Sheet.");
 }
 
 function handleDoctorConvertEnquiry(ss, data) {
@@ -1423,9 +1429,14 @@ function handleDoctorFetchAll(ss) {
 
   var vSheet = ss.getSheetByName("VISITS");
   if (vSheet && vSheet.getLastRow() > 1) {
-    var vData = vSheet.getRange(2, 1, vSheet.getLastRow() - 1, 14).getValues();
+    var vCols = Math.min(Math.max(vSheet.getLastColumn(), 14), 16);
+    var vData = vSheet.getRange(2, 1, vSheet.getLastRow() - 1, vCols).getValues();
     vData.forEach(function(r) {
       if (r[0] && r[1]) {
+        var rawAmt = vCols >= 16 ? r[15] : "";
+        var cleanAmtStr = (rawAmt !== undefined && rawAmt !== null && String(rawAmt).trim() !== "")
+          ? ("₹" + String(rawAmt).replace(/[^0-9]/g, ""))
+          : "";
         visits.push({
           visitId: String(r[0]),
           patientId: String(r[1]),
@@ -1440,7 +1451,8 @@ function handleDoctorFetchAll(ss) {
           treatmentNotes: String(r[10]),
           followUpDate: String(r[11]),
           status: String(r[12]) || "Completed",
-          doctor: String(r[13]) || "Dr. Satyam Vishwakarma"
+          doctor: String(r[13]) || "Dr. Satyam Vishwakarma",
+          fee: cleanAmtStr || "₹200"
         });
       }
     });

@@ -258,17 +258,18 @@ export default function PatientPortal({ onClose, themeProps }) {
     };
   }, [patientToken]);
 
-  const loadPatientData = async () => {
+  const loadPatientData = async (forceCloudSync = false) => {
     try {
       const [profileRes, recordsRes] = await Promise.all([
         patientApi.getProfile(),
-        patientApi.getRecords()
+        patientApi.getRecords(forceCloudSync)
       ]);
 
       if (profileRes.ok && profileRes.patient) {
         setPatientProfile(profileRes.patient);
       }
       if (recordsRes.ok) {
+        if (recordsRes.patient) setPatientProfile(recordsRes.patient);
         setRecordsData({
           visits: recordsRes.visits || [],
           appointments: recordsRes.appointments || [],
@@ -294,13 +295,14 @@ export default function PatientPortal({ onClose, themeProps }) {
     setIsManualRefreshing(true);
     setPatientRefreshDone(false);
     try {
-      await loadPatientData();
+      window.dispatchEvent(new CustomEvent("check-app-update"));
+      await loadPatientData(true);
       setPatientRefreshDone(true);
-      setTimeout(() => setPatientRefreshDone(false), 2000);
+      setTimeout(() => setPatientRefreshDone(false), 1800);
     } catch (e) {
       console.warn("Patient refresh error:", e);
       setPatientRefreshDone(true);
-      setTimeout(() => setPatientRefreshDone(false), 2000);
+      setTimeout(() => setPatientRefreshDone(false), 1800);
     } finally {
       setIsManualRefreshing(false);
     }
@@ -414,7 +416,7 @@ export default function PatientPortal({ onClose, themeProps }) {
     }
     const resolvedFee = (v.fee !== undefined && v.fee !== null && String(v.fee).trim() !== "")
       ? v.fee
-      : (patientProfile?.lastFee || "500");
+      : (patientProfile?.lastFee || "200");
     return {
       receiptNumber: `REC-${v.visitId || "01"}`,
       receiptDate: v.date || new Date().toISOString().slice(0, 10),
@@ -1098,9 +1100,34 @@ export default function PatientPortal({ onClose, themeProps }) {
             {/* ================================================================= */}
             {activeTab === "dashboard" && (
               <div className="tab-pane dashboard-pane mobile-app-home-view">
-            {/* 1. Dynamic Greeting & Patient Identity (Matching Image 3 Reference) */}
-            {/* 1. Dynamic Greeting & Patient Identity (Matching Image 2 Reference) */}
+            {/* 1. Dynamic Greeting & Patient Identity with Top Fast Refresh */}
             <div className="mobile-app-greeting-card">
+              <div style={{ width: "100%", display: "flex", justifyContent: "flex-end", marginBottom: "4px" }}>
+                <button
+                  type="button"
+                  onClick={handlePatientRefresh}
+                  disabled={isManualRefreshing}
+                  style={{
+                    background: patientRefreshDone ? "#10b981" : "rgba(2, 132, 199, 0.85)",
+                    color: "#ffffff",
+                    border: "1px solid rgba(255,255,255,0.35)",
+                    borderRadius: "999px",
+                    padding: "4px 12px",
+                    minHeight: "28px",
+                    fontSize: "11.5px",
+                    fontWeight: "800",
+                    cursor: isManualRefreshing ? "wait" : "pointer",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "5px",
+                    boxShadow: "0 2px 8px rgba(0,0,0,0.2)"
+                  }}
+                  title="Refresh visits, receipts & check updates"
+                >
+                  <span>{patientRefreshDone ? "✅" : isManualRefreshing ? "⏳" : "🔄"}</span>
+                  <span>{isManualRefreshing ? "Refreshing..." : (patientRefreshDone ? "Updated!" : "Refresh")}</span>
+                </button>
+              </div>
               <div className="mobile-hero-brand">
                 {CLINIC_LOGO_B64 && (
                   <img
@@ -2289,9 +2316,32 @@ export default function PatientPortal({ onClose, themeProps }) {
         {/* ================================================================= */}
         {activeTab === "receipts" && (
           <div className="tab-pane receipts-pane">
-            <div className="section-title-box">
-              <h2 style={{ color: "#ffffff", fontWeight: "800", fontSize: "20px", margin: "0 0 6px 0", textShadow: "0 2px 8px rgba(0,0,0,0.5)" }}>Official Consultation & Fee Receipts</h2>
-              <p style={{ color: "#e2e8f0", fontSize: "13.5px", margin: 0, opacity: 0.95 }}>Download and print clinic-authenticated receipts featuring official registration, clinic header, and Dr. Satyam Vishwakarma's signature.</p>
+            <div className="section-title-box" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
+              <div>
+                <h2 style={{ color: "#ffffff", fontWeight: "800", fontSize: "20px", margin: "0 0 6px 0", textShadow: "0 2px 8px rgba(0,0,0,0.5)" }}>Official Consultation &amp; Fee Receipts</h2>
+                <p style={{ color: "#e2e8f0", fontSize: "13.5px", margin: 0, opacity: 0.95 }}>Download and print clinic-authenticated receipts featuring official registration, clinic header, and Dr. Satyam Vishwakarma's signature.</p>
+              </div>
+              <button
+                type="button"
+                onClick={handlePatientRefresh}
+                disabled={isManualRefreshing}
+                style={{
+                  background: patientRefreshDone ? "#10b981" : "rgba(255, 255, 255, 0.16)",
+                  color: "#ffffff",
+                  border: "1px solid rgba(255,255,255,0.4)",
+                  borderRadius: "8px",
+                  padding: "7px 14px",
+                  fontSize: "12.5px",
+                  fontWeight: "800",
+                  cursor: isManualRefreshing ? "wait" : "pointer",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "6px"
+                }}
+              >
+                <span>{patientRefreshDone ? "✅" : isManualRefreshing ? "⏳" : "🔄"}</span>
+                <span>{isManualRefreshing ? "Syncing..." : (patientRefreshDone ? "Synced!" : "Refresh Receipts")}</span>
+              </button>
             </div>
 
             {/* Official Billing Portfolio Summary Banner */}
@@ -2331,8 +2381,8 @@ export default function PatientPortal({ onClose, themeProps }) {
                       if (!isNaN(num) && num > 0) return acc + num;
                     }
                     if (!v.isPrepaid) {
-                      const num = parseInt(cleanFeeAmount(v.fee ?? "500", "500"), 10);
-                      return acc + (isNaN(num) ? 500 : num);
+                      const num = parseInt(cleanFeeAmount(v.fee ?? "200", "200"), 10);
+                      return acc + (isNaN(num) ? 200 : num);
                     }
                     return acc;
                   }, 0);
@@ -2341,7 +2391,7 @@ export default function PatientPortal({ onClose, themeProps }) {
                     if (patientProfile?.dailyCoursePrice && Number(patientProfile.dailyCoursePrice) > 0) {
                       totalSettledAmount = Number(patientProfile.dailyCoursePrice);
                     } else if (sortedVisits.length > 0) {
-                      totalSettledAmount = sortedVisits.length * 500;
+                      totalSettledAmount = sortedVisits.length * 200;
                     }
                   }
 
@@ -2378,8 +2428,8 @@ export default function PatientPortal({ onClose, themeProps }) {
               <div className="receipts-grid">
                 {sortedVisits.map((v) => {
                   const receiptObj = makeReceiptObj(v);
-                  const rawFee = (v.fee !== undefined && v.fee !== null && String(v.fee).trim() !== "") ? v.fee : (patientProfile?.lastFee || "500");
-                  const cleanFeeNum = cleanFeeAmount(rawFee, "500");
+                  const rawFee = (v.fee !== undefined && v.fee !== null && String(v.fee).trim() !== "") ? v.fee : (patientProfile?.lastFee || "200");
+                  const cleanFeeNum = cleanFeeAmount(rawFee, "200");
                   const isPrepaid = cleanFeeNum === "0" || String(rawFee).toLowerCase().includes("pkg") || String(rawFee).toLowerCase().includes("package");
 
                   return (
@@ -3172,23 +3222,13 @@ export default function PatientPortal({ onClose, themeProps }) {
                 className="more-sheet-item"
                 onClick={() => {
                   setShowMoreSheet(false);
-                  try {
-                    localStorage.setItem("active_portal", "patient");
-                    window.location.hash = "patient";
-                    if (activeTab) sessionStorage.setItem("vindhy_patient_active_tab", activeTab);
-                  } catch (e) {}
-                  if ('serviceWorker' in navigator) {
-                    navigator.serviceWorker.getRegistrations().then(regs => {
-                      for (let reg of regs) reg.update();
-                    });
-                  }
-                  window.location.reload(true);
+                  handlePatientRefresh();
                 }}
                 style={{ padding: "12px 14px" }}
               >
                 <span className="more-item-icon teal">🔄</span>
                 <div className="more-item-text">
-                  <strong style={{ fontSize: "14px", color: "#0284c7" }}>Refresh App &amp; Sync Updates</strong>
+                  <strong style={{ fontSize: "14px", color: "#0284c7" }}>Fast Refresh Data &amp; Check Updates</strong>
                 </div>
                 <span className="more-arrow">›</span>
               </button>

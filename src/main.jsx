@@ -4,7 +4,7 @@ import "./styles.css";
 import DoctorPortal from "./DoctorPortal";
 import PatientPortal from "./PatientPortal";
 import ErrorBoundary from "./ErrorBoundary";
-import { api } from "./apiService";
+import { api, fastCloudSync, isDoctorSessionValid } from "./apiService";
 import { useTheme } from "./useTheme";
 import ThemeToggle from "./ThemeToggle";
 import AppUpdateNotifier from "./AppUpdateNotifier";
@@ -217,6 +217,25 @@ function Header({ onOpenDoctorPortal, onOpenPatientPortal, onOpenDownloadApp, th
     };
   }, [mobileMenuOpen]);
 
+  const [quickSyncState, setQuickSyncState] = useState("idle"); // "idle" | "syncing" | "done"
+
+  const handleHeaderQuickRefresh = async () => {
+    if (quickSyncState === "syncing") return;
+    setQuickSyncState("syncing");
+    try {
+      window.dispatchEvent(new CustomEvent("check-app-update"));
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.getRegistration().then(r => r && r.update().catch(() => {})).catch(() => {});
+      }
+      await fastCloudSync().catch(() => {});
+      window.dispatchEvent(new CustomEvent("patient-records-updated"));
+      setQuickSyncState("done");
+      setTimeout(() => setQuickSyncState("idle"), 1600);
+    } catch (e) {
+      setQuickSyncState("idle");
+    }
+  };
+
   const handleNavClick = () => {
     setMobileMenuOpen(false);
   };
@@ -236,6 +255,26 @@ function Header({ onOpenDoctorPortal, onOpenPatientPortal, onOpenDownloadApp, th
           </nav>
 
           <div className="header-actions-group">
+            <button
+              type="button"
+              className="header-rect-btn"
+              onClick={handleHeaderQuickRefresh}
+              disabled={quickSyncState === "syncing"}
+              title="Fast Refresh & Check for App Updates"
+              style={{
+                background: quickSyncState === "done" ? "rgba(16, 185, 129, 0.35)" : "rgba(255, 255, 255, 0.14)",
+                border: quickSyncState === "done" ? "1px solid #34d399" : "1px solid rgba(255, 255, 255, 0.28)",
+                color: "#ffffff",
+                padding: "0 9px",
+                minWidth: "34px"
+              }}
+            >
+              <span className="portal-rect-icon">
+                {quickSyncState === "done" ? "✅" : quickSyncState === "syncing" ? "⏳" : "🔄"}
+              </span>
+              <span className="rect-btn-text">{quickSyncState === "syncing" ? "Syncing..." : quickSyncState === "done" ? "Updated" : "Refresh"}</span>
+            </button>
+
             <button
               className="header-rect-btn patient-portal-rect-btn"
               onClick={() => { setMobileMenuOpen(false); onOpenPatientPortal(); }}
@@ -337,12 +376,12 @@ function Header({ onOpenDoctorPortal, onOpenPatientPortal, onOpenDownloadApp, th
               <button
                 className="mobile-drawer-btn download-btn android-download-btn"
                 onClick={() => { setMobileMenuOpen(false); onOpenDownloadApp(); }}
-                title="Download & Install Vindhy Physiotherapy App on Android"
+                title="Download & Install Vindhy Physio App on Android"
               >
                 <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" style={{ marginRight: '4px' }}>
                   <path d="M17.523 15.3414c-.5511 0-.9993-.4486-.9993-.9997s.4482-.9993.9993-.9993c.551 0 .9993.4482.9993.9993.0001.5511-.4482.9997-.9993.9997m-11.046 0c-.5511 0-.9993-.4486-.9993-.9997s.4482-.9993.9993-.9993c.5511 0 .9993.4482.9993.9993 0 .5511-.4482.9997-.9993.9997m11.4045-6.02l1.9973-3.4592a.416.416 0 00-.1521-.5676.416.416 0 00-.5676.1521l-2.0223 3.503C15.5902 8.4114 13.8533 8.081 12 8.081s-3.5902.3304-5.1367.8687L4.841 5.4467a.4161.4161 0 00-.5677-.1521.4157.4157 0 00-.1521.5676l1.9973 3.4592C2.6889 11.1867.3432 14.6589 0 18.761h24c-.3432-4.1021-2.6889-7.5743-6.1185-9.4396" />
                 </svg>
-                Download Android App
+                Download Vindhy Physio App
               </button>
               <button
                 className="mobile-drawer-btn patient-btn"
@@ -1392,7 +1431,7 @@ function AppDownloadModal({ isOpen, onClose, deferredPrompt, onInstalled }) {
     } else {
       localStorage.setItem('vindhy_app_installed', 'true');
       if (onInstalled) onInstalled();
-      alert("📲 To install Vindhy Physiotherapy App on Android:\n1. Tap the three dots (⋮) in Chrome (top right)\n2. Select 'Install app' or 'Add to Home screen'\n3. Tap 'Install'");
+      alert("📲 To install Vindhy Physio App on Android:\n1. Tap the three dots (⋮) in Chrome (top right)\n2. Select 'Install app' or 'Add to Home screen'\n3. Tap 'Install'");
       onClose();
     }
   };
@@ -1410,28 +1449,29 @@ function AppDownloadModal({ isOpen, onClose, deferredPrompt, onInstalled }) {
 
         <div className="app-download-header">
           <img
-            src="/icon-192.png"
-            alt="Vindhy Physiotherapy & Rehab Center"
+            src="/icon-192.png?v=4"
+            alt="Vindhy Physio"
             className="app-download-logo"
+            style={{ borderRadius: "14px", background: "#000000" }}
           />
           <div className="app-download-meta">
-            <h3>Download Clinic App 📱</h3>
-            <span className="app-download-badge">Official Clinic App</span>
+            <h3>Download Vindhy Physio 📱</h3>
+            <span className="app-download-badge">Vindhy Physio • Official App</span>
           </div>
         </div>
 
         <ul className="app-download-benefits">
-          <li>✓ 1-Tap access to Patient Portal, Visits & PDF Receipts</li>
-          <li>✓ Fast consultation booking & recovery tracking</li>
+          <li>✓ Instant 1-Tap access to Patient &amp; Doctor Portals + PDF Receipts</li>
+          <li>✓ Automatic app update alerts &amp; fast cloud clinic sync</li>
         </ul>
 
         {isIOS ? (
           <div className="ios-install-steps">
-            <strong>📲 How to Install on iPhone:</strong>
+            <strong>📲 How to Install Vindhy Physio on iPhone:</strong>
             <ol>
               <li>Tap <strong>Share</strong> <span className="ios-icon">⎋</span> in Safari</li>
               <li>Tap <strong>Add to Home Screen</strong> <span className="ios-icon">⊞</span></li>
-              <li>Tap <strong>Add</strong> at top right corner</li>
+              <li>Tap <strong>Add</strong> ("Vindhy Physio") at top right</li>
             </ol>
             <div className="download-modal-actions" style={{ marginTop: "12px" }}>
               <button className="primary-btn download-btn" onClick={handleIOSGotIt} style={{ width: "100%", justifyContent: "center" }}>
@@ -1446,11 +1486,11 @@ function AppDownloadModal({ isOpen, onClose, deferredPrompt, onInstalled }) {
                 <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" style={{ marginRight: "6px" }}>
                   <path d="M17.523 15.3414c-.5511 0-.9993-.4486-.9993-.9997s.4482-.9993.9993-.9993c.551 0 .9993.4482.9993.9993.0001.5511-.4482.9997-.9993.9997m-11.046 0c-.5511 0-.9993-.4486-.9993-.9997s.4482-.9993.9993-.9993c.5511 0 .9993.4482.9993.9993 0 .5511-.4482.9997-.9993.9997m11.4045-6.02l1.9973-3.4592a.416.416 0 00-.1521-.5676.416.416 0 00-.5676.1521l-2.0223 3.503C15.5902 8.4114 13.8533 8.081 12 8.081s-3.5902.3304-5.1367.8687L4.841 5.4467a.4161.4161 0 00-.5677-.1521.4157.4157 0 00-.1521.5676l1.9973 3.4592C2.6889 11.1867.3432 14.6589 0 18.761h24c-.3432-4.1021-2.6889-7.5743-6.1185-9.4396" />
                 </svg>
-                Install Android App Now
+                Install Vindhy Physio App Now
               </button>
             </div>
             <div style={{ fontSize: "11.5px", color: "#64748b", background: "var(--panel, #f1f5f9)", padding: "8px 10px", border: "1px solid var(--line, #e2e8f0)", borderRadius: "8px", textAlign: "left", lineHeight: "1.35" }}>
-              <strong>💡 Quick Android Tip:</strong> If install prompt doesn't open automatically, tap your Chrome menu <strong>(⋮ top right)</strong> and tap <strong>"Install app"</strong>.
+              <strong>💡 Quick Android Tip:</strong> If install prompt doesn't open automatically, tap Chrome menu <strong>(⋮ top right)</strong> and select <strong>"Install Vindhy Physio"</strong> or <strong>"Add to Home screen"</strong>.
             </div>
           </div>
         )}
@@ -1714,6 +1754,10 @@ function App() {
     const saved = localStorage.getItem("active_portal");
     if (hash === "#doctor" || path.startsWith("/doctor")) return true;
     if (hash === "#patient" || path.startsWith("/patient")) return false;
+    const isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+    if (isStandalone && saved !== "patient" && saved !== "closed" && isDoctorSessionValid()) {
+      return true;
+    }
     return saved === "doctor";
   });
   const [showPatientPortal, setShowPatientPortal] = useState(() => {

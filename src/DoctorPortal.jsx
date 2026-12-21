@@ -17,6 +17,7 @@ import {
   generateReviewWhatsAppMessage,
   getReviewWhatsAppUrl,
   restoreFromGoogleSheets,
+  fastCloudSync,
   syncToGoogleSheets,
   clearLocalPatientsCache,
   getSupabaseConfig,
@@ -25,7 +26,13 @@ import {
   testSupabaseConnection,
   getSupabaseSchemaSql,
   supabasePushAllData,
-  supabasePullAllData
+  supabasePullAllData,
+  isDoctorSessionValid,
+  saveDoctorSession,
+  lockDoctorSession,
+  getDoctorSessionDaysRemaining,
+  doesVisitBelongToPatient,
+  getCleanPatientIdSuffix
 } from "./apiService";
 
 import { buildReceiptPDF, downloadReceiptPDF, cleanDateOnly, cleanTimeOnly, formatVisitDateTimeDisplay, cleanFeeAmount } from "./receiptUtils";
@@ -261,7 +268,7 @@ export default function DoctorPortal({ onClose, themeProps }) {
   const fallbackTheme = useTheme();
   const theme = themeProps || fallbackTheme;
   const { themePreference, setTheme, isDark } = theme;
-  const [token, setToken] = useState(() => localStorage.getItem("doctor_token") || "");
+  const [token, setToken] = useState(() => (isDoctorSessionValid() ? localStorage.getItem("doctor_token") || "" : ""));
   const [doctorInfo, setDoctorInfo] = useState(null);
   const [activeTab, setActiveTab] = useState(() => {
     try {
@@ -347,7 +354,7 @@ export default function DoctorPortal({ onClose, themeProps }) {
     visitNumber: 1,
     date: "",
     time: "",
-    fee: "500",
+    fee: "200",
     reason: "",
     diagnosis: "",
     treatmentNotes: "",
@@ -864,7 +871,7 @@ export default function DoctorPortal({ onClose, themeProps }) {
     complaint: "",
     diagnosis: "",
     treatmentNotes: "Electrotherapy + manual decompression + targeted postural re-education.",
-    fee: "500",
+    fee: "200",
     followUpDate: "",
     followUpTime: "",
     status: "Completed"
@@ -873,16 +880,20 @@ export default function DoctorPortal({ onClose, themeProps }) {
   const [syncLoading, setSyncLoading] = useState(false);
   const receiptPrintRef = useRef(null);
 
-  // ================= REAL-TIME CLOUD AUTO-SYNC (6s Live Background Sync) =================
+  // ================= REAL-TIME CLOUD AUTO-SYNC (Fast Supabase + Periodic Google Sheets) =================
   useEffect(() => {
     if (!token) return;
 
     let syncInterval;
+    let lastSheetSyncAt = 0;
     const performLiveSync = async () => {
       if (document.hidden) return; // Save bandwidth if tab is in background
       try {
-        if (getWebhookUrl()) {
-          await restoreFromGoogleSheets();
+        await fastCloudSync();
+        const now = Date.now();
+        if (getWebhookUrl() && now - lastSheetSyncAt > 45000) {
+          lastSheetSyncAt = now;
+          restoreFromGoogleSheets().catch(() => {});
         }
         await Promise.all([fetchStats(), fetchPatients(), fetchTodayVisits(), fetchAllVisits(), fetchEnquiries()]);
         fetchReviewQueue();
@@ -899,8 +910,8 @@ export default function DoctorPortal({ onClose, themeProps }) {
     window.addEventListener("online", handleWindowFocus);
     document.addEventListener("visibilitychange", handleWindowFocus);
 
-    // 2. Continuous 7-second background live sync loop
-    syncInterval = setInterval(performLiveSync, 7000);
+    // 2. Lightweight background sync loop every 15s (fast Supabase, zero lag)
+    syncInterval = setInterval(performLiveSync, 15000);
 
     return () => {
       clearInterval(syncInterval);
@@ -912,31 +923,43 @@ export default function DoctorPortal({ onClose, themeProps }) {
 
   useEffect(() => {
     if (token) {
+      if (!isDoctorSessionValid()) {
+        lockDoctorSession();
+        setToken("");
+        setAuthError("🔒 30-day security session expired or locked. Please sign in again.");
+        return;
+      }
       api.verifyMe(token)
         .then(async (data) => {
           if (data.ok) {
             setDoctorInfo(data.doctor);
-            // Auto-pull fresh cloud records from Google Sheets on any device
+            // Fast initial load from Supabase, then background Google Sheets reconcile
+            setSyncLoading(true);
+            await fastCloudSync().catch(() => {});
+            setSyncLoading(false);
             if (getWebhookUrl()) {
-              try {
-                setSyncLoading(true);
-                await restoreFromGoogleSheets();
-              } catch (err) {
-                console.log("Auto-cloud sync on load:", err);
-              } finally {
-                setSyncLoading(false);
-              }
+              restoreFromGoogleSheets().then(() => {
+                fetchStats();
+                fetchPatients();
+                fetchTodayVisits();
+                fetchAllVisits();
+                fetchEnquiries();
+              }).catch(() => {});
             }
             fetchStats();
             fetchPatients();
             fetchTodayVisits();
+            fetchAllVisits();
             fetchEnquiries();
             fetchReviewQueue();
           }
         })
         .catch(() => {
-          setToken("");
-          localStorage.removeItem("doctor_token");
+          // Keep unlocked for 30 days on mobile unless explicitly expired/locked
+          if (!isDoctorSessionValid()) {
+            lockDoctorSession();
+            setToken("");
+          }
         });
     }
   }, [token]);
@@ -1424,13 +1447,18 @@ export default function DoctorPortal({ onClose, themeProps }) {
     setIsDoctorRefreshing(true);
     setDoctorRefreshDone(false);
     try {
-      if (getWebhookUrl()) {
-        try {
-          await restoreFromGoogleSheets();
-        } catch (e) {
-          console.warn("Sheets sync on refresh:", e);
+      // 1. Trigger immediate GitHub/Netlify app version update check
+      try {
+        window.dispatchEvent(new CustomEvent("check-app-update"));
+        if ("serviceWorker" in navigator) {
+          navigator.serviceWorker.getRegistration().then(r => r && r.update().catch(() => {})).catch(() => {});
         }
-      }
+      } catch (_) {}
+
+      // 2. Fast single-round-trip cloud sync from Supabase PostgreSQL (~250ms)
+      await fastCloudSync().catch(() => {});
+
+      // 3. Refresh active UI state immediately
       await Promise.all([
         fetchStats(),
         fetchPatients(),
@@ -1438,12 +1466,31 @@ export default function DoctorPortal({ onClose, themeProps }) {
         fetchAllVisits(),
         fetchEnquiries()
       ]);
+
+      if (selectedPatient?.patientId) {
+        const latestDetails = await api.getPatientDetails(selectedPatient.patientId).catch(() => null);
+        if (latestDetails && latestDetails.ok) {
+          setSelectedPatient(latestDetails.patient);
+          setPatientVisits(latestDetails.visits || []);
+        }
+      }
+
+      // 4. Reconcile Google Sheets cleanly in background without blocking refresh speed
+      if (getWebhookUrl()) {
+        restoreFromGoogleSheets().then(() => {
+          fetchStats();
+          fetchPatients();
+          fetchTodayVisits();
+          fetchAllVisits();
+        }).catch(() => {});
+      }
+
       setDoctorRefreshDone(true);
-      setTimeout(() => setDoctorRefreshDone(false), 2000);
+      setTimeout(() => setDoctorRefreshDone(false), 1800);
     } catch (err) {
       console.error("Refresh error:", err);
       setDoctorRefreshDone(true);
-      setTimeout(() => setDoctorRefreshDone(false), 2000);
+      setTimeout(() => setDoctorRefreshDone(false), 1800);
     } finally {
       setIsDoctorRefreshing(false);
     }
@@ -1485,11 +1532,12 @@ export default function DoctorPortal({ onClose, themeProps }) {
     try {
       const data = await api.login(loginForm);
       setToken(data.token);
-      localStorage.setItem("doctor_token", data.token);
+      saveDoctorSession(data.token);
       setDoctorInfo(data.doctor);
       fetchStats();
       fetchPatients();
       fetchTodayVisits();
+      fetchAllVisits();
       fetchEnquiries();
     } catch (err) {
       setAuthError(err.message || "Invalid credentials");
@@ -1500,8 +1548,8 @@ export default function DoctorPortal({ onClose, themeProps }) {
 
   const handleLogout = () => {
     setToken("");
+    lockDoctorSession();
     try {
-      localStorage.removeItem("doctor_token");
       localStorage.removeItem("active_portal");
       if (window.location.hash === "#doctor") {
         history.replaceState(null, "", window.location.pathname);
@@ -1865,22 +1913,56 @@ export default function DoctorPortal({ onClose, themeProps }) {
 
       setActiveConsultPatient(null);
 
-      // Refresh in background
-      await Promise.all([
+      // Immediately open the official receipt modal and update patientVisits so Doctor can download/send cleanly
+      setPatientVisits([data.visit]);
+      setSelectedPatient(data.patient);
+      setActiveReceipt({ patient: data.patient, visit: data.visit });
+      setShareFeedback(`✅ Consultation finalized! Visit #${data.visit.visitNumber} receipt generated.`);
+
+      // Refresh background lists cleanly
+      Promise.all([
         fetchStats(),
         fetchPatients(),
         fetchTodayVisits(),
+        fetchAllVisits(),
         fetchReviewQueue()
-      ]);
-
-      // Immediately open the official receipt modal
-      setActiveReceipt({ patient: data.patient, visit: data.visit });
-      setShareFeedback(`✅ Consultation finalized! Visit #${data.visit.visitNumber} receipt generated.`);
+      ]).catch(() => {});
     } catch (err) {
       alert("Error finalizing consultation: " + err.message);
     } finally {
       setConsultLoading(false);
     }
+  };
+
+  const getLatestVisitForPatient = (p) => {
+    if (!p) return null;
+    const matched = (allVisits || []).filter(v => doesVisitBelongToPatient(v, p));
+    if (matched.length > 0) {
+      matched.sort((a, b) => {
+        const na = parseInt(String(a.visitNumber || 0).replace(/\D/g, ""), 10) || 0;
+        const nb = parseInt(String(b.visitNumber || 0).replace(/\D/g, ""), 10) || 0;
+        return nb - na;
+      });
+      return matched[0];
+    }
+    const cleanSuffix = getCleanPatientIdSuffix(p.patientId) || p.patientId;
+    return {
+      visitId: `VST-${cleanSuffix}-${p.totalVisits || 1}`,
+      patientId: p.patientId,
+      patientName: p.name,
+      phone: p.phone,
+      visitNumber: p.totalVisits || 1,
+      date: cleanDateOnly(p.lastVisitDate || p.registrationDate),
+      time: "10:00 AM",
+      reason: p.firstVisitReason || "Physiotherapy Rehabilitation",
+      complaint: p.complaint || p.firstVisitReason || "Consultation",
+      diagnosis: p.lastDiagnosis || p.firstVisitReason || "Under Active Physiotherapy Management",
+      treatmentNotes: "Physical evaluation & physiotherapy management.",
+      followUpDate: p.followUpDate || "As advised by doctor",
+      fee: p.lastFee || "₹200",
+      status: "Completed",
+      doctor: "Dr. Satyam Vishwakarma"
+    };
   };
 
   const convertEnquiryToPatient = (enquiry) => {
@@ -1915,7 +1997,7 @@ export default function DoctorPortal({ onClose, themeProps }) {
     setActiveTab("new-patient");
   };
 
-  const openPatientProfile = async (patientId) => {
+  const openPatientProfile = async (patientId, focusReceipts = false) => {
     try {
       const data = await api.getPatientDetails(patientId);
       if (data.ok) {
@@ -1932,6 +2014,12 @@ export default function DoctorPortal({ onClose, themeProps }) {
         }
         setSelectedPatient(data.patient);
         setPatientVisits(data.visits);
+        if (focusReceipts) {
+          setTimeout(() => {
+            const el = document.getElementById("doctor-receipts-hub");
+            if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+          }, 120);
+        }
 
         if (data.patient?.dailyCourseStartDate) {
           const parts = String(data.patient.dailyCourseStartDate).split("/");
@@ -2708,25 +2796,22 @@ export default function DoctorPortal({ onClose, themeProps }) {
 📄 *Official Digital Clinical Receipt*
 _(Saved in patient clinic records)_`;
 
-    // 1. Download official PDF document to device
+    // 1. Directly open WhatsApp synchronously within click handler (prevents mobile popup blocker)
+    const whatsappUrl = `https://api.whatsapp.com/send?phone=${patientPhone}&text=${encodeURIComponent(receiptSummary)}`;
+    window.open(whatsappUrl, "_blank", "noopener,noreferrer");
+
+    setShareFeedback(`✅ Opening WhatsApp chat for ${patient.name} (+91 ${patient.phone}) & downloading PDF...`);
+
+    // 2. Download official PDF document & copy text summary
     try {
       doc.save(fileName);
     } catch (e) {
       console.log("PDF download:", e);
     }
 
-    // 2. Copy receipt summary to clipboard
     try {
-      await navigator.clipboard.writeText(receiptSummary);
+      navigator.clipboard?.writeText(receiptSummary).catch(() => {});
     } catch (e) {}
-
-    setShareFeedback(`✅ Opening direct WhatsApp chat for ${patient.name} (+91 ${patient.phone})...`);
-
-    // 3. Directly open WhatsApp for that exact patient's phone number
-    const whatsappUrl = `https://api.whatsapp.com/send?phone=${patientPhone}&text=${encodeURIComponent(receiptSummary)}`;
-    
-    // Direct navigation to WhatsApp
-    window.open(whatsappUrl, "_blank");
   };
 
   const handleCopyPhoneNumber = async (phone) => {
@@ -3152,8 +3237,74 @@ _(Saved in patient clinic records)_`;
         {/* ================= 1. DASHBOARD VIEW ================= */}
         {activeTab === "dashboard" && (
           <div className="dashboard-view mobile-app-home-view">
-            {/* Mobile App Doctor Greeting */}
-            <div className="mobile-app-greeting-card doctor-greeting">
+            {/* Mobile App Doctor Greeting with Top Refresh & Lock Action Pills */}
+            <div className="mobile-app-greeting-card doctor-greeting" style={{ position: "relative" }}>
+              {/* Top Action Bar on Mobile: Session Validity + Fast Refresh + Lock */}
+              <div style={{
+                width: "100%",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: "8px",
+                marginBottom: "6px"
+              }}>
+                <span style={{
+                  fontSize: "10.5px",
+                  fontWeight: "700",
+                  color: "#67e8f9",
+                  background: "rgba(255, 255, 255, 0.1)",
+                  border: "1px solid rgba(103, 232, 249, 0.3)",
+                  padding: "3px 9px",
+                  borderRadius: "999px"
+                }}>
+                  🔓 Unlocked ({getDoctorSessionDaysRemaining()}d left)
+                </span>
+                <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                  <button
+                    type="button"
+                    onClick={handleDoctorFullRefresh}
+                    disabled={isDoctorRefreshing}
+                    style={{
+                      background: doctorRefreshDone ? "#10b981" : "rgba(2, 132, 199, 0.85)",
+                      color: "#ffffff",
+                      border: "1px solid rgba(255,255,255,0.35)",
+                      borderRadius: "999px",
+                      padding: "4px 11px",
+                      minHeight: "28px",
+                      fontSize: "11.5px",
+                      fontWeight: "800",
+                      cursor: isDoctorRefreshing ? "wait" : "pointer",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "4px",
+                      boxShadow: "0 2px 8px rgba(0,0,0,0.25)"
+                    }}
+                    title="Fast sync clinic records & check app updates"
+                  >
+                    <span>{doctorRefreshDone ? "✅" : isDoctorRefreshing ? "⏳" : "🔄"}</span>
+                    <span>{isDoctorRefreshing ? "Syncing" : (doctorRefreshDone ? "Synced!" : "Refresh")}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    style={{
+                      background: "rgba(239, 68, 68, 0.25)",
+                      color: "#fecaca",
+                      border: "1px solid rgba(248, 113, 113, 0.45)",
+                      borderRadius: "999px",
+                      padding: "4px 9px",
+                      minHeight: "28px",
+                      fontSize: "11px",
+                      fontWeight: "800",
+                      cursor: "pointer"
+                    }}
+                    title="Manually lock Doctor Portal"
+                  >
+                    🔒 Lock
+                  </button>
+                </div>
+              </div>
+
               <div className="mobile-hero-brand">
                 <img
                   src={CLINIC_LOGO_B64}
@@ -3725,9 +3876,20 @@ _(Saved in patient clinic records)_`;
                   Enrolled patients waiting in clinic. Click to start consultation, diagnose, and print receipt.
                 </p>
               </div>
-              <button className="primary-btn" onClick={() => setActiveTab("new-patient")}>
-                ➕ Intake Patient
-              </button>
+              <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
+                <button
+                  type="button"
+                  className="secondary-btn"
+                  onClick={handleDoctorFullRefresh}
+                  disabled={isDoctorRefreshing}
+                  style={{ padding: "8px 12px", fontSize: "12.5px", fontWeight: "700" }}
+                >
+                  {doctorRefreshDone ? "✅ Synced!" : isDoctorRefreshing ? "⏳ Syncing..." : "🔄 Refresh"}
+                </button>
+                <button className="primary-btn" onClick={() => setActiveTab("new-patient")}>
+                  ➕ Intake Patient
+                </button>
+              </div>
             </div>
 
             <div className="waiting-patients-grid">
@@ -4167,11 +4329,21 @@ _(Saved in patient clinic records)_`;
                 <h2 style={{ color: "#ffffff", fontWeight: "800", fontSize: "20px", margin: "0 0 6px 0", textShadow: "0 2px 8px rgba(0,0,0,0.5)" }}>Enrolled Patients Directory &amp; Clinical Profiles</h2>
                 <p style={{ color: "#e2e8f0", fontSize: "13.5px", margin: 0, opacity: 0.95 }}>Directory of consulted active patients, ongoing rehabilitation plans &amp; records.</p>
               </div>
-              <button
-                className="primary-btn"
-                onClick={() => setActiveTab("new-patient")}
-                style={{
-                  background: "linear-gradient(135deg, #0284c7, #0369a1)",
+              <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
+                <button
+                  type="button"
+                  className="secondary-btn"
+                  onClick={handleDoctorFullRefresh}
+                  disabled={isDoctorRefreshing}
+                  style={{ padding: "8px 12px", fontSize: "12.5px", fontWeight: "700" }}
+                >
+                  {doctorRefreshDone ? "✅ Synced!" : isDoctorRefreshing ? "⏳ Syncing..." : "🔄 Refresh"}
+                </button>
+                <button
+                  className="primary-btn"
+                  onClick={() => setActiveTab("new-patient")}
+                  style={{
+                    background: "linear-gradient(135deg, #0284c7, #0369a1)",
                   color: "#ffffff",
                   fontWeight: "800",
                   padding: "8px 16px",
@@ -4184,6 +4356,7 @@ _(Saved in patient clinic records)_`;
               >
                 ➕ Intake New Patient
               </button>
+              </div>
             </div>
 
             <div className="search-bar-container" style={{ width: "100%", marginBottom: "14px" }}>
@@ -4358,28 +4531,10 @@ _(Saved in patient clinic records)_`;
                               <button
                                 className="table-action-btn btn-whatsapp"
                                 onClick={() => {
-                                  handleWhatsAppDirectShare({
-                                    patient: p,
-                                    visit: {
-                                      visitId: `VST-${p.patientId.replace("VPR-2026-", "")}-1`,
-                                      patientId: p.patientId,
-                                      patientName: p.name,
-                                      phone: p.phone,
-                                      visitNumber: p.totalVisits || 1,
-                                      date: cleanDateOnly(p.lastVisitDate || p.registrationDate),
-                                      time: "10:00 AM",
-                                      reason: p.firstVisitReason || "Physiotherapy Rehabilitation",
-                                      complaint: p.firstVisitReason || "Consultation",
-                                      diagnosis: p.lastDiagnosis || p.firstVisitReason || "Under Evaluation",
-                                      treatmentNotes: "Treatment course completed successfully.",
-                                      followUpDate: "None Required / SOS",
-                                      fee: p.lastFee || "₹200",
-                                      status: "Completed",
-                                      doctor: "Dr. Satyam Vishwakarma"
-                                    }
-                                  });
+                                  const latestV = getLatestVisitForPatient(p);
+                                  handleWhatsAppDirectShare({ patient: p, visit: latestV });
                                 }}
-                                title="Send Receipt PDF to WhatsApp"
+                                title="Send Latest Receipt PDF to WhatsApp"
                               >
                                 💬 WhatsApp
                               </button>
@@ -4407,6 +4562,14 @@ _(Saved in patient clinic records)_`;
                               <button className="table-action-btn btn-profile" onClick={() => openPatientProfile(p.patientId)} title="Open Full Profile">
                                 👤 Profile
                               </button>
+                              <button
+                                className="table-action-btn"
+                                style={{ background: "#f0f9ff", color: "#0369a1", border: "1px solid #bae6fd", fontWeight: "800" }}
+                                onClick={() => openPatientProfile(p.patientId, true)}
+                                title="Open Patient Receipts Hub & Generate/Download/Send Receipt"
+                              >
+                                🧾 Receipts
+                              </button>
                               <button 
                                 className="table-action-btn"
                                 style={{ background: "#ecfdf5", color: "#059669", border: "1px solid #a7f3d0", fontWeight: "800" }}
@@ -4428,28 +4591,10 @@ _(Saved in patient clinic records)_`;
                               <button 
                                 className="table-action-btn btn-whatsapp" 
                                 onClick={() => {
-                                  handleWhatsAppDirectShare({
-                                    patient: p,
-                                    visit: {
-                                      visitId: `VST-${p.patientId.replace("VPR-2026-", "")}-1`,
-                                      patientId: p.patientId,
-                                      patientName: p.name,
-                                      phone: p.phone,
-                                      visitNumber: p.totalVisits || 1,
-                                      date: cleanDateOnly(p.lastVisitDate || p.registrationDate),
-                                      time: "10:00 AM",
-                                      reason: p.firstVisitReason || "Physiotherapy Rehabilitation",
-                                      complaint: p.firstVisitReason || "Consultation",
-                                      diagnosis: p.lastDiagnosis || p.firstVisitReason || "Under Evaluation",
-                                      treatmentNotes: "Physical evaluation & physiotherapy management.",
-                                      followUpDate: "As advised by doctor",
-                                      fee: p.lastFee || "₹200",
-                                      status: "Completed",
-                                      doctor: "Dr. Satyam Vishwakarma"
-                                    }
-                                  });
+                                  const latestV = getLatestVisitForPatient(p);
+                                  handleWhatsAppDirectShare({ patient: p, visit: latestV });
                                 }}
-                                title="Send Receipt PDF to WhatsApp"
+                                title="Send Latest Receipt PDF to WhatsApp"
                               >
                                 💬 WhatsApp
                               </button>
@@ -4536,26 +4681,8 @@ _(Saved in patient clinic records)_`;
                             className="table-action-btn btn-whatsapp"
                             style={{ flex: 1, padding: "8px 10px", fontSize: "12px", fontWeight: "700" }}
                             onClick={() => {
-                              handleWhatsAppDirectShare({
-                                patient: p,
-                                visit: {
-                                  visitId: `VST-${p.patientId.replace("VPR-2026-", "")}-1`,
-                                  patientId: p.patientId,
-                                  patientName: p.name,
-                                  phone: p.phone,
-                                  visitNumber: p.totalVisits || 1,
-                                  date: cleanDateOnly(p.lastVisitDate || p.registrationDate),
-                                  time: "10:00 AM",
-                                  reason: p.firstVisitReason || "Physiotherapy Rehabilitation",
-                                  complaint: p.firstVisitReason || "Consultation",
-                                  diagnosis: p.lastDiagnosis || p.firstVisitReason || "Under Evaluation",
-                                  treatmentNotes: "Treatment course completed successfully.",
-                                  followUpDate: "None Required / SOS",
-                                  fee: p.lastFee || "₹200",
-                                  status: "Completed",
-                                  doctor: "Dr. Satyam Vishwakarma"
-                                }
-                              });
+                              const latestV = getLatestVisitForPatient(p);
+                              handleWhatsAppDirectShare({ patient: p, visit: latestV });
                             }}
                           >
                             💬 WhatsApp
@@ -4585,50 +4712,30 @@ _(Saved in patient clinic records)_`;
                           <button className="table-action-btn btn-profile" onClick={() => openPatientProfile(p.patientId)}>
                             👤 Profile
                           </button>
+                          <button
+                            className="table-action-btn"
+                            style={{ background: "#f0f9ff", color: "#0369a1", border: "1.5px solid #bae6fd", fontWeight: "800" }}
+                            onClick={() => openPatientProfile(p.patientId, true)}
+                          >
+                            🧾 Receipts
+                          </button>
+                        </div>
+                        <div className="mobile-actions-row">
                           <button 
                             className="table-action-btn btn-daily"
                             style={{ background: "#ecfdf5", color: "#059669", border: "1.5px solid #a7f3d0", fontWeight: "800" }}
                             onClick={() => openQuickDailyVisitModal(p)}
                           >
-                            ⚡ +1 Daily Visit
-                          </button>
-                        </div>
-                        <div className="mobile-actions-row">
-                          <button 
-                            className="table-action-btn btn-consult" 
-                            onClick={() => {
-                              setSelectedPatient(p);
-                              setShowAddVisitModal(true);
-                            }}
-                          >
-                            ➕ Consult
+                            ⚡ +1 New Receipt
                           </button>
                           <button 
                             className="table-action-btn btn-whatsapp" 
                             onClick={() => {
-                              handleWhatsAppDirectShare({
-                                patient: p,
-                                visit: {
-                                  visitId: `VST-${p.patientId.replace("VPR-2026-", "")}-1`,
-                                  patientId: p.patientId,
-                                  patientName: p.name,
-                                  phone: p.phone,
-                                  visitNumber: p.totalVisits || 1,
-                                  date: cleanDateOnly(p.lastVisitDate || p.registrationDate),
-                                  time: "10:00 AM",
-                                  reason: p.firstVisitReason || "Physiotherapy Rehabilitation",
-                                  complaint: p.firstVisitReason || "Consultation",
-                                  diagnosis: p.lastDiagnosis || p.firstVisitReason || "Under Evaluation",
-                                  treatmentNotes: "Physical evaluation & physiotherapy management.",
-                                  followUpDate: "As advised by doctor",
-                                  fee: p.lastFee || "₹200",
-                                  status: "Completed",
-                                  doctor: "Dr. Satyam Vishwakarma"
-                                }
-                              });
+                              const latestV = getLatestVisitForPatient(p);
+                              handleWhatsAppDirectShare({ patient: p, visit: latestV });
                             }}
                           >
-                            💬 WhatsApp
+                            💬 Send Receipt
                           </button>
                         </div>
                       </div>
@@ -6507,6 +6614,24 @@ _(Saved in patient clinic records)_`;
                 borderTop: "1px solid rgba(255, 255, 255, 0.12)",
                 flexWrap: "wrap"
               }}>
+                <button
+                  type="button"
+                  className="secondary-btn"
+                  style={{
+                    flex: "1 1 110px",
+                    minHeight: "44px",
+                    background: "rgba(56, 189, 248, 0.2)",
+                    color: "#e0f2fe",
+                    borderColor: "#38bdf8",
+                    fontWeight: "800"
+                  }}
+                  onClick={() => {
+                    const el = document.getElementById("doctor-receipts-hub");
+                    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+                  }}
+                >
+                  🧾 Receipts ({patientVisits.length})
+                </button>
                 {selectedPatient.status !== "Completed" && (
                   <>
                     <button
@@ -6754,7 +6879,9 @@ _(Saved in patient clinic records)_`;
               </div>
 
               {/* 3. OFFICIAL CLINICAL RECEIPTS & INVOICING HUB */}
-              <div style={{
+              <div
+                id="doctor-receipts-hub"
+                style={{
                 background: "linear-gradient(135deg, rgba(37, 211, 102, 0.08), rgba(2, 132, 199, 0.08))",
                 border: "1.5px solid rgba(37, 211, 102, 0.35)",
                 borderRadius: "14px",
@@ -6819,7 +6946,7 @@ _(Saved in patient clinic records)_`;
                             diagnosis: selectedPatient.firstVisitReason || "Under Evaluation",
                             treatmentNotes: "Comprehensive physical evaluation & physiotherapy management.",
                             followUpDate: selectedPatient.followUpDate || "As advised by doctor",
-                            fee: selectedPatient.lastFee || "500",
+                            fee: selectedPatient.lastFee || "200",
                             status: "Completed",
                             doctor: "Dr. Satyam Vishwakarma"
                           };
@@ -6845,7 +6972,7 @@ _(Saved in patient clinic records)_`;
                             diagnosis: selectedPatient.firstVisitReason || "Under Evaluation",
                             treatmentNotes: "Comprehensive physical evaluation & physiotherapy management.",
                             followUpDate: selectedPatient.followUpDate || "As advised by doctor",
-                            fee: selectedPatient.lastFee || "500",
+                            fee: selectedPatient.lastFee || "200",
                             status: "Completed",
                             doctor: "Dr. Satyam Vishwakarma"
                           };
@@ -10165,24 +10292,13 @@ _(Saved in patient clinic records)_`;
                 className="more-sheet-item"
                 onClick={() => {
                   setShowDoctorMore(false);
-                  try {
-                    localStorage.setItem("active_portal", "doctor");
-                    window.location.hash = "doctor";
-                    if (activeTab) sessionStorage.setItem("vindhy_doctor_active_tab", activeTab);
-                    if (selectedPatient) sessionStorage.setItem("vindhy_doctor_selected_patient", JSON.stringify(selectedPatient));
-                  } catch (e) {}
-                  if ('serviceWorker' in navigator) {
-                    navigator.serviceWorker.getRegistrations().then(regs => {
-                      for (let reg of regs) reg.update();
-                    });
-                  }
-                  window.location.reload(true);
+                  handleDoctorFullRefresh();
                 }}
                 style={{ padding: "12px 14px" }}
               >
                 <span className="sheet-icon green">🔄</span>
                 <div className="sheet-info">
-                  <strong style={{ fontSize: "14px", color: "#0284c7" }}>Refresh App &amp; Sync Updates</strong>
+                  <strong style={{ fontSize: "14px", color: "#0284c7" }}>Fast Refresh Data &amp; Check Updates</strong>
                 </div>
                 <span className="more-arrow">›</span>
               </button>
@@ -10212,7 +10328,7 @@ _(Saved in patient clinic records)_`;
                 <span className="more-arrow">›</span>
               </button>
 
-              {/* Styled Dedicated Logout Button */}
+              {/* Styled Dedicated Lock / Logout Button */}
               <button
                 type="button"
                 className="more-sheet-logout-btn"
@@ -10224,7 +10340,7 @@ _(Saved in patient clinic records)_`;
                 style={{ marginTop: "4px" }}
               >
                 <span className="logout-icon">🔒</span>
-                <span>Logout Doctor Session</span>
+                <span>Lock Doctor Portal (30d Session)</span>
               </button>
             </div>
           </div>

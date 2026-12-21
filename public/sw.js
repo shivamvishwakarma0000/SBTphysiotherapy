@@ -1,12 +1,12 @@
-// Vindhy Physiotherapy & Rehab Center Service Worker
-const CACHE_NAME = 'vindhy-physio-v3';
+// Vindhy Physio Official Service Worker (Auto-Update Ready)
+const CACHE_NAME = 'vindhy-physio-v4';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
-  '/manifest.json',
-  '/favicon.png',
-  '/icon-192.png',
-  '/icon-512.png',
+  '/manifest.json?v=4',
+  '/favicon.png?v=4',
+  '/icon-192.png?v=4',
+  '/icon-512.png?v=4',
   '/vindhy-logo-dark.png',
   '/vindhy-logo-light.png'
 ];
@@ -35,24 +35,32 @@ self.addEventListener('activate', (event) => {
           }
         })
       );
-    })
+    }).then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
-  
-  // Never cache version.json or dynamic api requests
+
   const url = event.request.url;
-  if (url.includes('version.json') || url.includes('/api/')) {
-    event.respondWith(fetch(event.request));
+  // Always bypass cache for version.json, manifests, and API calls so GitHub deploys are detected immediately
+  if (url.includes('version.json') || url.includes('/api/') || url.includes('script.google.com') || url.includes('supabase.co')) {
+    event.respondWith(
+      fetch(new Request(event.request, { cache: 'no-store' }))
+    );
     return;
   }
-  
+
+  // Network-first for HTML & app resources so latest build loads cleanly
   event.respondWith(
-    fetch(event.request).catch(() => {
-      return caches.match(event.request);
-    })
+    fetch(event.request)
+      .then((response) => {
+        if (response && response.status === 200 && response.type === 'basic') {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)).catch(() => {});
+        }
+        return response;
+      })
+      .catch(() => caches.match(event.request))
   );
 });

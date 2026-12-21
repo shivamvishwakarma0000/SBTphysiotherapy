@@ -17,38 +17,47 @@ export default function AppUpdateNotifier() {
 
   const swRegistrationRef = useRef(null);
 
+  const lastSeenBuildRef = useRef(CLIENT_BUILD_TIME);
+
   // Check for updates via /version.json
-  const checkForVersionUpdate = async () => {
+  const checkForVersionUpdate = async (forceResetDismiss = false) => {
     try {
       const res = await fetch(`/version.json?t=${Date.now()}`, {
         cache: "no-store",
-        headers: { "Cache-Control": "no-cache", Pragma: "no-cache" }
+        headers: { "Cache-Control": "no-cache, no-store", Pragma: "no-cache" }
       });
-      if (!res.ok) return;
+      if (!res.ok) return false;
       const data = await res.json();
       if (data && data.buildTime) {
         const remoteBuildTime = Number(data.buildTime);
         // If server build time is newer than this client's build time
         if (CLIENT_BUILD_TIME > 0 && remoteBuildTime > CLIENT_BUILD_TIME) {
+          if (remoteBuildTime > lastSeenBuildRef.current || forceResetDismiss) {
+            lastSeenBuildRef.current = remoteBuildTime;
+            setDismissed(false);
+            try { sessionStorage.removeItem("app_update_dismissed_session"); } catch (e) {}
+          }
           setUpdateAvailable(true);
+          return true;
         }
       }
     } catch (e) {
       // Offline or network error; silent fail
     }
+    return false;
   };
 
   useEffect(() => {
     // 1. Initial version check
-    checkForVersionUpdate();
+    checkForVersionUpdate(false);
 
-    // 2. Periodic poll every 45 seconds for background commit/deploy detection
-    const interval = setInterval(checkForVersionUpdate, 45000);
+    // 2. Periodic poll every 30 seconds for background GitHub/Netlify deploy detection
+    const interval = setInterval(() => checkForVersionUpdate(false), 30000);
 
     // 3. Check when user returns to tab / brings PWA from background
     const handleVisibilityChange = () => {
       if (document.visibilityState === "visible") {
-        checkForVersionUpdate();
+        checkForVersionUpdate(false);
         if (swRegistrationRef.current) {
           swRegistrationRef.current.update().catch(() => {});
         }
@@ -56,7 +65,14 @@ export default function AppUpdateNotifier() {
     };
 
     const handleFocus = () => {
-      checkForVersionUpdate();
+      checkForVersionUpdate(false);
+      if (swRegistrationRef.current) {
+        swRegistrationRef.current.update().catch(() => {});
+      }
+    };
+
+    const handleManualUpdateCheck = () => {
+      checkForVersionUpdate(true);
       if (swRegistrationRef.current) {
         swRegistrationRef.current.update().catch(() => {});
       }
@@ -64,6 +80,7 @@ export default function AppUpdateNotifier() {
 
     window.addEventListener("focus", handleFocus);
     window.addEventListener("online", handleFocus);
+    window.addEventListener("check-app-update", handleManualUpdateCheck);
     document.addEventListener("visibilitychange", handleVisibilityChange);
 
     // 4. Service Worker lifecycle detection
@@ -102,6 +119,7 @@ export default function AppUpdateNotifier() {
       clearInterval(interval);
       window.removeEventListener("focus", handleFocus);
       window.removeEventListener("online", handleFocus);
+      window.removeEventListener("check-app-update", handleManualUpdateCheck);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
   }, []);
@@ -159,7 +177,7 @@ export default function AppUpdateNotifier() {
       aria-label="App update available"
       style={{
         position: "fixed",
-        top: "14px",
+        top: "calc(10px + env(safe-area-inset-top, 0px))",
         left: "50%",
         transform: "translateX(-50%)",
         width: "calc(100% - 24px)",
@@ -199,7 +217,7 @@ export default function AppUpdateNotifier() {
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap", marginBottom: "2px" }}>
             <strong style={{ fontSize: "14px", color: "#ffffff", fontWeight: "800", letterSpacing: "0.2px" }}>
-              New App Update Available!
+              Vindhy Physio Update Available!
             </strong>
             <span
               style={{
@@ -217,7 +235,7 @@ export default function AppUpdateNotifier() {
             </span>
           </div>
           <p style={{ margin: "0 0 10px 0", fontSize: "12px", color: "#cbd5e1", lineHeight: 1.4 }}>
-            A new version with latest clinic updates &amp; record features is ready to install.
+            Latest update &amp; fixes from GitHub are ready. Tap below to update immediately.
           </p>
 
           {/* Buttons */}

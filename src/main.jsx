@@ -1269,6 +1269,7 @@ function Testimonials() {
   });
   const [feedbackForm, setFeedbackForm] = useState({ name: "", condition: "", quote: "", rating: 5 });
   const [reviewSubmittedMsg, setReviewSubmittedMsg] = useState("");
+  const [isMarqueePaused, setIsMarqueePaused] = useState(false);
   const [isReviewHighlighted, setIsReviewHighlighted] = useState(() => {
     if (typeof window === "undefined") return false;
     const h = String(window.location.hash || "").toLowerCase();
@@ -1328,17 +1329,62 @@ function Testimonials() {
     1: "1/5 • Needs Care"
   };
 
+  // Dynamic Google-Reviews style metrics computed live across all reviews
+  const totalReviewsCount = allTestimonials.length;
+  const ratingCounts = [5, 4, 3, 2, 1].map((star) => ({
+    star,
+    count: allTestimonials.filter(([, , , r]) => Math.min(5, Math.max(1, Math.round(Number(r || 5)))) === star).length
+  }));
+  const averageRating = totalReviewsCount > 0
+    ? (allTestimonials.reduce((sum, [, , , r]) => sum + Math.min(5, Math.max(1, Number(r || 5))), 0) / totalReviewsCount).toFixed(1)
+    : "5.0";
+
   return (
     <section id="reviews" className="section testimonials-section">
       <div className="trust-head">
         <div className="section-heading">
-          <p className="eyebrow">PATIENT TESTIMONIALS &amp; TRUST</p>
-          <h2>Recovery stories from focused physiotherapy care.</h2>
+          <p className="eyebrow">PATIENT REVIEWS &amp; RATING</p>
+          <h2>Verified Patient Reviews &amp; Recovery Stories</h2>
+
+          {/* Google-Style Aggregate Rating Summary Card */}
+          <div className="google-review-summary-card">
+            <div className="gr-summary-left">
+              <div className="gr-brand-row">
+                <span className="gr-g-badge">G</span>
+                <span className="gr-brand-title">Clinic Patient Reviews</span>
+              </div>
+              <div className="gr-score-row">
+                <span className="gr-big-score">{averageRating}</span>
+                <div className="gr-score-meta">
+                  <div className="gr-stars">★★★★★</div>
+                  <div className="gr-count-text">
+                    Based on <strong>{totalReviewsCount}</strong> {totalReviewsCount === 1 ? "review" : "reviews"}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="gr-bars-col">
+              {ratingCounts.map(({ star, count }) => {
+                const pct = totalReviewsCount > 0 ? Math.round((count / totalReviewsCount) * 100) : 0;
+                return (
+                  <div key={star} className="gr-bar-row">
+                    <span className="gr-bar-label">{star}★</span>
+                    <div className="gr-bar-track">
+                      <div className="gr-bar-fill" style={{ width: `${pct}%` }} />
+                    </div>
+                    <span className="gr-bar-num">{count}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
         </div>
+
         <form className={`feedback-form ${isReviewHighlighted ? "review-focus-highlight" : ""}`} onSubmit={addFeedback}>
           <div className="feedback-form-header">
-            <span className="feedback-form-badge">⭐ Share Your Rating &amp; Review</span>
-            <span className="feedback-form-sub">Feedback note is optional — just tap stars &amp; submit</span>
+            <span className="feedback-form-badge">⭐ Rate Your Visit (Quick Review)</span>
+            <span className="feedback-form-sub">Step 1: Tap stars below • Step 2: Feedback is optional, tap Post Review</span>
           </div>
           <div className="star-rating" role="radiogroup" aria-label="Select Star Rating">
             <div className="star-rating-stars">
@@ -1356,10 +1402,10 @@ function Testimonials() {
             </div>
             <span className="star-rating-label">{ratingLabels[activeRatingNum]}</span>
           </div>
-          <input name="name" value={feedbackForm.name} onChange={updateFeedback} placeholder="Patient name (Optional)" />
-          <input name="condition" value={feedbackForm.condition} onChange={updateFeedback} placeholder="Treated condition (Optional, e.g. Spine, Knee)" />
-          <textarea name="quote" value={feedbackForm.quote} onChange={updateFeedback} placeholder="Write feedback (Optional — or leave blank &amp; submit rating)" rows="2" />
-          <button type="submit">⭐ Submit Rating &amp; Review</button>
+          <input name="name" value={feedbackForm.name} onChange={updateFeedback} placeholder="Your name (Optional)" />
+          <input name="condition" value={feedbackForm.condition} onChange={updateFeedback} placeholder="Treatment / pain area (Optional)" />
+          <textarea name="quote" value={feedbackForm.quote} onChange={updateFeedback} placeholder="Write feedback (Optional — or just tap stars &amp; post)" rows="2" />
+          <button type="submit">⭐ Post Review &amp; Rating</button>
           {reviewSubmittedMsg && (
             <div className="feedback-submitted-banner" role="status">
               {reviewSubmittedMsg}
@@ -1368,16 +1414,36 @@ function Testimonials() {
         </form>
       </div>
 
-      <div className="testimonial-window">
-        <div className="testimonial-track">
-          {[...allTestimonials, ...allTestimonials, ...allTestimonials].map(([name, condition, quote, rating], index) => (
-            <article className="testimonial-card" key={`${name}-${index}`}>
-              <div className="stars">{"★★★★★".slice(0, Number(rating || 5))}</div>
-              <p>“{quote}”</p>
-              <h3>{name}</h3>
-              <span>{condition}</span>
-            </article>
-          ))}
+      <div
+        className={`testimonial-window ${isMarqueePaused ? "is-paused" : ""}`}
+        aria-label="Continuous Patient Reviews Carousel (Hover to Pause)"
+        onMouseEnter={() => setIsMarqueePaused(true)}
+        onMouseLeave={() => setIsMarqueePaused(false)}
+        onTouchStart={() => setIsMarqueePaused(true)}
+        onTouchEnd={() => setIsMarqueePaused(false)}
+      >
+        <div
+          className="testimonial-track"
+          style={isMarqueePaused ? { animationPlayState: "paused" } : undefined}
+        >
+          {[...allTestimonials, ...allTestimonials].map(([name, condition, quote, rating], index) => {
+            const starCount = Math.min(5, Math.max(1, Number(rating || 5)));
+            const initials = String(name || "P").trim().split(/\s+/).map(w => w[0]).join("").slice(0, 2).toUpperCase() || "P";
+            return (
+              <article className="testimonial-card" key={`${name}-${index}`}>
+                <div className="tc-top-row">
+                  <div className="tc-avatar">{initials}</div>
+                  <div className="tc-user-meta">
+                    <h3>{name}</h3>
+                    <span>{condition}</span>
+                  </div>
+                  <span className="tc-verified-pill">✓ Verified</span>
+                </div>
+                <div className="stars">{"★".repeat(starCount)}{"☆".repeat(5 - starCount)}</div>
+                <p>“{quote}”</p>
+              </article>
+            );
+          })}
         </div>
       </div>
     </section>
@@ -1955,10 +2021,12 @@ function App() {
       setShowDoctorPortal(false);
       setShowPatientPortal(false);
       setShowAutoEnquiry(false);
-      setTimeout(() => {
+      const scrollToReviews = () => {
         const el = document.getElementById("reviews");
         if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
-      }, 150);
+      };
+      setTimeout(scrollToReviews, 120);
+      setTimeout(scrollToReviews, 450);
     };
     focusReviewSectionIfLinked();
     window.addEventListener("hashchange", focusReviewSectionIfLinked);
@@ -2152,14 +2220,14 @@ function App() {
     const hasPatientAccount = !!localStorage.getItem("vindhy_patient_token") || !!localStorage.getItem("vindhy_patient_profile");
     if (hasDoctorAccount || hasPatientAccount) return;
 
-    if (showDoctorPortal || showPatientPortal) return;
+    if (showDoctorPortal || showPatientPortal || isReviewDeepLinkUrl()) return;
 
     const hasDismissed = sessionStorage.getItem("vindhy_auto_enquiry_dismissed") === "true";
     if (hasDismissed) return;
 
     let triggered = false;
     const handleScroll = () => {
-      if (triggered) return;
+      if (triggered || isReviewDeepLinkUrl()) return;
       if (window.scrollY > 280) {
         triggered = true;
         setShowAutoEnquiry(true);

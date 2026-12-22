@@ -2195,23 +2195,173 @@ textarea:focus {
   text-align: center;
 }
 
+#reviews {
+  scroll-margin-top: 78px;
+}
+
+.google-review-summary-card {
+  margin-top: 16px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: center;
+  background: #ffffff;
+  border: 1.5px solid #b8d7ee;
+  border-radius: 16px;
+  padding: 16px 18px;
+  box-shadow: 0 10px 26px rgba(8, 43, 69, 0.08);
+  max-width: 540px;
+}
+
+[data-theme="dark"] .google-review-summary-card {
+  background: #0f172a;
+  border-color: #334155;
+}
+
+.gr-brand-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.gr-g-badge {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: conic-gradient(#ea4335 0 90deg, #fbbc05 90deg 180deg, #34a853 180deg 270deg, #4285f4 270deg 360deg);
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+.gr-brand-title {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #082b45;
+}
+
+[data-theme="dark"] .gr-brand-title {
+  color: #f8fafc;
+}
+
+.gr-score-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.gr-big-score {
+  font-size: 36px;
+  font-weight: 900;
+  line-height: 1;
+  color: #082b45;
+  letter-spacing: -1px;
+}
+
+[data-theme="dark"] .gr-big-score {
+  color: #ffffff;
+}
+
+.gr-stars {
+  color: #f59e0b;
+  font-size: 16px;
+  letter-spacing: 1px;
+  line-height: 1.1;
+}
+
+.gr-count-text {
+  font-size: 12px;
+  color: #475569;
+  font-weight: 600;
+  margin-top: 2px;
+}
+
+[data-theme="dark"] .gr-count-text {
+  color: #cbd5e1;
+}
+
+.gr-bars-col {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.gr-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #334155;
+}
+
+[data-theme="dark"] .gr-bar-row {
+  color: #cbd5e1;
+}
+
+.gr-bar-label {
+  width: 24px;
+  flex-shrink: 0;
+}
+
+.gr-bar-track {
+  flex: 1;
+  height: 7px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  overflow: hidden;
+}
+
+[data-theme="dark"] .gr-bar-track {
+  background: #1e293b;
+}
+
+.gr-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f59e0b, #fbbf24);
+  transition: width 300ms ease;
+}
+
+.gr-bar-num {
+  width: 18px;
+  text-align: right;
+  flex-shrink: 0;
+  color: #64748b;
+}
+
+@media (max-width: 560px) {
+  .google-review-summary-card {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+}
+
 .testimonial-window {
   max-width: 100%;
   overflow: hidden;
-  padding: 10px 0;
+  padding: 12px 0;
   position: relative;
-  mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent);
 }
 
 .testimonial-track {
   display: flex;
   gap: 18px;
   width: max-content;
-  animation: continuousScroll 75s linear infinite;
+  will-change: transform;
+  animation: continuousScroll 38s linear infinite;
 }
 
-.testimonial-window:hover .testimonial-track {
-  animation-play-state: paused;
+.testimonial-window:hover .testimonial-track,
+.testimonial-window.is-paused .testimonial-track,
+.testimonial-window:focus-within .testimonial-track {
+  animation-play-state: paused !important;
 }
 
 @keyframes continuousScroll {
@@ -2220,14 +2370,66 @@ textarea:focus {
 }
 
 .testimonial-card {
-  width: min(340px, calc(100% - 32px));
-  min-height: 200px;
-  padding: 24px;
+  width: min(320px, 82vw);
+  min-height: 185px;
+  padding: 20px;
   background: #ffffff;
   border: 2px solid #b8d7ee;
   border-radius: 16px;
   box-shadow: 0 10px 24px -3px rgba(7, 43, 69, 0.12), 0 3px 8px -2px rgba(8, 120, 201, 0.08);
   flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tc-top-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.tc-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #0878C9, #059669);
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.tc-user-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.tc-user-meta h3 {
+  margin: 0 !important;
+  font-size: 14.5px !important;
+  color: #082b45 !important;
+}
+
+.tc-user-meta span {
+  font-size: 11.5px;
+  color: #0369a1;
+  font-weight: 700;
+  display: block;
+}
+
+.testimonial-card .tc-verified-pill {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #047857 !important;
+  background: #ecfdf5 !important;
+  border: 1px solid #86efac !important;
+  padding: 2px 7px;
+  border-radius: 999px;
+  white-space: nowrap;
 }
 
 .stars {

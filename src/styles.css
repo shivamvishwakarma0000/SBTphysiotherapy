@@ -8812,9 +8812,9 @@ textarea:focus {
 
   .tab-pane:not(.dashboard-pane),
   .doctor-main-content > div:not(.dashboard-view) {
-    padding-top: 10px !important;
-    padding-left: 10px !important;
-    padding-right: 10px !important;
+    padding-top: 0 !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
     padding-bottom: calc(76px + env(safe-area-inset-bottom, 20px) + 24px) !important;
     box-sizing: border-box !important;
     width: 100% !important;
@@ -14439,6 +14439,8 @@ img, video, canvas, svg {
   }
 
   /* Edge-to-edge Top, Left & Right coverage on ALL sub-pages in BOTH Doctor & Patient Portals */
+  .doctor-portal-fullscreen .doctor-main-content,
+  .patient-portal-root .patient-main-container,
   .doctor-main-content,
   .patient-main-container {
     padding: 0 0 88px 0 !important;
@@ -14447,6 +14449,10 @@ img, video, canvas, svg {
     max-width: 100vw !important;
   }
 
+  .doctor-main-content > div,
+  .patient-main-container > .tab-pane,
+  .doctor-main-content > div:not(.dashboard-view),
+  .patient-main-container .tab-pane:not(.dashboard-pane),
   .enroll-view,
   .waiting-queue-view,
   .patients-directory-view,
@@ -14456,11 +14462,16 @@ img, video, canvas, svg {
   .followups-view,
   .settings-view,
   .tab-pane {
-    padding: 0 !important;
+    padding-top: 0 !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
     margin: 0 !important;
     width: 100% !important;
+    max-width: 100% !important;
   }
 
+  .doctor-main-content .section-header-row,
+  .patient-main-container .section-title-box,
   .section-header-row,
   .section-title-box,
   .doctor-section-banner,

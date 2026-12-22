@@ -101,7 +101,7 @@ function getRecentSheetOps() {
     const upserts = {};
     const deletes = {};
     Object.entries(raw.upserts || {}).forEach(([k, ts]) => {
-      if (now - Number(ts) < 12000) upserts[k] = Number(ts);
+      if (now - Number(ts) < 60000) upserts[k] = Number(ts);
     });
     Object.entries(raw.deletes || {}).forEach(([k, ts]) => {
       if (now - Number(ts) < 45000) deletes[k] = Number(ts);
@@ -993,7 +993,7 @@ export async function restoreFromGoogleSheets() {
   _inflightSheetRestorePromise = (async () => {
     try {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 4500);
+      const timeoutId = setTimeout(() => controller.abort(), 8000);
       const res = await fetch(url, { signal: controller.signal, cache: "no-store" });
       clearTimeout(timeoutId);
       const text = await res.text();
@@ -1027,6 +1027,16 @@ export async function restoreFromGoogleSheets() {
         const nextConfirmedPatients = new Set();
         const sheetReturnedPatients = Array.isArray(data.patients) ? data.patients : [];
 
+        const sheetReturnedVisits = Array.isArray(data.visits) ? data.visits : [];
+        const sheetVisitPids = new Set();
+        const sheetVisitPhones = new Set();
+        sheetReturnedVisits.forEach(sv => {
+          if (!sv) return;
+          if (sv.patientId) sheetVisitPids.add(String(sv.patientId).trim().toUpperCase());
+          const ph = String(sv.phone || "").replace(/\D/g, "").slice(-10);
+          if (ph.length === 10) sheetVisitPhones.add(ph);
+        });
+
         // 1. Authoritative Google Sheets Patients
         sheetReturnedPatients.forEach(rp => {
           if (rp && (rp.patientId || rp.phone)) {
@@ -1034,10 +1044,22 @@ export async function restoreFromGoogleSheets() {
             // Only skip if recently deleted locally (45s window) OR explicitly deleted via deletePatient
             if (cleanId && (recentOps.deletes[cleanId] || deletedPatientIds.has(cleanId))) return;
             const cleanPhone = rp.phone ? String(rp.phone).trim() : "";
+            const cleanPhone10 = cleanPhone.replace(/\D/g, "").slice(-10);
+            const hasSheetVisit = (cleanId && sheetVisitPids.has(cleanId.toUpperCase())) || (cleanPhone10.length === 10 && sheetVisitPhones.has(cleanPhone10));
 
-            const patientStatus = (rp.status && String(rp.status).trim())
-              ? String(rp.status).trim()
-              : (Number(rp.totalVisits) > 0 ? "Active" : "Waiting for Doctor");
+            const rawRpStatus = (rp.status && String(rp.status).trim()) ? String(rp.status).trim() : "";
+            let patientStatus = rawRpStatus
+              ? rawRpStatus
+              : (hasSheetVisit || Number(rp.totalVisits) > 0 ? "Active" : "Waiting for Doctor");
+            // Never accidentally promote an unconsulted 0-visit intake row from Waiting Queue to Active without diagnosis/visits
+            if (
+              patientStatus === "Active" &&
+              !hasSheetVisit &&
+              (Number(rp.totalVisits) || 0) === 0 &&
+              !String(rp.lastDiagnosis || "").trim()
+            ) {
+              patientStatus = "Waiting for Doctor";
+            }
 
             const cleanReg = rp.registrationDate ? cleanDateOnly(rp.registrationDate) : getTodayISTString();
             const cleanLast = rp.lastVisitDate ? cleanDateOnly(rp.lastVisitDate) : cleanReg;
@@ -1185,6 +1207,18 @@ export async function restoreFromGoogleSheets() {
         setLocal(KEYS.PATIENTS, deduped.patients);
         setLocal(KEYS.VISITS, deduped.visits);
         setLocal(KEYS.ENQUIRIES, mergedEnquiries);
+
+        if (typeof window !== "undefined" && typeof CustomEvent !== "undefined") {
+          try {
+            window.dispatchEvent(new CustomEvent("vindhy-sheet-synced", {
+              detail: {
+                patientsCount: deduped.patients.length,
+                visitsCount: deduped.visits.length,
+                enquiriesCount: mergedEnquiries.length
+              }
+            }));
+          } catch (_) {}
+        }
 
         // Keep Supabase cleanly aligned with Sheets deletions (non-blocking)
         alignSupabaseMirrorWithSheet(deduped.patients, deduped.visits, mergedEnquiries);
@@ -1636,7 +1670,7 @@ export const api = {
 
     await Promise.race([
       syncToGoogleSheets("sync_patient", newPatient),
-      new Promise(r => setTimeout(r, 1400))
+      new Promise(r => setTimeout(r, 4500))
     ]);
 
     return { ok: true, patient: newPatient };

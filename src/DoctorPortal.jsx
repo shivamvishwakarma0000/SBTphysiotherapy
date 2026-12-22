@@ -683,8 +683,16 @@ export default function DoctorPortal({ onClose, themeProps }) {
     if (!p) return false;
     const st = String(p.status || "").trim().toLowerCase();
     if (st.includes("wait")) return true;
-    if (st === "active" || st.includes("complete")) return false;
-    return (Number(p.totalVisits) || 0) === 0;
+    if (st.includes("complete")) return false;
+    const pid = String(p.patientId || "").trim();
+    const hasRecordedVisit = (Number(p.totalVisits) || 0) > 0 ||
+      (allVisits || []).some(v => doesVisitBelongToPatient(v, p)) ||
+      (todayVisits || []).some(v => doesVisitBelongToPatient(v, p));
+    if (st === "active" && !hasRecordedVisit && !String(p.lastDiagnosis || "").trim()) {
+      return true;
+    }
+    if (st === "active") return false;
+    return !hasRecordedVisit;
   };
 
   const isEnrolledPatient = (p) => Boolean(p && !isWaitingPatient(p));
@@ -900,20 +908,19 @@ export default function DoctorPortal({ onClose, themeProps }) {
   const [syncLoading, setSyncLoading] = useState(false);
   const receiptPrintRef = useRef(null);
 
-  // ================= REAL-TIME CLOUD AUTO-SYNC (Fast Supabase + Periodic Google Sheets) =================
+  // ================= REAL-TIME CLOUD AUTO-SYNC (100% Live Google Sheets Single Source of Truth) =================
   useEffect(() => {
     if (!token) return;
 
     let syncInterval;
     let lastSheetSyncAt = 0;
-    const performLiveSync = async () => {
-      if (document.hidden) return; // Save bandwidth if tab is in background
+    const performLiveSync = async (force = false) => {
+      if (document.hidden && !force) return; // Save bandwidth if tab is in background
       try {
-        await fastCloudSync();
         const now = Date.now();
-        if (getWebhookUrl() && now - lastSheetSyncAt > 45000) {
+        if (getWebhookUrl() && (force || now - lastSheetSyncAt > 10000)) {
           lastSheetSyncAt = now;
-          restoreFromGoogleSheets().catch(() => {});
+          await restoreFromGoogleSheets().catch(() => {});
         }
         await Promise.all([fetchStats(), fetchPatients(), fetchTodayVisits(), fetchAllVisits(), fetchEnquiries()]);
         fetchReviewQueue();
@@ -922,16 +929,25 @@ export default function DoctorPortal({ onClose, themeProps }) {
       }
     };
 
-    // 1. Instant sync when browser tab is opened / focused
+    const handleSheetSyncedEvent = () => {
+      fetchStats();
+      fetchPatients();
+      fetchTodayVisits();
+      fetchAllVisits();
+      fetchEnquiries();
+    };
+
+    // 1. Instant sync when browser tab is opened / focused / synced from Sheet
     const handleWindowFocus = () => {
-      performLiveSync();
+      performLiveSync(false);
     };
     window.addEventListener("focus", handleWindowFocus);
     window.addEventListener("online", handleWindowFocus);
+    window.addEventListener("vindhy-sheet-synced", handleSheetSyncedEvent);
     document.addEventListener("visibilitychange", handleWindowFocus);
 
-    // 2. Lightweight background sync loop every 15s + Nightly 11:40 PM IST Drive Auto-Backup guard
-    syncInterval = setInterval(performLiveSync, 15000);
+    // 2. Fast real-time Sheet sync loop every 12s + Nightly 11:40 PM IST Drive Auto-Backup guard
+    syncInterval = setInterval(() => performLiveSync(false), 12000);
     const driveBackupTimer = setInterval(() => {
       maybeRunScheduled1140PMBackup().then(r => {
         if (r && r.ran) setDriveBackupConfig(getDriveBackupConfig());
@@ -944,6 +960,7 @@ export default function DoctorPortal({ onClose, themeProps }) {
       clearInterval(driveBackupTimer);
       window.removeEventListener("focus", handleWindowFocus);
       window.removeEventListener("online", handleWindowFocus);
+      window.removeEventListener("vindhy-sheet-synced", handleSheetSyncedEvent);
       document.removeEventListener("visibilitychange", handleWindowFocus);
     };
   }, [token]);
@@ -3950,7 +3967,7 @@ _(Saved in patient clinic records)_`;
             <div className="section-header-row">
               <div>
                 <h2 style={{ color: "#ffffff", fontWeight: "800", fontSize: "20px", margin: 0, textShadow: "0 2px 8px rgba(0,0,0,0.5)" }}>
-                  ⏳ Clinic Waiting Room ({patients.filter(p => !isDummyPatient(p) && p.status === "Waiting for Doctor" && (p.totalVisits || 0) === 0).length})
+                  ⏳ Clinic Waiting Room ({patients.filter(p => !isDummyPatient(p) && isWaitingPatient(p)).length})
                 </h2>
               </div>
               <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
@@ -3970,7 +3987,7 @@ _(Saved in patient clinic records)_`;
             </div>
 
             <div className="waiting-patients-grid">
-              {patients.filter(p => !isDummyPatient(p) && p.status === "Waiting for Doctor" && (p.totalVisits || 0) === 0).map(p => (
+              {patients.filter(p => !isDummyPatient(p) && isWaitingPatient(p)).map(p => (
                 <div className="waiting-patient-card" key={p.patientId}>
                   <div className="waiting-card-header">
                     <div className="waiting-badge-row">
@@ -4034,7 +4051,7 @@ _(Saved in patient clinic records)_`;
                 </div>
               ))}
 
-              {patients.filter(p => !isDummyPatient(p) && p.status === "Waiting for Doctor" && (p.totalVisits || 0) === 0).length === 0 && (
+              {patients.filter(p => !isDummyPatient(p) && isWaitingPatient(p)).length === 0 && (
                 <div className="empty-waiting-card">
                   <span style={{ fontSize: "40px" }}>🎉</span>
                   <h3>Waiting Room is Empty!</h3>

@@ -988,7 +988,7 @@ function handleDoctorSyncPatient(ss, data) {
     data.dob || "",
     data.emergencyContact || "",
     data.firstVisitReason || "",
-    data.status || "Active",
+    data.status || "Waiting for Doctor",
     data.createdAt || new Date().toISOString(),
     new Date().toISOString(),
     data.lastDiagnosis || "",
@@ -1475,43 +1475,9 @@ function collectSheetSnapshotData_(ss) {
   var visits = [];
   var enquiries = [];
 
-  var pSheet = ss.getSheetByName("PATIENTS");
-  if (pSheet && pSheet.getLastRow() > 1) {
-    var pCols = Math.min(Math.max(pSheet.getLastColumn(), 12), 26);
-    var pData = pSheet.getRange(2, 1, pSheet.getLastRow() - 1, pCols).getValues();
-    pData.forEach(function(r) {
-      if (r[0]) {
-        var obj = {
-          patientId: String(r[0]),
-          registrationDate: String(r[1]),
-          name: String(r[2]),
-          age: String(r[3]),
-          gender: String(r[4]),
-          phone: String(r[5]),
-          altPhone: String(r[6]),
-          address: String(r[7]),
-          dob: String(r[8]),
-          emergencyContact: String(r[9]),
-          firstVisitReason: String(r[10]),
-          status: String(r[11]) || "Active"
-        };
-        if (pCols >= 15 && r[14]) obj.lastDiagnosis = String(r[14]);
-        if (pCols >= 16 && r[15]) obj.lastFee = String(r[15]);
-        if (pCols >= 17 && r[16]) obj.followUpDate = String(r[16]);
-        if (pCols >= 18 && r[17]) obj.followUpTime = String(r[17]);
-        if (pCols >= 19 && String(r[18]).toLowerCase() === "true") obj.isDailyCourse = true;
-        if (pCols >= 20 && r[19]) obj.dailyCourseDuration = String(r[19]);
-        if (pCols >= 21 && r[20]) obj.dailyCourseStartDate = String(r[20]);
-        if (pCols >= 22 && r[21]) obj.dailyCourseEndDate = String(r[21]);
-        if (pCols >= 23 && r[22]) obj.packageTotalPrice = Number(r[22]) || 0;
-        if (pCols >= 24 && r[23]) obj.packagePerSessionFee = Number(r[23]) || 200;
-        if (pCols >= 25 && r[24]) obj.recoveredCondition = String(r[24]);
-        if (pCols >= 26 && r[25]) obj.treatmentCompletedDate = String(r[25]);
-        patients.push(obj);
-      }
-    });
-  }
-
+  // 1. Collect VISITS first so we know exact visit count per patientId & phone
+  var visitCountByPid = {};
+  var visitCountByPhone = {};
   var vSheet = ss.getSheetByName("VISITS");
   if (vSheet && vSheet.getLastRow() > 1) {
     var vCols = Math.min(Math.max(vSheet.getLastColumn(), 14), 21);
@@ -1528,6 +1494,11 @@ function collectSheetSnapshotData_(ss) {
         var formattedTime = (r[6] instanceof Date)
           ? Utilities.formatDate(r[6], "Asia/Kolkata", "hh:mm a")
           : String(r[6] || "");
+        var vPid = String(r[1]).trim().toUpperCase();
+        var vPh = normalizePhone(r[3]);
+        if (vPid) visitCountByPid[vPid] = (visitCountByPid[vPid] || 0) + 1;
+        if (vPh.length === 10) visitCountByPhone[vPh] = (visitCountByPhone[vPh] || 0) + 1;
+
         visits.push({
           visitId: String(r[0]),
           patientId: String(r[1]),
@@ -1547,6 +1518,64 @@ function collectSheetSnapshotData_(ss) {
           followUpTime: (vCols >= 20 && r[19]) ? String(r[19]) : "",
           paymentMode: (vCols >= 21 && r[20]) ? String(r[20]) : "Cash"
         });
+      }
+    });
+  }
+
+  // 2. Collect PATIENTS and preserve Waiting for Doctor whenever 0 visits & no confirmed diagnosis
+  var pSheet = ss.getSheetByName("PATIENTS");
+  if (pSheet && pSheet.getLastRow() > 1) {
+    var pCols = Math.min(Math.max(pSheet.getLastColumn(), 12), 26);
+    var pData = pSheet.getRange(2, 1, pSheet.getLastRow() - 1, pCols).getValues();
+    pData.forEach(function(r) {
+      if (r[0]) {
+        var pidKey = String(r[0]).trim().toUpperCase();
+        var phKey = normalizePhone(r[5]);
+        var matchedVisitCount = Math.max(
+          visitCountByPid[pidKey] || 0,
+          phKey.length === 10 ? (visitCountByPhone[phKey] || 0) : 0
+        );
+        var rawStatus = String(r[11] || "").trim();
+        var hasDiag = (pCols >= 15 && String(r[14] || "").trim() !== "");
+        var resolvedStatus;
+        if (rawStatus.toLowerCase().indexOf("complete") !== -1) {
+          resolvedStatus = rawStatus;
+        } else if (matchedVisitCount > 0) {
+          resolvedStatus = (rawStatus && rawStatus.toLowerCase().indexOf("wait") === -1) ? rawStatus : "Active";
+        } else if (!rawStatus || rawStatus.toLowerCase().indexOf("wait") !== -1 || (rawStatus === "Active" && !hasDiag)) {
+          resolvedStatus = "Waiting for Doctor";
+        } else {
+          resolvedStatus = rawStatus;
+        }
+
+        var obj = {
+          patientId: String(r[0]),
+          registrationDate: String(r[1]),
+          name: String(r[2]),
+          age: String(r[3]),
+          gender: String(r[4]),
+          phone: String(r[5]),
+          altPhone: String(r[6]),
+          address: String(r[7]),
+          dob: String(r[8]),
+          emergencyContact: String(r[9]),
+          firstVisitReason: String(r[10]),
+          status: resolvedStatus,
+          totalVisits: matchedVisitCount
+        };
+        if (pCols >= 15 && r[14]) obj.lastDiagnosis = String(r[14]);
+        if (pCols >= 16 && r[15]) obj.lastFee = String(r[15]);
+        if (pCols >= 17 && r[16]) obj.followUpDate = String(r[16]);
+        if (pCols >= 18 && r[17]) obj.followUpTime = String(r[17]);
+        if (pCols >= 19 && String(r[18]).toLowerCase() === "true") obj.isDailyCourse = true;
+        if (pCols >= 20 && r[19]) obj.dailyCourseDuration = String(r[19]);
+        if (pCols >= 21 && r[20]) obj.dailyCourseStartDate = String(r[20]);
+        if (pCols >= 22 && r[21]) obj.dailyCourseEndDate = String(r[21]);
+        if (pCols >= 23 && r[22]) obj.packageTotalPrice = Number(r[22]) || 0;
+        if (pCols >= 24 && r[23]) obj.packagePerSessionFee = Number(r[23]) || 200;
+        if (pCols >= 25 && r[24]) obj.recoveredCondition = String(r[24]);
+        if (pCols >= 26 && r[25]) obj.treatmentCompletedDate = String(r[25]);
+        patients.push(obj);
       }
     });
   }

@@ -3090,8 +3090,8 @@ _(Saved in patient clinic records)_`;
                 transition: "all 0.2s ease"
               }}
             >
-              <span style={{ display: "inline-block", transform: isDoctorRefreshing ? "rotate(360deg)" : "none", transition: isDoctorRefreshing ? "transform 0.8s linear infinite" : "none" }}>
-                {doctorRefreshDone ? "✅" : "🔄"}
+              <span style={{ display: "inline-flex", alignItems: "center" }}>
+                {doctorRefreshDone ? "✅" : isDoctorRefreshing ? <span className="spinning-hourglass">⏳</span> : "🔄"}
               </span>
               <span>{isDoctorRefreshing ? "Syncing..." : (doctorRefreshDone ? "Synced!" : "Refresh")}</span>
             </button>
@@ -3306,8 +3306,8 @@ _(Saved in patient clinic records)_`;
                     }}
                     title="Fast sync clinic records & check app updates"
                   >
-                    <span>{doctorRefreshDone ? "✅" : isDoctorRefreshing ? "⏳" : "🔄"}</span>
-                    <span>{isDoctorRefreshing ? "Syncing" : (doctorRefreshDone ? "Synced!" : "Refresh")}</span>
+                    <span>{doctorRefreshDone ? "✅" : isDoctorRefreshing ? <span className="spinning-hourglass">⏳</span> : "🔄"}</span>
+                    <span>{isDoctorRefreshing ? "Syncing..." : (doctorRefreshDone ? "Synced!" : "Refresh")}</span>
                   </button>
                   <button
                     type="button"
@@ -3480,8 +3480,7 @@ _(Saved in patient clinic records)_`;
           <div className="enroll-view">
             <div className="section-header-row">
               <div>
-                <h2 style={{ color: "#ffffff", fontWeight: "800", fontSize: "20px", margin: "0 0 6px 0", textShadow: "0 2px 8px rgba(0,0,0,0.5)" }}>Step 1: Patient Intake & Registration</h2>
-                <p style={{ color: "#e2e8f0", fontSize: "13.5px", margin: 0, opacity: 0.95 }}>Register arriving patient details & problem history. Patient will be placed in the Waiting Queue for Dr. Satyam Vishwakarma.</p>
+                <h2 style={{ color: "#ffffff", fontWeight: "800", fontSize: "20px", margin: 0, textShadow: "0 2px 8px rgba(0,0,0,0.5)" }}>Step 1: Patient Intake &amp; Registration</h2>
               </div>
             </div>
 
@@ -3930,12 +3929,9 @@ _(Saved in patient clinic records)_`;
           <div className="waiting-queue-view">
             <div className="section-header-row">
               <div>
-                <h2 style={{ color: "#ffffff", fontWeight: "800", fontSize: "20px", margin: "0 0 4px 0", textShadow: "0 2px 8px rgba(0,0,0,0.5)" }}>
+                <h2 style={{ color: "#ffffff", fontWeight: "800", fontSize: "20px", margin: 0, textShadow: "0 2px 8px rgba(0,0,0,0.5)" }}>
                   ⏳ Clinic Waiting Room ({patients.filter(p => !isDummyPatient(p) && p.status === "Waiting for Doctor" && (p.totalVisits || 0) === 0).length})
                 </h2>
-                <p style={{ color: "#e2e8f0", fontSize: "13px", margin: 0, opacity: 0.95 }}>
-                  Enrolled patients waiting in clinic. Click to start consultation, diagnose, and print receipt.
-                </p>
               </div>
               <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
                 <button
@@ -3943,9 +3939,9 @@ _(Saved in patient clinic records)_`;
                   className="secondary-btn"
                   onClick={handleDoctorFullRefresh}
                   disabled={isDoctorRefreshing}
-                  style={{ padding: "8px 12px", fontSize: "12.5px", fontWeight: "700" }}
+                  style={{ padding: "8px 12px", fontSize: "12.5px", fontWeight: "700", display: "inline-flex", alignItems: "center", gap: "5px" }}
                 >
-                  {doctorRefreshDone ? "✅ Synced!" : isDoctorRefreshing ? "⏳ Syncing..." : "🔄 Refresh"}
+                  {doctorRefreshDone ? "✅ Synced!" : isDoctorRefreshing ? <><span className="spinning-hourglass">⏳</span><span>Syncing...</span></> : "🔄 Refresh"}
                 </button>
                 <button className="primary-btn" onClick={() => setActiveTab("new-patient")}>
                   ➕ Intake Patient
@@ -3962,7 +3958,7 @@ _(Saved in patient clinic records)_`;
                       <span className="patient-id-badge">{p.patientId}</span>
                     </div>
                     <span className="waiting-time-tag" style={{ background: "#e0f2fe", color: "#0369a1", border: "1px solid #7dd3fc", fontWeight: "700" }}>
-                      🕒 {p.intakeTime || p.visitTime || "Just now"}
+                      🕒 {cleanTimeOnly(p.intakeTime || p.visitTime) || "Just now"}
                     </span>
                   </div>
 
@@ -4003,7 +3999,7 @@ _(Saved in patient clinic records)_`;
                     </button>
                     <button
                       className="secondary-btn delete-action"
-                      style={{ background: "#fee2e2", color: "#dc2626", borderColor: "#f87171", fontSize: "13px", fontWeight: "800", padding: "10px 14px", borderRadius: "8px" }}
+                      style={{ background: "#dc2626", color: "#ffffff", borderColor: "#b91c1c", fontSize: "13px", fontWeight: "800", padding: "10px 14px", borderRadius: "8px" }}
                       onClick={() => handleDeletePatient(p.patientId, p.name)}
                       title="Cancel / Delete Intake"
                     >
@@ -4032,17 +4028,14 @@ _(Saved in patient clinic records)_`;
           <div className="reviews-view">
             <div className="section-header-row" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px", marginBottom: "16px" }}>
               <div>
-                <h2 style={{ color: "#ffffff", fontWeight: "800", fontSize: "20px", margin: "0 0 4px 0", textShadow: "0 2px 8px rgba(0,0,0,0.5)" }}>
-                  ⭐ Post-Consultation Reviews (2-Hour Follow-Up)
+                <h2 style={{ color: "#ffffff", fontWeight: "800", fontSize: "20px", margin: 0, textShadow: "0 2px 8px rgba(0,0,0,0.5)" }}>
+                  ⭐ Post-Consultation Reviews
                   {pendingReviews.length > 0 && (
                     <span className="enq-badge" style={{ background: readyReviews.length > 0 ? "#10b981" : "#0284c7", fontSize: "11px", padding: "2px 8px", marginLeft: "8px" }}>
                       {readyReviews.length > 0 ? `${readyReviews.length} Ready` : `${pendingReviews.length} Scheduled`}
                     </span>
                   )}
                 </h2>
-                <p style={{ color: "#e2e8f0", fontSize: "13px", margin: 0, opacity: 0.95 }}>
-                  Automated WhatsApp feedback &amp; Google Review reminders prepared 2 hours after intake or consultation.
-                </p>
               </div>
               <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
                 <button
@@ -4387,8 +4380,7 @@ _(Saved in patient clinic records)_`;
           <div className="patients-directory-view">
             <div className="section-header-row">
               <div>
-                <h2 style={{ color: "#ffffff", fontWeight: "800", fontSize: "20px", margin: "0 0 6px 0", textShadow: "0 2px 8px rgba(0,0,0,0.5)" }}>Enrolled Patients Directory &amp; Clinical Profiles</h2>
-                <p style={{ color: "#e2e8f0", fontSize: "13.5px", margin: 0, opacity: 0.95 }}>Directory of consulted active patients, ongoing rehabilitation plans &amp; records.</p>
+                <h2 style={{ color: "#ffffff", fontWeight: "800", fontSize: "20px", margin: 0, textShadow: "0 2px 8px rgba(0,0,0,0.5)" }}>Enrolled Patients Directory &amp; Clinical Profiles</h2>
               </div>
               <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
                 <button
@@ -4396,9 +4388,9 @@ _(Saved in patient clinic records)_`;
                   className="secondary-btn"
                   onClick={handleDoctorFullRefresh}
                   disabled={isDoctorRefreshing}
-                  style={{ padding: "8px 12px", fontSize: "12.5px", fontWeight: "700" }}
+                  style={{ padding: "8px 12px", fontSize: "12.5px", fontWeight: "700", display: "inline-flex", alignItems: "center", gap: "5px" }}
                 >
-                  {doctorRefreshDone ? "✅ Synced!" : isDoctorRefreshing ? "⏳ Syncing..." : "🔄 Refresh"}
+                  {doctorRefreshDone ? "✅ Synced!" : isDoctorRefreshing ? <><span className="spinning-hourglass">⏳</span><span>Syncing...</span></> : "🔄 Refresh"}
                 </button>
                 <button
                   className="primary-btn"
@@ -4721,8 +4713,8 @@ _(Saved in patient clinic records)_`;
                           🩺 Start Doctor Consultation
                         </button>
                         <button
-                          className="secondary-btn"
-                          style={{ background: "#fee2e2", color: "#dc2626", borderColor: "#f87171", fontWeight: "800", padding: "10px 14px", borderRadius: "8px" }}
+                          className="secondary-btn btn-delete"
+                          style={{ background: "#dc2626", color: "#ffffff", borderColor: "#b91c1c", fontWeight: "800", padding: "10px 14px", borderRadius: "8px" }}
                           onClick={() => handleDeletePatient(p.patientId, p.name)}
                         >
                           ✕
@@ -4818,8 +4810,7 @@ _(Saved in patient clinic records)_`;
           <div className="today-visits-view">
             <div className="section-header-row">
               <div>
-                <h2 style={{ color: "#ffffff", fontWeight: "800", fontSize: "20px", margin: "0 0 6px 0", textShadow: "0 2px 8px rgba(0,0,0,0.5)" }}>Clinical Schedule & Visits ({todayVisits.length})</h2>
-                <p style={{ color: "#e2e8f0", fontSize: "13.5px", margin: 0, opacity: 0.95 }}>Interactive physical therapy calendar & real-time queue of patient consultations.</p>
+                <h2 style={{ color: "#ffffff", fontWeight: "800", fontSize: "20px", margin: 0, textShadow: "0 2px 8px rgba(0,0,0,0.5)" }}>Clinical Schedule &amp; Visits ({todayVisits.length})</h2>
               </div>
               <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
                 <button
@@ -4872,45 +4863,88 @@ _(Saved in patient clinic records)_`;
             )}
 
             {todayViewMode === "queue" && (
-              <div className="table-responsive">
-                <table className="doctor-table">
-                  <thead>
-                    <tr>
-                      <th>Time</th>
-                      <th>Patient ID</th>
-                      <th>Patient Name</th>
-                      <th>Phone</th>
-                      <th>Visit No</th>
-                      <th>Reason / Treatment</th>
-                      <th>Doctor</th>
-                      <th>Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {todayVisits.map(v => (
-                      <tr key={v.visitId}>
-                        <td><strong>{v.time || "Scheduled"}</strong></td>
-                        <td><span className="patient-id-badge">{v.patientId}</span></td>
-                        <td>{v.patientName}</td>
-                        <td>+91 {v.phone}</td>
-                        <td><span className="visit-count-tag">Visit #{v.visitNumber}</span></td>
-                        <td>{v.reason}</td>
-                        <td>Dr. Satyam Vishwakarma</td>
-                        <td>
-                          <button className="table-action-btn" onClick={() => openPatientProfile(v.patientId)}>
-                            Open Profile
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                    {todayVisits.length === 0 && (
+              <>
+                {/* Mobile Single-Strip Compact Layout */}
+                <div className="today-visits-mobile-list hide-on-desktop">
+                  {todayVisits.map(v => (
+                    <div
+                      key={v.visitId}
+                      className="today-visit-strip-card"
+                      onClick={() => openPatientProfile(v.patientId)}
+                    >
+                      <div className="today-visit-strip-left">
+                        <div className="today-visit-strip-top">
+                          <span className="today-visit-strip-time">🕒 {cleanTimeOnly(v.time) || "Scheduled"}</span>
+                          <span className="visit-count-tag">Visit #{v.visitNumber}</span>
+                          <span className="patient-id-badge">{v.patientId}</span>
+                        </div>
+                        <div className="today-visit-strip-name">{v.patientName || "Patient"}</div>
+                        <div className="today-visit-strip-meta">
+                          <span>📞 +91 {v.phone}</span>
+                          {v.fee && <span style={{ color: "#059669", fontWeight: "800" }}>• {String(v.fee).startsWith("₹") ? v.fee : `₹${v.fee}`}</span>}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        className="table-action-btn"
+                        style={{ flexShrink: 0, background: "#0284c7", color: "#ffffff", border: "none", borderRadius: "8px", padding: "8px 12px", fontWeight: "800", fontSize: "12px" }}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openPatientProfile(v.patientId);
+                        }}
+                      >
+                        Open ➔
+                      </button>
+                    </div>
+                  ))}
+                  {todayVisits.length === 0 && (
+                    <div style={{ background: "#ffffff", borderRadius: "12px", padding: "18px", textAlign: "center", color: "#64748b", fontSize: "13px" }}>
+                      No visits recorded for today yet.
+                    </div>
+                  )}
+                </div>
+
+                {/* Desktop Table Layout */}
+                <div className="table-responsive hide-on-mobile">
+                  <table className="doctor-table">
+                    <thead>
                       <tr>
-                        <td colSpan="8" className="empty-cell">No visits recorded for today yet.</td>
+                        <th>Time</th>
+                        <th>Patient ID</th>
+                        <th>Patient Name</th>
+                        <th>Phone</th>
+                        <th>Visit No</th>
+                        <th>Reason / Treatment</th>
+                        <th>Doctor</th>
+                        <th>Actions</th>
                       </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody>
+                      {todayVisits.map(v => (
+                        <tr key={v.visitId}>
+                          <td className="nowrap-cell"><strong>{cleanTimeOnly(v.time) || "Scheduled"}</strong></td>
+                          <td className="nowrap-cell"><span className="patient-id-badge">{v.patientId}</span></td>
+                          <td>{v.patientName}</td>
+                          <td className="nowrap-cell">+91 {v.phone}</td>
+                          <td className="nowrap-cell"><span className="visit-count-tag">Visit #{v.visitNumber}</span></td>
+                          <td>{v.reason}</td>
+                          <td>Dr. Satyam Vishwakarma</td>
+                          <td className="nowrap-cell">
+                            <button className="table-action-btn" onClick={() => openPatientProfile(v.patientId)}>
+                              Open Profile
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                      {todayVisits.length === 0 && (
+                        <tr>
+                          <td colSpan="8" className="empty-cell">No visits recorded for today yet.</td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             )}
           </div>
         )}
@@ -4924,10 +4958,9 @@ _(Saved in patient clinic records)_`;
                 const activeCount = enquiries.filter(e => e.status !== "Hidden" && e.status !== "Hidden / Spam" && e.status !== "Completed" && !isEnquiryEnrolled(e)).length;
                 return (
                   <div>
-                    <h2 style={{ color: "#ffffff", fontWeight: "800", fontSize: "20px", margin: "0 0 6px 0", textShadow: "0 2px 8px rgba(0,0,0,0.5)" }}>
+                    <h2 style={{ color: "#ffffff", fontWeight: "800", fontSize: "20px", margin: 0, textShadow: "0 2px 8px rgba(0,0,0,0.5)" }}>
                       Website Consultation Leads ({activeCount} Active / {enquiries.length} Total)
                     </h2>
-                    <p style={{ color: "#e2e8f0", fontSize: "13.5px", margin: 0, opacity: 0.95 }}>Clean, organized cards for every consultation request. Enrolled patients are automatically categorized into Converted / Patients.</p>
                   </div>
                 );
               })()}
@@ -5678,17 +5711,14 @@ _(Saved in patient clinic records)_`;
           <div className="followups-view">
             <div className="section-header-row">
               <div>
-                <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "4px" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                   <h2 style={{ color: "#ffffff", fontWeight: "800", fontSize: "20px", margin: 0, textShadow: "0 2px 8px rgba(0,0,0,0.5)" }}>
-                    🔔 Today's Expected Follow-Ups & Self-Bookings
+                    🔔 Today's Expected Follow-Ups &amp; Self-Bookings
                   </h2>
                   <span style={{ background: "#ea580c", color: "#ffffff", padding: "3px 8px", borderRadius: "6px", fontSize: "11.5px", fontWeight: "800" }}>
                     📅 {todayKey}
                   </span>
                 </div>
-                <p style={{ color: "#e2e8f0", fontSize: "13.5px", margin: 0, opacity: 0.95 }}>
-                  Live roster of patients due for follow-up today or who booked an appointment online. Monitor arrivals and send 1-click WhatsApp reminders.
-                </p>
               </div>
               <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
                 <button
@@ -5712,9 +5742,9 @@ _(Saved in patient clinic records)_`;
                   className="primary-btn"
                   onClick={handleDoctorFullRefresh}
                   disabled={isDoctorRefreshing}
-                  style={{ padding: "6px 14px", fontSize: "12.5px", fontWeight: "700" }}
+                  style={{ padding: "6px 14px", fontSize: "12.5px", fontWeight: "700", display: "inline-flex", alignItems: "center", gap: "5px" }}
                 >
-                  🔄 Refresh
+                  {doctorRefreshDone ? "✅ Synced!" : isDoctorRefreshing ? <><span className="spinning-hourglass">⏳</span><span>Syncing...</span></> : "🔄 Refresh"}
                 </button>
               </div>
             </div>
@@ -6104,8 +6134,7 @@ _(Saved in patient clinic records)_`;
           <div className="settings-view">
             <div className="section-header-row">
               <div>
-                <h2 style={{ color: "#ffffff", fontWeight: "800", fontSize: "20px", margin: "0 0 6px 0", textShadow: "0 2px 8px rgba(0,0,0,0.5)" }}>Settings & Cloud Synchronization</h2>
-                <p style={{ color: "#e2e8f0", fontSize: "13.5px", margin: 0, opacity: 0.95 }}>Manage doctor security credentials, real-time Google Sheets sync, and database backups.</p>
+                <h2 style={{ color: "#ffffff", fontWeight: "800", fontSize: "20px", margin: 0, textShadow: "0 2px 8px rgba(0,0,0,0.5)" }}>Settings &amp; Cloud Synchronization</h2>
               </div>
             </div>
 
@@ -6909,8 +6938,8 @@ _(Saved in patient clinic records)_`;
 
                   <button
                     type="button"
-                    className="secondary-btn"
-                    style={{ minHeight: "44px", background: "rgba(239, 68, 68, 0.15)", color: "#ef4444", borderColor: "#ef4444", fontWeight: "800", padding: "0 14px", fontSize: "13px" }}
+                    className="secondary-btn btn-delete"
+                    style={{ minHeight: "44px", background: "#dc2626", color: "#ffffff", borderColor: "#b91c1c", fontWeight: "800", padding: "0 14px", fontSize: "13px" }}
                     onClick={() => handleDeletePatient(selectedPatient.patientId, selectedPatient.name)}
                     title="Permanently Delete Patient Record"
                   >
@@ -7229,13 +7258,14 @@ _(Saved in patient clinic records)_`;
                       {(showAllReceipts ? patientVisits : patientVisits.slice(0, 2)).map((v) => {
                         const cleanFee = cleanFeeAmount(v.fee, "200");
                         const isPrepaid = cleanFee === "0" || String(v.fee || "").toLowerCase().includes("pkg") || String(v.fee || "").toLowerCase().includes("package");
+                        const isExpanded = !!expandedVisitIds[v.visitId];
 
                         return (
                           <div
                             key={v.visitId}
                             style={{
                               background: "#ffffff",
-                              border: "1.5px solid #cbd5e1",
+                              border: isExpanded ? "2px solid #0284c7" : "1.5px solid #cbd5e1",
                               borderRadius: "10px",
                               padding: "12px 14px",
                               display: "flex",
@@ -7251,15 +7281,12 @@ _(Saved in patient clinic records)_`;
                                   Visit #{v.visitNumber || 1}
                                 </span>
                                 <span style={{ fontWeight: "700", color: "#0f172a", fontSize: "13px" }}>
-                                  📅 {cleanDateOnly(v.date)}
+                                  📅 {cleanDateOnly(v.date)} {cleanTimeOnly(v.time) ? `(${cleanTimeOnly(v.time)})` : ""}
                                 </span>
                                 <span style={{ fontWeight: "800", fontSize: "12px", color: isPrepaid ? "#0284c7" : "#16a34a", background: isPrepaid ? "#e0f2fe" : "#dcfce7", padding: "2px 8px", borderRadius: "6px" }}>
                                   {isPrepaid ? "₹0 (Package Plan)" : `₹${cleanFee}`}
                                 </span>
                               </div>
-                              <span style={{ fontSize: "12px", color: "#64748b" }}>
-                                {v.reason || "Physiotherapy Treatment"}
-                              </span>
                             </div>
 
                             {/* Top Row: WhatsApp (50%) & Download PDF (50%) */}
@@ -7362,12 +7389,13 @@ _(Saved in patient clinic records)_`;
                               </button>
                               <button
                                 type="button"
+                                className="btn-delete"
                                 style={{
                                   width: "100%",
                                   minHeight: "36px",
-                                  background: "#fee2e2",
-                                  color: "#dc2626",
-                                  border: "1.5px solid #fca5a5",
+                                  background: "#dc2626",
+                                  color: "#ffffff",
+                                  border: "1.5px solid #b91c1c",
                                   borderRadius: "8px",
                                   padding: "6px 0",
                                   fontSize: "14px",
@@ -7388,6 +7416,46 @@ _(Saved in patient clinic records)_`;
                                 ✕
                               </button>
                             </div>
+
+                            {/* Expandable Clinical Notes Toggle inside the Unified Card */}
+                            <div
+                              onClick={() => toggleVisitExpand(v.visitId)}
+                              style={{
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "space-between",
+                                paddingTop: "6px",
+                                borderTop: "1px dashed #e2e8f0",
+                                cursor: "pointer"
+                              }}
+                            >
+                              <span style={{ fontSize: "11.5px", color: "#64748b" }}>
+                                {v.reason || "Clinical Notes & Treatment Details"}
+                              </span>
+                              <span style={{ fontSize: "12px", color: "#0284c7", fontWeight: "800", display: "inline-flex", alignItems: "center", gap: "3px" }}>
+                                {isExpanded ? "▲ Details" : "▼ Details"}
+                              </span>
+                            </div>
+                            {isExpanded && (
+                              <div
+                                className="timeline-visit-details"
+                                style={{
+                                  paddingTop: "6px",
+                                  borderTop: "1px dashed #cbd5e1",
+                                  fontSize: "12.5px",
+                                  color: "#334155",
+                                  display: "flex",
+                                  flexDirection: "column",
+                                  gap: "4px"
+                                }}
+                              >
+                                <p style={{ margin: 0 }}><strong>Reason:</strong> {v.reason}</p>
+                                {v.complaint && <p style={{ margin: 0 }}><strong>Complaint:</strong> {v.complaint}</p>}
+                                {v.diagnosis && <p style={{ margin: 0 }}><strong>Diagnosis:</strong> {v.diagnosis}</p>}
+                                {v.treatmentNotes && <p style={{ margin: 0, color: "#0369a1" }}><strong>Therapy Notes:</strong> {v.treatmentNotes}</p>}
+                                {v.followUpDate && <p style={{ margin: 0, color: "#059669" }}><strong>Next Follow-Up:</strong> {cleanDateOnly(v.followUpDate)}</p>}
+                              </div>
+                            )}
                           </div>
                         );
                       })}
@@ -8210,276 +8278,7 @@ _(Saved in patient clinic records)_`;
                 );
               })()}
 
-              {/* 5. CHRONOLOGICAL VISITS TIMELINE (Visit Calendar removed as requested) */}
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px", flexWrap: "wrap", gap: "8px" }}>
-                <h4 style={{ margin: 0, fontSize: "14.5px", fontWeight: "800", color: "#0f172a", display: "flex", alignItems: "center", gap: "6px" }}>
-                  <span>📜 Clinical Visits &amp; Receipts Timeline ({patientVisits.length})</span>
-                </h4>
-                {selectedPatient.status !== "Completed" && (
-                  <button
-                    type="button"
-                    onClick={() => handleOneClickDailyVisit(selectedPatient)}
-                    style={{
-                      background: "linear-gradient(135deg, #10b981, #059669)",
-                      color: "#ffffff",
-                      border: "none",
-                      padding: "7px 14px",
-                      borderRadius: "8px",
-                      fontSize: "12px",
-                      fontWeight: "800",
-                      cursor: "pointer",
-                      boxShadow: "0 2px 6px rgba(16, 185, 129, 0.3)"
-                    }}
-                    title="Log today's visit & issue receipt in 1 instant click"
-                  >
-                    ⚡ 1-Click Today's Visit
-                  </button>
-                )}
-              </div>
-
-              <div className="visit-timeline">
-                {patientVisits.map(v => {
-                  const isExpanded = !!expandedVisitIds[v.visitId];
-                  return (
-                    <div
-                      className="timeline-visit-card"
-                      key={v.visitId}
-                      style={{
-                        background: "#ffffff",
-                        border: isExpanded ? "2px solid #0284c7" : "1.5px solid #0284c7",
-                        borderRadius: "14px",
-                        padding: "14px 16px",
-                        marginBottom: "12px",
-                        boxShadow: isExpanded ? "0 4px 14px rgba(2, 132, 199, 0.12)" : "0 2px 6px rgba(2, 132, 199, 0.05)",
-                        transition: "all 0.2s ease",
-                        position: "relative"
-                      }}
-                    >
-                      {/* Row 1: Visit Badge, Clean Date & Time, Fee */}
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
-                        <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-                          <span className="visit-num-badge" style={{ background: "#0284c7", color: "#ffffff", fontWeight: "800", padding: "3px 8px", borderRadius: "6px", fontSize: "12px" }}>
-                            Visit #{v.visitNumber}
-                          </span>
-                          <span className="visit-date" style={{ fontWeight: "700", color: "#0f172a", fontSize: "13px" }}>
-                            📅 {cleanDateOnly(v.date)} {cleanTimeOnly(v.time) ? `(${cleanTimeOnly(v.time)})` : ""}
-                          </span>
-                          {v.fee && (
-                            <span style={{ fontWeight: "800", color: "#16a34a", background: "#dcfce7", padding: "2px 8px", borderRadius: "6px", fontSize: "12px" }}>
-                              {String(v.fee).startsWith("₹") ? v.fee : `₹${v.fee}`}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Top Row: WhatsApp (50%) & Download PDF (50%) */}
-                      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px", marginTop: "10px", width: "100%" }}>
-                        <button
-                          type="button"
-                          className="whatsapp-share-btn"
-                          style={{
-                            width: "100%",
-                            minHeight: "36px",
-                            padding: "6px 10px",
-                            fontSize: "12px",
-                            fontWeight: "700",
-                            borderRadius: "8px",
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            gap: "5px",
-                            margin: 0
-                          }}
-                          onClick={() => handleWhatsAppDirectShare({ patient: selectedPatient, visit: v })}
-                          title="Send WhatsApp"
-                        >
-                          💬 WhatsApp
-                        </button>
-                        <button
-                          type="button"
-                          className="secondary-btn"
-                          style={{
-                            width: "100%",
-                            minHeight: "36px",
-                            padding: "6px 10px",
-                            fontSize: "12px",
-                            fontWeight: "700",
-                            borderRadius: "8px",
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            gap: "5px",
-                            margin: 0
-                          }}
-                          onClick={() => handleDownloadPDF({ patient: selectedPatient, visit: v })}
-                          title="Download PDF"
-                        >
-                          📥 PDF
-                        </button>
-                      </div>
-
-                      {/* Bottom Row: View Slip (40%), Edit (40%), Cross (20%) */}
-                      <div style={{ display: "grid", gridTemplateColumns: "2fr 2fr 1fr", gap: "8px", marginTop: "8px", width: "100%" }}>
-                        <button
-                          type="button"
-                          className="receipt-btn finalize-action-btn"
-                          style={{
-                            width: "100%",
-                            minHeight: "36px",
-                            padding: "6px 8px",
-                            fontSize: "12px",
-                            fontWeight: "700",
-                            borderRadius: "8px",
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            gap: "4px",
-                            margin: 0
-                          }}
-                          onClick={() => handleFinalizeAndIssueReceipt(selectedPatient, v)}
-                          title="Preview official slip & WhatsApp"
-                        >
-                          📄 View Slip
-                        </button>
-                        <button
-                          type="button"
-                          style={{
-                            width: "100%",
-                            minHeight: "36px",
-                            background: "#f0fdf4",
-                            color: "#15803d",
-                            border: "1.5px solid #86efac",
-                            borderRadius: "8px",
-                            padding: "6px 8px",
-                            fontSize: "12px",
-                            fontWeight: "800",
-                            cursor: "pointer",
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            gap: "4px",
-                            margin: 0,
-                            transition: "all 0.15s ease"
-                          }}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            openEditReceiptModal(v);
-                          }}
-                          title="Edit visit number or receipt details"
-                        >
-                          <span>✏️</span>
-                          <span>Edit</span>
-                        </button>
-                        <button
-                          type="button"
-                          style={{
-                            width: "100%",
-                            minHeight: "36px",
-                            background: "#fee2e2",
-                            color: "#dc2626",
-                            border: "1.5px solid #fca5a5",
-                            borderRadius: "8px",
-                            padding: "6px 0",
-                            fontSize: "14px",
-                            fontWeight: "900",
-                            cursor: "pointer",
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            margin: 0,
-                            transition: "all 0.15s ease"
-                          }}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleDeleteVisit(v);
-                          }}
-                          title="Delete this receipt"
-                        >
-                          ✕
-                        </button>
-                      </div>
-
-                      {/* Row 3: Details Arrow Toggle BELOW the action buttons */}
-                      <div
-                        onClick={() => toggleVisitExpand(v.visitId)}
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "space-between",
-                          marginTop: "8px",
-                          paddingTop: "6px",
-                          borderTop: "1px dashed #e2e8f0",
-                          cursor: "pointer"
-                        }}
-                      >
-                        <span style={{ fontSize: "11.5px", color: "#64748b" }}>
-                          {v.reason ? v.reason : "Clinical Notes & Treatment Details"}
-                        </span>
-                        <span style={{ fontSize: "12px", color: isExpanded ? "#0284c7" : "#0284c7", fontWeight: "800", display: "inline-flex", alignItems: "center", gap: "3px" }}>
-                          {isExpanded ? "▲ Details" : "▼ Details"}
-                        </span>
-                      </div>
-
-                      {/* Expandable Details Box */}
-                      {isExpanded && (
-                        <div
-                          className="timeline-visit-details"
-                          style={{
-                            marginTop: "8px",
-                            paddingTop: "8px",
-                            borderTop: "1px dashed #cbd5e1",
-                            fontSize: "13px",
-                            color: "#334155",
-                            display: "flex",
-                            flexDirection: "column",
-                            gap: "5px"
-                          }}
-                        >
-                          <p style={{ margin: 0 }}><strong>Reason:</strong> {v.reason}</p>
-                          {v.complaint && <p style={{ margin: 0 }}><strong>Complaint:</strong> {v.complaint}</p>}
-                          {v.diagnosis && <p style={{ margin: 0 }}><strong>Diagnosis:</strong> {v.diagnosis}</p>}
-                          {v.treatmentNotes && <p style={{ margin: 0, color: "#0369a1" }}><strong>Therapy Notes:</strong> {v.treatmentNotes}</p>}
-                          {v.followUpDate && <p style={{ margin: 0, color: "#059669" }}><strong>Next Follow-Up:</strong> {cleanDateOnly(v.followUpDate)}</p>}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-
-                {patientVisits.length === 0 && (
-                  <div style={{ background: "#f8fafc", border: "1px dashed #cbd5e1", borderRadius: "10px", padding: "18px", textAlign: "center" }}>
-                    <p style={{ margin: "0 0 10px 0", color: "#64748b", fontSize: "13px" }}>
-                      Initial Registration Consultation Record
-                    </p>
-                    <div style={{ display: "flex", gap: "8px", justifyContent: "center", flexWrap: "wrap" }}>
-                      <button
-                        className="receipt-btn finalize-action-btn"
-                        onClick={() => {
-                          const fallbackVisit = {
-                            visitId: `VST-${selectedPatient.patientId}-1`,
-                            patientId: selectedPatient.patientId,
-                            patientName: selectedPatient.name,
-                            phone: selectedPatient.phone,
-                            visitNumber: 1,
-                            date: selectedPatient.registrationDate ? String(selectedPatient.registrationDate).slice(0, 10) : new Date().toISOString().slice(0, 10),
-                            time: "10:00 AM",
-                            reason: selectedPatient.firstVisitReason || "Initial Consultation & Assessment",
-                            complaint: selectedPatient.firstVisitReason || "Initial Consultation",
-                            diagnosis: selectedPatient.firstVisitReason || "Under Evaluation",
-                            treatmentNotes: "Comprehensive physical evaluation & physiotherapy management.",
-                            followUpDate: "As advised by doctor",
-                            status: "Completed",
-                            doctor: "Dr. Satyam Vishwakarma"
-                          };
-                          handleFinalizeAndIssueReceipt(selectedPatient, fallbackVisit);
-                        }}
-                      >
-                        📄 Generate Slip &amp; Send WhatsApp PDF
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
+              {/* Unified Visits & Receipts Hub above already handles all clinical slips & timeline */}
             </div>
           </div>
         </div>
@@ -9182,7 +8981,51 @@ _(Saved in patient clinic records)_`;
       {/* ================= PREMIUM REGISTRATION RECEIPT & PDF SLIP ================= */}
       {activeReceipt && (
         <div className="receipt-modal-overlay">
-          <div className="receipt-modal-card">
+          <div className="receipt-modal-card" style={{ position: "relative" }}>
+            {/* Top-Pinned Quick Close Header Bar */}
+            <div style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: "10px",
+              padding: "10px 14px",
+              marginBottom: "10px",
+              background: "linear-gradient(135deg, #072B45 0%, #0A4360 65%, #0d9488 100%)",
+              color: "#ffffff",
+              borderRadius: "12px"
+            }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "8px", minWidth: 0 }}>
+                <span style={{ fontSize: "18px" }}>🧾</span>
+                <strong style={{ fontSize: "14px", fontWeight: "800", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                  Receipt Ready • {activeReceipt.patient?.name || "Patient"} (Visit #{activeReceipt.visit?.visitNumber || 1})
+                </strong>
+              </div>
+              <button
+                type="button"
+                onClick={() => { setActiveReceipt(null); setShareFeedback(""); }}
+                style={{
+                  width: "36px",
+                  height: "36px",
+                  minWidth: "36px",
+                  minHeight: "36px",
+                  borderRadius: "10px",
+                  background: "#dc2626",
+                  color: "#ffffff",
+                  border: "1.5px solid #f87171",
+                  fontSize: "16px",
+                  fontWeight: "900",
+                  cursor: "pointer",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  flexShrink: 0,
+                  boxShadow: "0 2px 8px rgba(220, 38, 38, 0.35)"
+                }}
+                title="Close without sending"
+              >
+                ✕
+              </button>
+            </div>
             <div className="receipt-actions-toolbar sticky-receipt-toolbar">
               <button
                 className="whatsapp-share-btn main-whatsapp-action"
@@ -10368,50 +10211,63 @@ _(Saved in patient clinic records)_`;
         </button>
       </nav>
 
-      {/* Doctor More Action Sheet */}
+      {/* Doctor More Action Sheet (Redesigned Cool Control Center) */}
       {showDoctorMore && (
         <div className="app-more-sheet-overlay" onClick={() => setShowDoctorMore(false)}>
           <div className="app-more-sheet" onClick={(e) => e.stopPropagation()}>
             <div className="more-sheet-handle"></div>
-            <div className="more-sheet-header">
+            <div className="doctor-more-hero-header">
               <div>
-                <h3>Doctor Operations & Tools</h3>
-                <p>Dr. Satyam Vishwakarma • Admin Console</p>
+                <h3>Doctor Control Center</h3>
+                <p>Dr. Satyam Vishwakarma • Vindhy Physio</p>
               </div>
-              <button className="close-sheet-btn" onClick={() => setShowDoctorMore(false)}>✕</button>
+              <button
+                className="close-sheet-btn"
+                onClick={() => setShowDoctorMore(false)}
+                style={{ background: "#dc2626", color: "#ffffff", border: "1.5px solid #f87171" }}
+              >
+                ✕
+              </button>
             </div>
-            <div className="more-sheet-grid">
+
+            {/* 2 Featured Gradient Quick Tiles */}
+            <div className="doctor-more-featured-grid">
               <a
                 href="https://shivamvishwakarma0000.github.io/vindhy-/"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="more-sheet-item"
+                className="doctor-more-feature-tile mgmt"
                 onClick={() => setShowDoctorMore(false)}
-                style={{ padding: "12px 14px", textDecoration: "none" }}
               >
-                <span className="sheet-icon indigo">🗂️</span>
-                <div className="sheet-info">
-                  <strong style={{ fontSize: "14px", color: "#0f766e" }}>Open Management App</strong>
+                <span className="tile-emoji">🗂️</span>
+                <div>
+                  <strong style={{ display: "block" }}>Management App</strong>
+                  <small>Open external portal</small>
                 </div>
-                <span className="more-arrow">›</span>
               </a>
 
-              <button className="more-sheet-item" onClick={() => { selectDoctorTab("today"); fetchTodayVisits(); }} style={{ padding: "12px 14px" }}>
-                <span className="sheet-icon green">📅</span>
-                <div className="sheet-info">
-                  <strong style={{ fontSize: "14px" }}>Today's Queue &amp; Expected Patients ({todayVisits.length})</strong>
+              <button
+                type="button"
+                className="doctor-more-feature-tile refresh"
+                disabled={isDoctorRefreshing}
+                onClick={() => {
+                  setShowDoctorMore(false);
+                  handleDoctorFullRefresh();
+                }}
+              >
+                <span className="tile-emoji">
+                  {doctorRefreshDone ? "✅" : isDoctorRefreshing ? <span className="spinning-hourglass">⏳</span> : "🔄"}
+                </span>
+                <div>
+                  <strong style={{ display: "block" }}>
+                    {isDoctorRefreshing ? "Syncing..." : doctorRefreshDone ? "Synced!" : "Fast Refresh"}
+                  </strong>
+                  <small>Sync Sheet &amp; updates</small>
                 </div>
-                <span className="more-arrow">›</span>
               </button>
+            </div>
 
-              <button className="more-sheet-item" onClick={() => { selectDoctorTab("new-patient"); }} style={{ padding: "12px 14px" }}>
-                <span className="sheet-icon cyan">➕</span>
-                <div className="sheet-info">
-                  <strong style={{ fontSize: "14px" }}>Register New Clinic Patient</strong>
-                </div>
-                <span className="more-arrow">›</span>
-              </button>
-
+            <div className="more-sheet-grid">
               <button
                 type="button"
                 className="more-sheet-item"
@@ -10426,7 +10282,7 @@ _(Saved in patient clinic records)_`;
                   <strong style={{ fontSize: "14px" }}>
                     Post-Consultation Reviews
                     {pendingReviews && pendingReviews.length > 0 && (
-                      <span style={{ fontSize: "12px", fontWeight: "600", color: readyReviews.length > 0 ? "#10b981" : "#0284c7", marginLeft: "6px" }}>
+                      <span style={{ fontSize: "12px", fontWeight: "700", color: readyReviews.length > 0 ? "#10b981" : "#0284c7", marginLeft: "6px" }}>
                         ({readyReviews.length > 0 ? `${readyReviews.length} Ready` : `${pendingReviews.length} Scheduled`})
                       </span>
                     )}
@@ -10438,23 +10294,7 @@ _(Saved in patient clinic records)_`;
               <button className="more-sheet-item" onClick={() => selectDoctorTab("settings")} style={{ padding: "12px 14px" }}>
                 <span className="sheet-icon teal">⚙️</span>
                 <div className="sheet-info">
-                  <strong style={{ fontSize: "14px" }}>Cloud Settings &amp; Data Backup</strong>
-                </div>
-                <span className="more-arrow">›</span>
-              </button>
-
-              <button
-                type="button"
-                className="more-sheet-item"
-                onClick={() => {
-                  setShowDoctorMore(false);
-                  handleDoctorFullRefresh();
-                }}
-                style={{ padding: "12px 14px" }}
-              >
-                <span className="sheet-icon green">🔄</span>
-                <div className="sheet-info">
-                  <strong style={{ fontSize: "14px", color: "#0284c7" }}>Fast Refresh Data &amp; Check Updates</strong>
+                  <strong style={{ fontSize: "14px" }}>Cloud Settings &amp; 11:40 PM Drive Backup</strong>
                 </div>
                 <span className="more-arrow">›</span>
               </button>
@@ -10484,7 +10324,7 @@ _(Saved in patient clinic records)_`;
                 <span className="more-arrow">›</span>
               </button>
 
-              {/* Styled Dedicated Lock / Logout Button */}
+              {/* Vivid Red Lock Portal Button */}
               <button
                 type="button"
                 className="more-sheet-logout-btn"
@@ -10493,7 +10333,14 @@ _(Saved in patient clinic records)_`;
                   setShowDoctorMore(false);
                   handleLogout();
                 }}
-                style={{ marginTop: "4px" }}
+                style={{
+                  marginTop: "6px",
+                  background: "#dc2626",
+                  color: "#ffffff",
+                  border: "1.5px solid #b91c1c",
+                  borderRadius: "14px",
+                  fontWeight: "800"
+                }}
               >
                 <span className="logout-icon">🔒</span>
                 <span>Lock Doctor Portal (30d Session)</span>

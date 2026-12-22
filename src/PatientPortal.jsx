@@ -810,10 +810,10 @@ export default function PatientPortal({ onClose, themeProps }) {
               transition: "all 0.2s ease"
             }}
           >
-            <span style={{ display: "inline-block", transform: isManualRefreshing ? "rotate(360deg)" : "none", transition: isManualRefreshing ? "transform 0.8s linear infinite" : "none" }}>
-              {patientRefreshDone ? "✅" : "🔄"}
+            <span style={{ display: "inline-flex", alignItems: "center" }}>
+              {patientRefreshDone ? "✅" : isManualRefreshing ? <span className="spinning-hourglass">⏳</span> : "🔄"}
             </span>
-            <span>{isManualRefreshing ? "Refreshing..." : (patientRefreshDone ? "Done!" : "Refresh")}</span>
+            <span>{isManualRefreshing ? "Syncing..." : (patientRefreshDone ? "Done!" : "Refresh")}</span>
           </button>
           <button className="portal-exit-btn" onClick={handleLogout} title="Sign Out">
             <span className="btn-icon">🚪</span>
@@ -1124,8 +1124,8 @@ export default function PatientPortal({ onClose, themeProps }) {
                   }}
                   title="Refresh visits, receipts & check updates"
                 >
-                  <span>{patientRefreshDone ? "✅" : isManualRefreshing ? "⏳" : "🔄"}</span>
-                  <span>{isManualRefreshing ? "Refreshing..." : (patientRefreshDone ? "Updated!" : "Refresh")}</span>
+                  <span>{patientRefreshDone ? "✅" : isManualRefreshing ? <span className="spinning-hourglass">⏳</span> : "🔄"}</span>
+                  <span>{isManualRefreshing ? "Syncing..." : (patientRefreshDone ? "Updated!" : "Refresh")}</span>
                 </button>
               </div>
               <div className="mobile-hero-brand">
@@ -1420,8 +1420,7 @@ export default function PatientPortal({ onClose, themeProps }) {
         {activeTab === "appointments" && (
           <div className="tab-pane appointments-pane">
             <div className="section-title-box">
-              <h2 style={{ color: "#ffffff", fontWeight: "800", fontSize: "20px", margin: "0 0 6px 0", textShadow: "0 2px 8px rgba(0,0,0,0.5)" }}>My Appointments & Bookings</h2>
-              <p style={{ color: "#e2e8f0", fontSize: "13.5px", margin: 0, opacity: 0.95 }}>Review scheduled clinic appointments and submit new appointment requests.</p>
+              <h2 style={{ color: "#ffffff", fontWeight: "800", fontSize: "20px", margin: 0, textShadow: "0 2px 8px rgba(0,0,0,0.5)" }}>My Appointments &amp; Bookings</h2>
             </div>
 
             {isPatientCompleted && (
@@ -1786,8 +1785,7 @@ export default function PatientPortal({ onClose, themeProps }) {
         {activeTab === "visits" && (
           <div className="tab-pane visits-pane">
             <div className="section-title-box">
-              <h2 style={{ color: "#ffffff", fontWeight: "800", fontSize: "20px", margin: "0 0 6px 0", textShadow: "0 2px 8px rgba(0,0,0,0.5)" }}>Clinical Records & Visit History ({recordsData?.visits?.length || 0})</h2>
-              <p style={{ color: "#e2e8f0", fontSize: "13.5px", margin: 0, opacity: 0.95 }}>Interactive physical therapy calendar, session milestones, and doctor recommendations.</p>
+              <h2 style={{ color: "#ffffff", fontWeight: "800", fontSize: "20px", margin: 0, textShadow: "0 2px 8px rgba(0,0,0,0.5)" }}>Clinical Records &amp; Visit History ({recordsData?.visits?.length || 0})</h2>
             </div>
 
             {/* View Mode Switcher: Full Width 2-Column Segmented Bar */}
@@ -2317,10 +2315,7 @@ export default function PatientPortal({ onClose, themeProps }) {
         {activeTab === "receipts" && (
           <div className="tab-pane receipts-pane">
             <div className="section-title-box" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
-              <div>
-                <h2 style={{ color: "#ffffff", fontWeight: "800", fontSize: "20px", margin: "0 0 6px 0", textShadow: "0 2px 8px rgba(0,0,0,0.5)" }}>Official Consultation &amp; Fee Receipts</h2>
-                <p style={{ color: "#e2e8f0", fontSize: "13.5px", margin: 0, opacity: 0.95 }}>Download and print clinic-authenticated receipts featuring official registration, clinic header, and Dr. Satyam Vishwakarma's signature.</p>
-              </div>
+              <h2 style={{ color: "#ffffff", fontWeight: "800", fontSize: "20px", margin: 0, textShadow: "0 2px 8px rgba(0,0,0,0.5)" }}>Official Consultation &amp; Fee Receipts</h2>
               <button
                 type="button"
                 onClick={handlePatientRefresh}
@@ -2339,7 +2334,7 @@ export default function PatientPortal({ onClose, themeProps }) {
                   gap: "6px"
                 }}
               >
-                <span>{patientRefreshDone ? "✅" : isManualRefreshing ? "⏳" : "🔄"}</span>
+                <span>{patientRefreshDone ? "✅" : isManualRefreshing ? <span className="spinning-hourglass">⏳</span> : "🔄"}</span>
                 <span>{isManualRefreshing ? "Syncing..." : (patientRefreshDone ? "Synced!" : "Refresh Receipts")}</span>
               </button>
             </div>
@@ -2559,8 +2554,7 @@ export default function PatientPortal({ onClose, themeProps }) {
         {activeTab === "treatment" && (
           <div className="tab-pane treatment-pane">
             <div className="section-title-box">
-              <h2 style={{ color: "#ffffff", fontWeight: "800", fontSize: "20px", margin: "0 0 6px 0", textShadow: "0 2px 8px rgba(0,0,0,0.5)" }}>My Treatment & Care Summary</h2>
-              <p style={{ color: "#e2e8f0", fontSize: "13.5px", margin: 0, opacity: 0.95 }}>Overview of your diagnosis, therapy plan, and personalized medical guidance.</p>
+              <h2 style={{ color: "#ffffff", fontWeight: "800", fontSize: "20px", margin: 0, textShadow: "0 2px 8px rgba(0,0,0,0.5)" }}>My Treatment &amp; Care Summary</h2>
             </div>
 
             <div className="treatment-overview-card">
@@ -2637,8 +2631,7 @@ export default function PatientPortal({ onClose, themeProps }) {
         {activeTab === "exercises" && (
           <div className="tab-pane exercises-pane">
             <div className="section-title-box">
-              <h2 style={{ color: "#ffffff", fontWeight: "800", fontSize: "20px", margin: "0 0 6px 0", textShadow: "0 2px 8px rgba(0,0,0,0.5)" }}>Home Rehabilitation Exercise Library</h2>
-              <p style={{ color: "#e2e8f0", fontSize: "13.5px", margin: 0, opacity: 0.95 }}>Physiotherapist-guided home exercise regimens to accelerate your mobility and recovery between clinic visits.</p>
+              <h2 style={{ color: "#ffffff", fontWeight: "800", fontSize: "20px", margin: 0, textShadow: "0 2px 8px rgba(0,0,0,0.5)" }}>Home Rehabilitation Exercise Library</h2>
             </div>
 
             <div className="exercises-grid">
@@ -2734,8 +2727,7 @@ export default function PatientPortal({ onClose, themeProps }) {
         {activeTab === "security" && (
           <div className="tab-pane security-pane">
             <div className="section-title-box" style={{ marginBottom: "16px" }}>
-              <h2 style={{ color: "#ffffff", fontSize: "20px", fontWeight: "800", margin: "0 0 6px 0", textShadow: "0 2px 8px rgba(0,0,0,0.5)" }}>My Profile & Password Settings</h2>
-              <p style={{ margin: 0, fontSize: "13.5px", color: "#e2e8f0", opacity: 0.95 }}>View your patient registration details and manage your portal login password.</p>
+              <h2 style={{ color: "#ffffff", fontSize: "20px", fontWeight: "800", margin: 0, textShadow: "0 2px 8px rgba(0,0,0,0.5)" }}>My Profile &amp; Password Settings</h2>
             </div>
 
             {/* 1. MASTER TOP HEADER BOX (Matching Image 5 Reference) */}

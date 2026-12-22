@@ -1516,14 +1516,20 @@ function collectSheetSnapshotData_(ss) {
         var cleanAmtStr = (rawAmt !== undefined && rawAmt !== null && String(rawAmt).trim() !== "")
           ? ("₹" + String(rawAmt).replace(/[^0-9]/g, ""))
           : "";
+        var formattedDate = (r[5] instanceof Date)
+          ? Utilities.formatDate(r[5], "Asia/Kolkata", "yyyy-MM-dd")
+          : String(r[5] || "");
+        var formattedTime = (r[6] instanceof Date)
+          ? Utilities.formatDate(r[6], "Asia/Kolkata", "hh:mm a")
+          : String(r[6] || "");
         visits.push({
           visitId: String(r[0]),
           patientId: String(r[1]),
           patientName: String(r[2]),
           phone: String(r[3]),
           visitNumber: Number(r[4]) || 1,
-          date: String(r[5]),
-          time: String(r[6]),
+          date: formattedDate,
+          time: formattedTime,
           reason: String(r[7]),
           complaint: String(r[8]),
           diagnosis: String(r[9]),

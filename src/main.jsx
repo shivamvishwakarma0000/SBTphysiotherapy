@@ -269,10 +269,10 @@ function Header({ onOpenDoctorPortal, onOpenPatientPortal, onOpenDownloadApp, th
                 minWidth: "34px"
               }}
             >
-              <span className="portal-rect-icon">
-                {quickSyncState === "done" ? "✅" : quickSyncState === "syncing" ? "⏳" : "🔄"}
-              </span>
-              <span className="rect-btn-text">{quickSyncState === "syncing" ? "Syncing..." : quickSyncState === "done" ? "Updated" : "Refresh"}</span>
+            <span className="portal-rect-icon">
+              {quickSyncState === "done" ? "✅" : quickSyncState === "syncing" ? <span className="spinning-hourglass">⏳</span> : "🔄"}
+            </span>
+            <span className="rect-btn-text">{quickSyncState === "syncing" ? "Syncing..." : quickSyncState === "done" ? "Updated" : "Refresh"}</span>
             </button>
 
             <button

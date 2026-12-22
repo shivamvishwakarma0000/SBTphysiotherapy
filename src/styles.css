@@ -9939,6 +9939,33 @@ textarea:focus {
   padding: 7px 12px !important;
 }
 
+/* Vivid bright red Delete X button (overrides .table-action-btn & .mobile-patient-card rules) */
+.table-action-btn.btn-delete,
+.mobile-patient-card button.btn-delete,
+.mobile-patient-card .btn-delete,
+button.btn-delete {
+  background: #ef4444 !important;
+  color: #ffffff !important;
+  border: 1.5px solid #dc2626 !important;
+  font-weight: 900 !important;
+  box-shadow: 0 2px 6px rgba(239, 68, 68, 0.28) !important;
+}
+
+.table-action-btn.btn-delete:hover,
+button.btn-delete:hover {
+  background: #dc2626 !important;
+}
+
+/* "+1 New Receipt" button: same sky-blue tone, ~30% deeper/richer contrast */
+.table-action-btn.btn-daily,
+.mobile-actions-row .btn-daily,
+button.btn-daily {
+  background: #bae6fd !important;
+  color: #0c4a6e !important;
+  border: 1.5px solid #38bdf8 !important;
+  font-weight: 800 !important;
+}
+
 /* 4. Fixed 4-Item Bottom Navigation Bar (White Surface, Equal Edge-to-Edge Spacing) */
 .mobile-bottom-nav-4 {
   position: fixed !important;

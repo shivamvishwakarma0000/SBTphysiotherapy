@@ -636,13 +636,58 @@ export function deduplicatePatientsAndMergeVisits(rawPatients = [], rawVisits = 
       }
     }
 
+    // Wait: also check if canonical has legacy VPR-2026-... format; record it for sequential normalization below
     redirectById.set(String(canonical.patientId).trim().toUpperCase(), canonical);
     redirectById.set(normalizePatientIdKey(canonical.patientId), canonical);
     canonicalPatients.push(canonical);
   });
 
-  // Re-point visits from any removed duplicate patient IDs onto the canonical patient & deduplicate visits
+  // Normalize ANY legacy IDs (like VPR-2026-2031) to clean sequential VPR-0001, VPR-0002, VPR-0003...
+  let maxCleanSeq = 0;
+  const usedCleanIds = new Set();
+  canonicalPatients.forEach(cp => {
+    const m = String(cp.patientId || "").trim().toUpperCase().match(/^VPR-0*(\d{1,4})$/);
+    if (m) {
+      const num = parseInt(m[1], 10);
+      if (!isNaN(num) && num < 9000) {
+        const cleanFmt = `VPR-${String(num).padStart(4, "0")}`;
+        if (num > maxCleanSeq) maxCleanSeq = num;
+        if (cp.patientId !== cleanFmt) {
+          redirectById.set(String(cp.patientId).trim().toUpperCase(), cp);
+          cp.patientId = cleanFmt;
+        }
+        usedCleanIds.add(cleanFmt);
+        redirectById.set(cleanFmt, cp);
+      }
+    }
+  });
+
+  const renamedPatients = [];
+  const legacyToCleanMap = new Map();
+  // Sort legacy patients oldest-first so numbering stays logical
+  canonicalPatients
+    .filter(cp => !/^VPR-\d{4}$/.test(String(cp.patientId || "").trim().toUpperCase()))
+    .sort((a, b) => String(a.registrationDate || "").localeCompare(String(b.registrationDate || "")))
+    .forEach(cp => {
+      const oldId = cp.patientId;
+      maxCleanSeq += 1;
+      let nextFmt = `VPR-${String(maxCleanSeq).padStart(4, "0")}`;
+      while (usedCleanIds.has(nextFmt)) {
+        maxCleanSeq += 1;
+        nextFmt = `VPR-${String(maxCleanSeq).padStart(4, "0")}`;
+      }
+      usedCleanIds.add(nextFmt);
+      legacyToCleanMap.set(oldId, nextFmt);
+      redirectById.set(String(oldId).trim().toUpperCase(), cp);
+      redirectById.set(normalizePatientIdKey(oldId), cp);
+      cp.patientId = nextFmt;
+      redirectById.set(nextFmt, cp);
+      renamedPatients.push({ oldId, newId: nextFmt, patient: cp });
+    });
+
+  // Re-point visits from any removed duplicate or normalized patient IDs onto the canonical patient & deduplicate visits
   const repointedVisits = [];
+  const renamedVisits = [];
   const visitKeySet = new Set();
   safeVisits.forEach(v => {
     const rawPid = String(v.patientId || "").trim().toUpperCase();
@@ -661,6 +706,10 @@ export function deduplicatePatientsAndMergeVisits(rawPatients = [], rawVisits = 
         }
       : { ...v };
 
+    if (targetCanonical && String(v.patientId || "").trim().toUpperCase() !== targetCanonical.patientId) {
+      renamedVisits.push(updatedV);
+    }
+
     const vn = parseInt(String(updatedV.visitNumber || 0).replace(/\D/g, ""), 10);
     const dedupeKey = updatedV.patientId && vn > 0
       ? `${updatedV.patientId}::NUM::${vn}`
@@ -670,6 +719,21 @@ export function deduplicatePatientsAndMergeVisits(rawPatients = [], rawVisits = 
     visitKeySet.add(dedupeKey);
     repointedVisits.push(updatedV);
   });
+
+  // Also migrate any local REVIEW_QUEUE items whose patientId was renamed
+  if (legacyToCleanMap.size > 0) {
+    try {
+      const rq = getLocal(KEYS.REVIEW_QUEUE, []);
+      let rqChanged = false;
+      rq.forEach(q => {
+        if (q?.patientId && legacyToCleanMap.has(q.patientId)) {
+          q.patientId = legacyToCleanMap.get(q.patientId);
+          rqChanged = true;
+        }
+      });
+      if (rqChanged) setLocal(KEYS.REVIEW_QUEUE, rq);
+    } catch (_) {}
+  }
 
   // Keep each canonical patient's totals consistent with re-pointed visits
   canonicalPatients.forEach(cp => {
@@ -690,23 +754,40 @@ export function deduplicatePatientsAndMergeVisits(rawPatients = [], rawVisits = 
   return {
     patients: canonicalPatients,
     visits: repointedVisits,
-    removedDuplicateIds: Array.from(new Set(removedDuplicateIds))
+    removedDuplicateIds: Array.from(new Set(removedDuplicateIds)),
+    renamedPatients,
+    renamedVisits
   };
 }
 
-function purgeRemovedDuplicatePatientsFromCloud(removedDuplicateIds = [], canonicalPatients = [], updatedVisits = []) {
-  if (!Array.isArray(removedDuplicateIds) || removedDuplicateIds.length === 0) return;
+function purgeRemovedDuplicatePatientsFromCloud(removedDuplicateIds = [], canonicalPatients = [], updatedVisits = [], renamedPatients = [], renamedVisits = []) {
+  const hasDuplicates = Array.isArray(removedDuplicateIds) && removedDuplicateIds.length > 0;
+  const hasRenames = Array.isArray(renamedPatients) && renamedPatients.length > 0;
+  if (!hasDuplicates && !hasRenames) return;
   try {
-    const deletedPatients = new Set(getLocal(KEYS.DELETED_PATIENT_IDS, []).map(id => String(id).trim()));
-    removedDuplicateIds.forEach(id => {
-      if (id) deletedPatients.add(String(id).trim());
-      try {
-        supabaseDeletePatient(id).catch(() => {});
-      } catch (_) {}
-      syncToGoogleSheets("delete_patient", { patientId: id });
-    });
-    setLocal(KEYS.DELETED_PATIENT_IDS, Array.from(deletedPatients));
-    pushDeletedTombstonesToCloud(false);
+    if (hasDuplicates) {
+      const deletedPatients = new Set(getLocal(KEYS.DELETED_PATIENT_IDS, []).map(id => String(id).trim()));
+      removedDuplicateIds.forEach(id => {
+        if (id) deletedPatients.add(String(id).trim());
+        try { supabaseDeletePatient(id).catch(() => {}); } catch (_) {}
+        syncToGoogleSheets("delete_patient", { patientId: id });
+      });
+      setLocal(KEYS.DELETED_PATIENT_IDS, Array.from(deletedPatients));
+      pushDeletedTombstonesToCloud(false);
+    }
+
+    // For renamed legacy IDs (e.g. VPR-2026-2031 -> VPR-0002), update in-place via sync_patient & sync_visit (do NOT call delete_patient with shared phone!)
+    if (hasRenames) {
+      renamedPatients.forEach(r => {
+        if (r?.patient) syncToGoogleSheets("sync_patient", r.patient);
+        if (r?.oldId && isSupabaseConnected()) {
+          try { supabaseDeletePatient(r.oldId).catch(() => {}); } catch (_) {}
+        }
+      });
+      renamedVisits.forEach(rv => {
+        syncToGoogleSheets("sync_visit", rv);
+      });
+    }
 
     if (isSupabaseConnected()) {
       canonicalPatients.forEach(cp => {
@@ -796,10 +877,10 @@ export async function fastCloudSync() {
       }
     });
 
-    // Deduplicate patients & merge their visits cleanly
+    // Deduplicate patients & merge their visits cleanly + normalize legacy VPR IDs
     const deduped = deduplicatePatientsAndMergeVisits(Array.from(pMap.values()), Array.from(vMap.values()));
-    if (deduped.removedDuplicateIds.length > 0) {
-      purgeRemovedDuplicatePatientsFromCloud(deduped.removedDuplicateIds, deduped.patients, deduped.visits);
+    if (deduped.removedDuplicateIds.length > 0 || deduped.renamedPatients?.length > 0) {
+      purgeRemovedDuplicatePatientsFromCloud(deduped.removedDuplicateIds, deduped.patients, deduped.visits, deduped.renamedPatients, deduped.renamedVisits);
     }
 
     // 3. Merge Enquiries (strictly honoring deleted tombstones across both id & enquiryId)
@@ -1130,10 +1211,10 @@ export async function restoreFromGoogleSheets() {
         });
         const mergedEnquiries = Array.from(eMap.values());
 
-        // 4. Deduplicate any duplicate patients & merge their visits cleanly
+        // 4. Deduplicate any duplicate patients, normalize legacy VPR IDs & merge visits cleanly
         const deduped = deduplicatePatientsAndMergeVisits(mergedPatients, mergedVisits);
-        if (deduped.removedDuplicateIds.length > 0) {
-          purgeRemovedDuplicatePatientsFromCloud(deduped.removedDuplicateIds, deduped.patients, deduped.visits);
+        if (deduped.removedDuplicateIds.length > 0 || deduped.renamedPatients?.length > 0) {
+          purgeRemovedDuplicatePatientsFromCloud(deduped.removedDuplicateIds, deduped.patients, deduped.visits, deduped.renamedPatients, deduped.renamedVisits);
         }
 
         // Clean any tombstone-deleted enquiries still lurking in Sheet
@@ -1385,11 +1466,11 @@ export const api = {
     const validVisits = visits.filter(v => v && v.visitId && !deletedVisitIds.has(String(v.visitId).trim()));
 
     const deduped = deduplicatePatientsAndMergeVisits(rawPatients, validVisits);
-    if (deduped.removedDuplicateIds.length > 0 || deduped.patients.length !== rawPatients.length) {
+    if (deduped.removedDuplicateIds.length > 0 || deduped.renamedPatients?.length > 0 || deduped.patients.length !== rawPatients.length) {
       setLocal(KEYS.PATIENTS, deduped.patients);
       setLocal(KEYS.VISITS, deduped.visits);
-      if (deduped.removedDuplicateIds.length > 0) {
-        purgeRemovedDuplicatePatientsFromCloud(deduped.removedDuplicateIds, deduped.patients, deduped.visits);
+      if (deduped.removedDuplicateIds.length > 0 || deduped.renamedPatients?.length > 0) {
+        purgeRemovedDuplicatePatientsFromCloud(deduped.removedDuplicateIds, deduped.patients, deduped.visits, deduped.renamedPatients, deduped.renamedVisits);
       }
     }
 

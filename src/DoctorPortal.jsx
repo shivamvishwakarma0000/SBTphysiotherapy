@@ -861,6 +861,7 @@ export default function DoctorPortal({ onClose, themeProps }) {
 
   // Doctor Consultation & Treatment Form State (Step 2: Diagnosis & Fee Entry)
   const [activeConsultPatient, setActiveConsultPatient] = useState(null);
+  const [sendReceiptPickerPatient, setSendReceiptPickerPatient] = useState(null);
   const [consultForm, setConsultForm] = useState({
     visitDate: new Date().toISOString().slice(0, 10),
     visitTime: getNowTimeStr(),
@@ -4809,8 +4810,9 @@ _(Saved in patient clinic records)_`;
                           </button>
                           <button
                             className="table-action-btn btn-delete"
-                            style={{ padding: "8px 12px", borderRadius: "8px" }}
+                            style={{ background: "#ef4444", color: "#ffffff", border: "1.5px solid #dc2626", padding: "8px 12px", borderRadius: "8px", fontWeight: "900" }}
                             onClick={() => handleDeletePatient(p.patientId, p.name)}
+                            title="Permanently Delete Patient"
                           >
                             ✕
                           </button>
@@ -4833,17 +4835,14 @@ _(Saved in patient clinic records)_`;
                         <div className="mobile-actions-row">
                           <button 
                             className="table-action-btn btn-daily"
-                            style={{ background: "#ecfdf5", color: "#059669", border: "1.5px solid #a7f3d0", fontWeight: "800" }}
+                            style={{ background: "#bae6fd", color: "#0c4a6e", border: "1.5px solid #38bdf8", fontWeight: "800" }}
                             onClick={() => openQuickDailyVisitModal(p)}
                           >
                             ⚡ +1 New Receipt
                           </button>
                           <button 
                             className="table-action-btn btn-whatsapp" 
-                            onClick={() => {
-                              const latestV = getLatestVisitForPatient(p);
-                              handleWhatsAppDirectShare({ patient: p, visit: latestV });
-                            }}
+                            onClick={() => setSendReceiptPickerPatient(p)}
                           >
                             💬 Send Receipt
                           </button>
@@ -9034,6 +9033,169 @@ _(Saved in patient clinic records)_`;
           </div>
         </div>
       )}
+
+      {/* ================= SEND INDIVIDUAL RECEIPT PICKER MODAL ================= */}
+      {sendReceiptPickerPatient && (() => {
+        const pickerVisits = allVisits
+          .filter(v => doesVisitBelongToPatient(v, sendReceiptPickerPatient))
+          .sort((a, b) => {
+            const na = parseInt(String(a.visitNumber || 0).replace(/\D/g, ""), 10) || 0;
+            const nb = parseInt(String(b.visitNumber || 0).replace(/\D/g, ""), 10) || 0;
+            return nb - na;
+          });
+        const listToShow = pickerVisits.length > 0 ? pickerVisits : [getLatestVisitForPatient(sendReceiptPickerPatient)];
+
+        return (
+          <div className="receipt-modal-overlay" onClick={() => setSendReceiptPickerPatient(null)}>
+            <div
+              className="receipt-modal-card"
+              onClick={(e) => e.stopPropagation()}
+              style={{ maxWidth: "520px", width: "100%", padding: "14px", borderRadius: "16px", background: "#ffffff", color: "#0f172a" }}
+            >
+              {/* Header Bar */}
+              <div style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: "10px",
+                padding: "10px 14px",
+                marginBottom: "12px",
+                background: "linear-gradient(135deg, #072B45 0%, #0A4360 65%, #0d9488 100%)",
+                color: "#ffffff",
+                borderRadius: "12px"
+              }}>
+                <div style={{ minWidth: 0 }}>
+                  <strong style={{ fontSize: "14.5px", fontWeight: "900", display: "block", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                    💬 Choose Receipt to Send ({listToShow.length})
+                  </strong>
+                  <span style={{ fontSize: "11.5px", color: "#bae6fd" }}>
+                    {sendReceiptPickerPatient.name} • {sendReceiptPickerPatient.patientId} • +91 {sendReceiptPickerPatient.phone}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSendReceiptPickerPatient(null)}
+                  style={{
+                    width: "34px",
+                    height: "34px",
+                    minWidth: "34px",
+                    borderRadius: "9px",
+                    background: "#ef4444",
+                    color: "#ffffff",
+                    border: "1.5px solid #dc2626",
+                    fontSize: "15px",
+                    fontWeight: "900",
+                    cursor: "pointer"
+                  }}
+                >
+                  ✕
+                </button>
+              </div>
+
+              {/* Scrollable Individual Receipts List */}
+              <div style={{
+                maxHeight: "60vh",
+                overflowY: "auto",
+                WebkitOverflowScrolling: "touch",
+                display: "flex",
+                flexDirection: "column",
+                gap: "8px",
+                paddingRight: "4px"
+              }}>
+                {listToShow.map((v) => {
+                  const feeVal = cleanFeeAmount(v.fee, "200");
+                  return (
+                    <div
+                      key={v.visitId}
+                      style={{
+                        background: "#f8fafc",
+                        border: "1.5px solid #cbd5e1",
+                        borderLeft: "4px solid #16a34a",
+                        borderRadius: "12px",
+                        padding: "10px 12px",
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: "8px"
+                      }}
+                    >
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
+                          <span style={{ background: "#0284c7", color: "#ffffff", fontWeight: "800", fontSize: "11.5px", padding: "2px 8px", borderRadius: "6px" }}>
+                            Visit #{v.visitNumber || 1}
+                          </span>
+                          <span style={{ fontWeight: "700", fontSize: "12.5px", color: "#0f172a" }}>
+                            📅 {cleanDateOnly(v.date)} {cleanTimeOnly(v.time) ? `(${cleanTimeOnly(v.time)})` : ""}
+                          </span>
+                        </div>
+                        <span style={{ background: "#dcfce7", color: "#15803d", fontWeight: "900", fontSize: "12px", padding: "2px 8px", borderRadius: "6px" }}>
+                          ₹{feeVal}
+                        </span>
+                      </div>
+                      <div style={{ fontSize: "11.5px", color: "#475569" }}>
+                        🩺 {v.reason || v.diagnosis || "Physiotherapy Rehabilitation"}
+                      </div>
+                      <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr 1fr", gap: "6px" }}>
+                        <button
+                          type="button"
+                          onClick={() => handleWhatsAppDirectShare({ patient: sendReceiptPickerPatient, visit: v })}
+                          style={{
+                            minHeight: "36px",
+                            background: "#16a34a",
+                            color: "#ffffff",
+                            border: "none",
+                            borderRadius: "8px",
+                            fontSize: "12px",
+                            fontWeight: "800",
+                            cursor: "pointer"
+                          }}
+                        >
+                          💬 Send This ➔
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDownloadPDF({ patient: sendReceiptPickerPatient, visit: v })}
+                          style={{
+                            minHeight: "36px",
+                            background: "#e0f2fe",
+                            color: "#0369a1",
+                            border: "1px solid #7dd3fc",
+                            borderRadius: "8px",
+                            fontSize: "11.5px",
+                            fontWeight: "800",
+                            cursor: "pointer"
+                          }}
+                        >
+                          📥 PDF
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const targetP = sendReceiptPickerPatient;
+                            setSendReceiptPickerPatient(null);
+                            handleFinalizeAndIssueReceipt(targetP, v);
+                          }}
+                          style={{
+                            minHeight: "36px",
+                            background: "#f1f5f9",
+                            color: "#334155",
+                            border: "1px solid #cbd5e1",
+                            borderRadius: "8px",
+                            fontSize: "11.5px",
+                            fontWeight: "800",
+                            cursor: "pointer"
+                          }}
+                        >
+                          👁️ View
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* ================= PREMIUM REGISTRATION RECEIPT & PDF SLIP ================= */}
       {activeReceipt && (

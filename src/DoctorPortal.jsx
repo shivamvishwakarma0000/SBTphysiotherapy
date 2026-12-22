@@ -350,6 +350,8 @@ export default function DoctorPortal({ onClose, themeProps }) {
   // Modals & Consultation Flow
   const [showAddVisitModal, setShowAddVisitModal] = useState(false);
   const [allowTwiceInDay, setAllowTwiceInDay] = useState(false);
+  const [confirmActionModal, setConfirmActionModal] = useState(null);
+  const [confirmActionLoading, setConfirmActionLoading] = useState(false);
   const [activeReceipt, setActiveReceipt] = useState(null);
   const [shareFeedback, setShareFeedback] = useState("");
   const [editingReceiptVisit, setEditingReceiptVisit] = useState(null);
@@ -2561,21 +2563,12 @@ export default function DoctorPortal({ onClose, themeProps }) {
     }
   };
 
-  const handleCompletePatient = async () => {
-    if (!selectedPatient) return;
-    const pName = selectedPatient.name || "Patient";
-    const problem = selectedPatient.firstVisitReason || selectedPatient.reasonForVisit || selectedPatient.lastDiagnosis || selectedPatient.complaint || "health condition";
-    const confirmed = window.confirm(
-      `Are you sure you want to mark treatment as COMPLETE and RECOVERED for ${pName}?\n\n` +
-      `• Patient status will be set to "Completed"\n` +
-      `• Patient will move to the "✓ Completed" section in patient directory\n` +
-      `• A big celebratory completion card will appear on their portal\n\n` +
-      `Click OK to confirm completion.`
-    );
-    if (!confirmed) return;
-
+  const executeCompletePatient = async (targetPatient) => {
+    if (!targetPatient) return;
+    const pName = targetPatient.name || "Patient";
+    const problem = targetPatient.firstVisitReason || targetPatient.reasonForVisit || targetPatient.lastDiagnosis || targetPatient.complaint || "health condition";
     const updatedPatient = {
-      ...selectedPatient,
+      ...targetPatient,
       status: "Completed",
       treatmentCompletedDate: getTodayISTIso(),
       recoveredCondition: problem,
@@ -2583,55 +2576,85 @@ export default function DoctorPortal({ onClose, themeProps }) {
     };
 
     try {
-      await api.updatePatient(selectedPatient.patientId, updatedPatient);
-      setSelectedPatient(updatedPatient);
-      setPatients((prev) => prev.map((p) => (p.patientId === selectedPatient.patientId ? updatedPatient : p)));
+      await api.updatePatient(targetPatient.patientId, updatedPatient);
+      setSelectedPatient(prev => (prev && prev.patientId === targetPatient.patientId ? updatedPatient : prev));
+      setPatients((prev) => prev.map((p) => (p.patientId === targetPatient.patientId ? updatedPatient : p)));
+      setTodayVisits((prev) => prev.filter((v) => !doesVisitBelongToPatient(v, updatedPatient)));
 
-      // Also resolve and mark all appointments for this completed patient as Completed so no pending appointments linger
-      const cleanPhone = String(selectedPatient.phone || "").replace(/\D/g, "").slice(-10);
+      // Resolve and mark appointments for this completed patient as Completed
+      const cleanPhone = String(targetPatient.phone || "").replace(/\D/g, "").slice(-10);
       setEnquiries((prev) =>
         prev.map((e) => {
           const match =
-            e.linkedPatientId === selectedPatient.patientId ||
-            e.patientId === selectedPatient.patientId ||
+            e.linkedPatientId === targetPatient.patientId ||
+            e.patientId === targetPatient.patientId ||
             (cleanPhone && e.phone && String(e.phone).replace(/\D/g, "").slice(-10) === cleanPhone);
           if (match && e.status !== "Completed") {
-            api.updateEnquiryStatus(e.id || e.enquiryId, "Completed", selectedPatient.patientId).catch(() => {});
+            api.updateEnquiryStatus(e.id || e.enquiryId, "Completed", targetPatient.patientId).catch(() => {});
             return { ...e, status: "Completed" };
           }
           return e;
         })
       );
 
-      fetchStats();
+      await Promise.all([fetchStats(), fetchTodayVisits()]);
+      setLeadActionToast(`🎉 Treatment for ${pName} marked as COMPLETED & RECOVERED!`);
       setShareFeedback(`🎉 Treatment for ${pName} marked as COMPLETED & RECOVERED!`);
-      setTimeout(() => setShareFeedback(""), 4500);
+      setTimeout(() => { setShareFeedback(""); setLeadActionToast(""); }, 4500);
     } catch (err) {
-      alert("Could not update patient status: " + err.message);
+      setLeadActionToast(`❌ Could not update status: ${err.message}`);
+      setTimeout(() => setLeadActionToast(""), 4500);
     }
   };
 
-  const handleReactivatePatient = async () => {
-    if (!selectedPatient) return;
-    const pName = selectedPatient.name || "Patient";
-    const confirmed = window.confirm(`Reactivate active rehabilitation sessions for ${pName}?`);
-    if (!confirmed) return;
+  const handleCompletePatient = (patientOverride = null) => {
+    const targetPatient = (patientOverride && patientOverride.patientId) ? patientOverride : selectedPatient;
+    if (!targetPatient) return;
+    const pName = targetPatient.name || "Patient";
+    setConfirmActionModal({
+      type: "complete",
+      title: `🎉 Mark Treatment as Completed?`,
+      message: `Complete and discharge ${pName} (${targetPatient.patientId})?\n\n• Patient will move to the "✓ Completed" directory section and be removed from Today's Visits.\n• Their Patient Portal will show the official Completed & Recovered badge with full receipt history.`,
+      confirmLabel: "🎉 Yes, Mark Completed",
+      confirmColor: "linear-gradient(135deg, #10b981, #059669)",
+      onConfirm: () => executeCompletePatient(targetPatient)
+    });
+  };
 
+  const executeReactivatePatient = async (targetPatient) => {
+    if (!targetPatient) return;
+    const pName = targetPatient.name || "Patient";
     const updatedPatient = {
-      ...selectedPatient,
+      ...targetPatient,
       status: "Active"
     };
 
     try {
-      await api.updatePatient(selectedPatient.patientId, updatedPatient);
-      setSelectedPatient(updatedPatient);
-      setPatients((prev) => prev.map((p) => (p.patientId === selectedPatient.patientId ? updatedPatient : p)));
-      fetchStats();
+      await api.updatePatient(targetPatient.patientId, updatedPatient);
+      setSelectedPatient(prev => (prev && prev.patientId === targetPatient.patientId ? updatedPatient : prev));
+      setPatients((prev) => prev.map((p) => (p.patientId === targetPatient.patientId ? updatedPatient : p)));
+      await Promise.all([fetchStats(), fetchTodayVisits()]);
+      setLeadActionToast(`🔄 Patient ${pName} reactivated to Active Treatment.`);
       setShareFeedback(`🔄 Patient ${pName} reactivated to Active Treatment.`);
-      setTimeout(() => setShareFeedback(""), 3500);
+      setTimeout(() => { setShareFeedback(""); setLeadActionToast(""); }, 3500);
     } catch (err) {
-      alert("Could not update patient status: " + err.message);
+      setLeadActionToast(`❌ Could not reactivate patient: ${err.message}`);
+      setTimeout(() => setLeadActionToast(""), 4000);
     }
+  };
+
+  const handleReactivatePatient = (patientOverride = null) => {
+    const targetPatient = (patientOverride && patientOverride.patientId) ? patientOverride : selectedPatient;
+    if (!targetPatient) return;
+    const pName = targetPatient.name || "Patient";
+    setConfirmActionModal({
+      type: "reactivate",
+      title: "🔄 Reactivate Active Treatment?",
+      message: `Move ${pName} (${targetPatient.patientId}) back to Active Treatment sessions?`,
+      confirmLabel: "🔄 Yes, Reactivate",
+      confirmColor: "linear-gradient(135deg, #0284c7, #0369a1)",
+      onConfirm: () => executeReactivatePatient(targetPatient)
+    });
   };
 
   const openEditReceiptModal = (visit) => {
@@ -2956,28 +2979,41 @@ _(Saved in patient clinic records)_`;
     setTimeout(() => setShareFeedback(""), 3500);
   };
 
-  const handleDeletePatient = async (patientId, patientName) => {
-    if (!confirm(`Are you sure you want to PERMANENTLY delete patient "${patientName}" (${patientId}) and all associated visit records?\n\nThis action cannot be undone.`)) {
-      return;
-    }
+  const executeDeletePatient = async (patientId, patientName) => {
+    const targetPatientObj = patients.find((p) => p.patientId === patientId) || (selectedPatient && selectedPatient.patientId === patientId ? selectedPatient : { patientId });
     try {
-      // Immediately remove from UI state
+      // Immediately remove from all React UI collections
       setPatients((prev) => prev.filter((p) => p.patientId !== patientId));
-      setTodayVisits((prev) => prev.filter((v) => v.patientId !== patientId));
+      setTodayVisits((prev) => prev.filter((v) => v.patientId !== patientId && !doesVisitBelongToPatient(v, targetPatientObj)));
+      setAllVisits((prev) => prev.filter((v) => v.patientId !== patientId && !doesVisitBelongToPatient(v, targetPatientObj)));
+      setReviewQueue((prev) => prev.filter((q) => q.patientId !== patientId));
       if (selectedPatient && selectedPatient.patientId === patientId) {
         setSelectedPatient(null);
       }
 
       await api.deletePatient(patientId);
 
-      fetchStats();
-      fetchPatients();
-      fetchTodayVisits();
-      alert(`Patient "${patientName}" (${patientId}) has been permanently deleted.`);
+      await Promise.all([fetchStats(), fetchPatients(), fetchTodayVisits(), fetchAllVisits()]);
+      setLeadActionToast(`🗑️ Patient "${patientName}" (${patientId}) permanently deleted from app & Google Sheet.`);
+      setShareFeedback(`🗑️ Patient "${patientName}" (${patientId}) permanently deleted.`);
+      setTimeout(() => { setShareFeedback(""); setLeadActionToast(""); }, 4500);
     } catch (err) {
       fetchPatients();
-      alert("Could not delete patient: " + err.message);
+      setLeadActionToast(`❌ Could not delete patient: ${err.message}`);
+      setTimeout(() => setLeadActionToast(""), 4500);
     }
+  };
+
+  const handleDeletePatient = (patientId, patientName) => {
+    if (!patientId) return;
+    setConfirmActionModal({
+      type: "delete",
+      title: "🗑️ Permanently Delete Patient?",
+      message: `Are you sure you want to PERMANENTLY delete patient "${patientName || "Patient"}" (${patientId}) and all associated visits/receipts from the app and Google Sheet?\n\nThis action cannot be undone.`,
+      confirmLabel: "🗑️ Yes, Delete Permanently",
+      confirmColor: "linear-gradient(135deg, #ef4444, #dc2626)",
+      onConfirm: () => executeDeletePatient(patientId, patientName || "Patient")
+    });
   };
 
   const handleExportCSV = (type = "visits") => {
@@ -4853,10 +4889,7 @@ _(Saved in patient clinic records)_`;
                           <button
                             className="table-action-btn"
                             style={{ flex: 1, padding: "8px 10px", fontSize: "12px", fontWeight: "800", background: "#eff6ff", color: "#1d4ed8", border: "1px solid #bfdbfe", borderRadius: "8px" }}
-                            onClick={() => {
-                              setSelectedPatient(p);
-                              handleReactivatePatient();
-                            }}
+                            onClick={() => handleReactivatePatient(p)}
                           >
                             🔄 Reactivate
                           </button>
@@ -6889,8 +6922,8 @@ _(Saved in patient clinic records)_`;
                     <button
                       type="button"
                       className="secondary-btn"
-                      style={{ flex: "1 1 170px", minHeight: "44px", background: "rgba(59, 130, 246, 0.25)", color: "#60a5fa", borderColor: "#3b82f6", fontWeight: "800", padding: "0 14px", fontSize: "13px" }}
-                      onClick={handleReactivatePatient}
+                      style={{ flex: "1 1 170px", minHeight: "44px", background: "rgba(59, 130, 246, 0.25)", color: "#60a5fa", borderColor: "#3b82f6", fontWeight: "800", padding: "0 14px", fontSize: "13px", cursor: "pointer" }}
+                      onClick={() => handleReactivatePatient(selectedPatient)}
                       title="Reactivate patient back to active treatment"
                     >
                       🔄 Reactivate Treatment
@@ -6900,8 +6933,8 @@ _(Saved in patient clinic records)_`;
                   <button
                     type="button"
                     className="secondary-btn"
-                    style={{ flex: "1 1 160px", minHeight: "44px", background: "rgba(16, 185, 129, 0.25)", color: "#34d399", borderColor: "#10b981", fontWeight: "800", padding: "0 14px", fontSize: "13px" }}
-                    onClick={handleCompletePatient}
+                    style={{ flex: "1 1 160px", minHeight: "44px", background: "rgba(16, 185, 129, 0.25)", color: "#34d399", borderColor: "#10b981", fontWeight: "800", padding: "0 14px", fontSize: "13px", cursor: "pointer" }}
+                    onClick={() => handleCompletePatient(selectedPatient)}
                     title="Mark treatment as complete and recovered"
                   >
                     🎉 Complete Treatment
@@ -10716,6 +10749,89 @@ _(Saved in patient clinic records)_`;
                   fontSize: "13px",
                   fontWeight: "700",
                   cursor: "pointer"
+                }}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* In-App Confirmation Dialog (Works reliably on iPhone/Android PWA without window.confirm blocking) */}
+      {confirmActionModal && (
+        <div
+          className="inner-modal-overlay"
+          style={{ zIndex: 9999999 }}
+          onClick={() => !confirmActionLoading && setConfirmActionModal(null)}
+        >
+          <div
+            className="inner-modal-card"
+            style={{
+              maxWidth: "440px",
+              width: "calc(100% - 24px)",
+              background: "#ffffff",
+              color: "#0f172a",
+              borderRadius: "18px",
+              border: "1.5px solid #cbd5e1",
+              boxShadow: "0 24px 60px rgba(0, 0, 0, 0.45)",
+              padding: "20px",
+              boxSizing: "border-box"
+            }}
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+          >
+            <h3 style={{ margin: "0 0 8px 0", fontSize: "18px", fontWeight: "800", color: "#0f172a" }}>
+              {confirmActionModal.title}
+            </h3>
+            <p style={{ margin: "0 0 18px 0", fontSize: "13.5px", lineHeight: 1.5, color: "#334155", whiteSpace: "pre-line" }}>
+              {confirmActionModal.message}
+            </p>
+            <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+              <button
+                type="button"
+                disabled={confirmActionLoading}
+                onClick={async () => {
+                  const fn = confirmActionModal.onConfirm;
+                  setConfirmActionLoading(true);
+                  try {
+                    await fn();
+                  } finally {
+                    setConfirmActionLoading(false);
+                    setConfirmActionModal(null);
+                  }
+                }}
+                style={{
+                  flex: "2 1 180px",
+                  minHeight: "44px",
+                  border: "none",
+                  borderRadius: "10px",
+                  background: confirmActionModal.confirmColor || "#0284c7",
+                  color: "#ffffff",
+                  fontSize: "13.5px",
+                  fontWeight: "800",
+                  cursor: confirmActionLoading ? "wait" : "pointer",
+                  padding: "10px 14px"
+                }}
+              >
+                {confirmActionLoading ? "⏳ Processing..." : confirmActionModal.confirmLabel}
+              </button>
+              <button
+                type="button"
+                disabled={confirmActionLoading}
+                onClick={() => setConfirmActionModal(null)}
+                style={{
+                  flex: "1 1 100px",
+                  minHeight: "44px",
+                  border: "1.5px solid #cbd5e1",
+                  borderRadius: "10px",
+                  background: "#f1f5f9",
+                  color: "#334155",
+                  fontSize: "13px",
+                  fontWeight: "700",
+                  cursor: "pointer",
+                  padding: "10px 14px"
                 }}
               >
                 Cancel

@@ -903,7 +903,12 @@ export async function syncToGoogleSheets(action, data) {
       markRecentSheetOp("upsert", targetId);
     }
 
-    const payload = JSON.stringify({ action, data });
+    let cleanData = data;
+    if (data && typeof data === "object" && !Array.isArray(data) && "_pendingCloudSync" in data) {
+      cleanData = { ...data };
+      delete cleanData._pendingCloudSync;
+    }
+    const payload = JSON.stringify({ action, data: cleanData });
     try {
       const controller = new AbortController();
       const tId = setTimeout(() => controller.abort(), 8500);
@@ -1106,9 +1111,18 @@ export async function restoreFromGoogleSheets() {
           if (lpPh.length === 10) activePatientPhones.add(lpPh);
           if (recentOps.upserts[pid]) {
             pMap.set(pid, { ...(pMap.get(pid) || {}), ...lp });
-          } else if (!pMap.has(pid) && !prevConfirmed.patients.has(pid)) {
+          } else if (!pMap.has(pid) && lp._pendingCloudSync && !prevConfirmed.patients.has(pid)) {
             pMap.set(pid, lp);
             pendingPushPatients.push(lp);
+          }
+        });
+
+        // If Sheet returned the patient, clear any _pendingCloudSync marker
+        pMap.forEach((val, key) => {
+          if (val && val._pendingCloudSync && nextConfirmedPatients.has(key)) {
+            const cleanCopy = { ...val };
+            delete cleanCopy._pendingCloudSync;
+            pMap.set(key, cleanCopy);
           }
         });
 
@@ -1137,9 +1151,17 @@ export async function restoreFromGoogleSheets() {
           const vid = String(lv.visitId).trim();
           if (recentOps.upserts[vid]) {
             vMap.set(vid, { ...(vMap.get(vid) || {}), ...lv });
-          } else if (!vMap.has(vid) && !prevConfirmed.visits.has(vid)) {
+          } else if (!vMap.has(vid) && lv._pendingCloudSync && !prevConfirmed.visits.has(vid)) {
             vMap.set(vid, lv);
             pendingPushVisits.push(lv);
+          }
+        });
+
+        vMap.forEach((val, key) => {
+          if (val && val._pendingCloudSync && nextConfirmedVisits.has(key)) {
+            const cleanCopy = { ...val };
+            delete cleanCopy._pendingCloudSync;
+            vMap.set(key, cleanCopy);
           }
         });
 
@@ -1631,7 +1653,8 @@ export const api = {
       status: "Waiting for Doctor",
       totalVisits: 0,
       lastVisitDate: todayStr,
-      lastFee: payload.fee ? (String(payload.fee).startsWith("₹") ? payload.fee : `₹${String(payload.fee).replace(/[^0-9]/g, "")}`) : "₹200"
+      lastFee: payload.fee ? (String(payload.fee).startsWith("₹") ? payload.fee : `₹${String(payload.fee).replace(/[^0-9]/g, "")}`) : "₹200",
+      _pendingCloudSync: true
     };
 
     patients.unshift(newPatient);
@@ -1848,16 +1871,47 @@ export const api = {
   },
 
   async deletePatient(patientId) {
-    // 1. Record in permanent deletion tombstones
-    const deletedPatientIds = new Set(getLocal(KEYS.DELETED_PATIENT_IDS, []));
-    deletedPatientIds.add(patientId);
+    const cleanTargetId = String(patientId || "").trim();
+    const patients = getLocal(KEYS.PATIENTS, []);
+    const patientToDelete = patients.find(p => String(p?.patientId || "").trim() === cleanTargetId) || { patientId: cleanTargetId };
+    const visits = getLocal(KEYS.VISITS, []);
+    const authList = getLocal(KEYS.PATIENT_AUTH, []);
+
+    // 1. Record patient & ALL belonging visits in permanent deletion tombstones + recent delete guards
+    const deletedPatientIds = new Set(getLocal(KEYS.DELETED_PATIENT_IDS, []).map(id => String(id).trim()));
+    if (cleanTargetId) {
+      deletedPatientIds.add(cleanTargetId);
+      markRecentSheetOp("delete", cleanTargetId);
+    }
     setLocal(KEYS.DELETED_PATIENT_IDS, Array.from(deletedPatientIds));
+
+    const deletedVisitIds = new Set(getLocal(KEYS.DELETED_VISIT_IDS, []).map(id => String(id).trim()));
+    const updatedVisits = [];
+    visits.forEach(v => {
+      const belongs = v && (String(v.patientId || "").trim() === cleanTargetId || doesVisitBelongToPatient(v, patientToDelete));
+      if (belongs) {
+        if (v.visitId) {
+          const cleanVid = String(v.visitId).trim();
+          deletedVisitIds.add(cleanVid);
+          markRecentSheetOp("delete", cleanVid);
+        }
+      } else if (v) {
+        updatedVisits.push(v);
+      }
+    });
+    setLocal(KEYS.DELETED_VISIT_IDS, Array.from(deletedVisitIds));
+
+    // Also clear from confirmed Sheet IDs so a deleted patient is never resurrected from stale caches
+    const prevConfirmed = getConfirmedSheetIds();
+    prevConfirmed.patients.delete(cleanTargetId);
+    deletedVisitIds.forEach(vid => prevConfirmed.visits.delete(vid));
+    saveConfirmedSheetIds(prevConfirmed);
 
     // 2. Send DELETE request to server if running
     try {
       const token = localStorage.getItem("doctor_token") || localStorage.getItem(KEYS.DOCTOR_TOKEN);
       if (token) {
-        await fetch(`${API_BASE}/doctor/patients/${encodeURIComponent(patientId)}`, {
+        await fetch(`${API_BASE}/doctor/patients/${encodeURIComponent(cleanTargetId)}`, {
           method: "DELETE",
           headers: {
             "Authorization": `Bearer ${token}`
@@ -1868,41 +1922,38 @@ export const api = {
       console.warn("Backend patient delete sync failed, proceeding with full local purge:", e);
     }
 
-    // 3. Remove permanently from local storage collections (do NOT put phone into tombstones so same phone can re-enroll later if ever needed)
-    const patients = getLocal(KEYS.PATIENTS, []);
-    const patientToDelete = patients.find(p => p.patientId === patientId);
-    const visits = getLocal(KEYS.VISITS, []);
-    const authList = getLocal(KEYS.PATIENT_AUTH, []);
-
-    const updatedPatients = patients.filter(p => p.patientId !== patientId);
-    const updatedVisits = visits.filter(v => v.patientId !== patientId);
-    const updatedAuth = authList.filter(a => a.patientId !== patientId);
-
+    // 3. Remove permanently from local storage collections & review queue
+    const updatedPatients = patients.filter(p => String(p?.patientId || "").trim() !== cleanTargetId);
+    const updatedAuth = authList.filter(a => String(a?.patientId || "").trim() !== cleanTargetId);
     setLocal(KEYS.PATIENTS, updatedPatients);
     setLocal(KEYS.VISITS, updatedVisits);
     setLocal(KEYS.PATIENT_AUTH, updatedAuth);
+    try {
+      const q = getLocal(KEYS.REVIEW_QUEUE, []).filter(item => String(item?.patientId || "").trim() !== cleanTargetId);
+      setLocal(KEYS.REVIEW_QUEUE, q);
+    } catch (_) {}
 
-    // 4. Delete from Supabase PostgreSQL & update cloud tombstone (preserving enquiryIds & visitIds!)
+    // 4. Delete from Supabase PostgreSQL if connected
     if (isSupabaseConnected()) {
       try {
-        await supabaseDeletePatient(patientId);
+        await supabaseDeletePatient(cleanTargetId);
         await pushDeletedTombstonesToCloud(true);
       } catch (err) {
         console.warn("Supabase patient delete notice:", err);
       }
     }
 
-    // 5. Sync deletion to Google Sheets Webhook & wait briefly so sheet deletes complete cleanly
+    // 5. Sync deletion to Google Sheets Webhook & wait up to 6.5s so sheet deletes complete cleanly
     await Promise.race([
       syncToGoogleSheets("delete_patient", {
-        patientId,
+        patientId: cleanTargetId,
         phone: patientToDelete?.phone || "",
         name: patientToDelete?.name || ""
       }),
-      new Promise(r => setTimeout(r, 1500))
+      new Promise(r => setTimeout(r, 6500))
     ]);
 
-    return { ok: true, message: `Patient ${patientId} permanently deleted.` };
+    return { ok: true, message: `Patient ${cleanTargetId} permanently deleted.` };
   },
 
   async deleteVisit(visitId) {
@@ -2362,12 +2413,15 @@ export const api = {
     const todayList = visits.filter(v => {
       if (!v || !v.visitId || deletedVisitIds.has(String(v.visitId).trim())) return false;
       if (v.patientId && deletedPatientIds.has(String(v.patientId).trim())) return false;
+      const matchingPt = patients.find(p => p && doesVisitBelongToPatient(v, p));
+      if (matchingPt && String(matchingPt.status || "").toLowerCase().includes("complete")) return false;
       return v.date === todayIso || isSameDayIST(v.date, todayClean);
     });
 
-    // Safety fallback: if a patient was consulted today (lastVisitDate is today & totalVisits > 0) without a matching visit row in todayList, include their latest visit or synthesized entry
+    // Safety fallback: if an active patient was consulted today without a matching visit row in todayList, include their latest visit
     patients.forEach(p => {
       if (!p || !p.patientId || deletedPatientIds.has(String(p.patientId).trim())) return;
+      if (String(p.status || "").toLowerCase().includes("complete")) return;
       if (p.status === "Waiting for Doctor" || (Number(p.totalVisits) || 0) <= 0) return;
       const visitedToday = p.lastVisitDate === todayIso || isSameDayIST(p.lastVisitDate, todayClean);
       if (!visitedToday) return;

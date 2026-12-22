@@ -233,11 +233,87 @@ export function markReviewSent(queueId) {
     queue[idx].status = "sent";
     queue[idx].sentAt = Date.now();
     queue[idx].sentTimeStr = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
+    queue[idx].sentDateStr = cleanDateOnly(new Date());
     setLocal(KEYS.REVIEW_QUEUE, queue);
     try {
       syncToGoogleSheets("sync_review_status", { queueId, status: "sent", sentAt: queue[idx].sentTimeStr });
     } catch (e) {}
   }
+}
+
+export function markPatientReviewSent(patientOrItem) {
+  if (!patientOrItem) return null;
+  const pid = String(patientOrItem.patientId || "").trim();
+  const phone10 = String(patientOrItem.phone || "").replace(/\D/g, "").slice(-10);
+  const name = String(patientOrItem.patientName || patientOrItem.name || "Patient").trim();
+  const queue = getLocal(KEYS.REVIEW_QUEUE, []);
+
+  let idx = queue.findIndex(
+    q =>
+      (patientOrItem.queueId && q.queueId === patientOrItem.queueId) ||
+      (pid && q.patientId === pid) ||
+      (phone10.length === 10 && String(q.phone || "").replace(/\D/g, "").slice(-10) === phone10)
+  );
+
+  const now = Date.now();
+  const sentTimeStr = new Date(now).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
+  const sentDateStr = cleanDateOnly(new Date(now));
+
+  if (idx !== -1) {
+    queue[idx].status = "sent";
+    queue[idx].sentAt = now;
+    queue[idx].sentTimeStr = sentTimeStr;
+    queue[idx].sentDateStr = sentDateStr;
+  } else {
+    const newItem = {
+      queueId: patientOrItem.queueId || `REV-${pid || phone10 || now}-${now}`,
+      patientId: pid,
+      patientName: name,
+      phone: patientOrItem.phone || phone10,
+      visitId: patientOrItem.visitId || "",
+      diagnosis: patientOrItem.diagnosis || patientOrItem.lastDiagnosis || patientOrItem.firstVisitReason || "Physiotherapy Rehab",
+      completedAt: now,
+      completedTimeStr: sentTimeStr,
+      scheduledSendAt: now,
+      scheduledTimeStr: sentTimeStr,
+      status: "sent",
+      sentAt: now,
+      sentTimeStr,
+      sentDateStr
+    };
+    queue.unshift(newItem);
+  }
+  setLocal(KEYS.REVIEW_QUEUE, queue);
+  try {
+    syncToGoogleSheets("sync_review_status", { patientId: pid, patientName: name, status: "sent", sentAt: sentTimeStr });
+  } catch (_) {}
+  return queue;
+}
+
+export function dismissPatientReview(patientOrItem) {
+  if (!patientOrItem) return null;
+  const pid = String(patientOrItem.patientId || "").trim();
+  const phone10 = String(patientOrItem.phone || "").replace(/\D/g, "").slice(-10);
+  const queue = getLocal(KEYS.REVIEW_QUEUE, []);
+  const idx = queue.findIndex(
+    q =>
+      (patientOrItem.queueId && q.queueId === patientOrItem.queueId) ||
+      (pid && q.patientId === pid) ||
+      (phone10.length === 10 && String(q.phone || "").replace(/\D/g, "").slice(-10) === phone10)
+  );
+  if (idx !== -1) {
+    queue[idx].status = "dismissed";
+  } else {
+    queue.unshift({
+      queueId: `REV-${pid || phone10 || Date.now()}`,
+      patientId: pid,
+      patientName: patientOrItem.patientName || patientOrItem.name || "Patient",
+      phone: patientOrItem.phone || phone10,
+      status: "dismissed"
+    });
+  }
+  setLocal(KEYS.REVIEW_QUEUE, queue);
+  return queue;
 }
 
 export function dismissReview(queueId) {

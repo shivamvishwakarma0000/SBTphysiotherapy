@@ -14,6 +14,8 @@ import {
   markReviewSent,
   dismissReview,
   dismissAllReviews,
+  markPatientReviewSent,
+  dismissPatientReview,
   generateReviewWhatsAppMessage,
   getReviewWhatsAppUrl,
   restoreFromGoogleSheets,
@@ -533,7 +535,8 @@ export default function DoctorPortal({ onClose, themeProps }) {
   const [reviewSavedMsg, setReviewSavedMsg] = useState("");
   const [reviewQueue, setReviewQueue] = useState(() => getReviewQueue());
   const [currentTime, setCurrentTime] = useState(Date.now());
-  const [reviewFilterTab, setReviewFilterTab] = useState("pending");
+  const [reviewFilterTab, setReviewFilterTab] = useState("pending"); // "pending" (Have to Send), "two_hour" (2h Complete & New), "sent" (Already Sent)
+  const [reviewSearchQuery, setReviewSearchQuery] = useState("");
 
 
   // Patient Portal Security Account State (Doctor Controls)
@@ -1011,20 +1014,25 @@ export default function DoctorPortal({ onClose, themeProps }) {
     setTimeout(() => setReviewSavedMsg(""), 4000);
   };
 
-  const handleSendReviewWhatsApp = (queueItem) => {
-    if (!queueItem) return;
-    const url = getReviewWhatsAppUrl(queueItem.phone, queueItem.patientName, reviewUrlInput);
+  const handleSendReviewWhatsApp = (item) => {
+    if (!item) return;
+    const targetName = item.patientName || item.name || "Patient";
+    const url = getReviewWhatsAppUrl(item.phone, targetName, reviewUrlInput);
     window.open(url, "_blank", "noopener,noreferrer");
-    markReviewSent(queueItem.queueId);
+    markPatientReviewSent(item);
     fetchReviewQueue();
-    setShareFeedback(`📲 WhatsApp Review message launched for ${queueItem.patientName}! Marked as Sent.`);
+    setShareFeedback(`📲 WhatsApp Review message launched for ${targetName}! Moved to Already Sent.`);
     setTimeout(() => setShareFeedback(""), 4500);
   };
 
-  const handleDismissReview = (queueId) => {
-    dismissReview(queueId);
+  const handleDismissReview = (itemOrId) => {
+    if (typeof itemOrId === "object" && itemOrId !== null) {
+      dismissPatientReview(itemOrId);
+    } else {
+      dismissReview(itemOrId);
+    }
     fetchReviewQueue();
-    setShareFeedback("Review reminder dismissed.");
+    setShareFeedback("Patient removed from pending review list.");
     setTimeout(() => setShareFeedback(""), 3000);
   };
 
@@ -1054,29 +1062,160 @@ export default function DoctorPortal({ onClose, themeProps }) {
     }
   };
 
-  const handleMarkReviewSent = (queueId) => {
-    markReviewSent(queueId);
+  const handleMarkReviewSent = (itemOrId) => {
+    if (typeof itemOrId === "object" && itemOrId !== null) {
+      markPatientReviewSent(itemOrId);
+    } else {
+      markReviewSent(itemOrId);
+    }
     fetchReviewQueue();
-    setShareFeedback("✅ Status updated to Sent.");
+    setShareFeedback("✅ Marked as Already Sent.");
     setTimeout(() => setShareFeedback(""), 3000);
   };
 
-  const pendingReviews = useMemo(() => {
-    return reviewQueue.filter(q => q.status === "pending");
-  }, [reviewQueue]);
+  // Unified Review Roster combining ALL enrolled/new patients + 2-hour post-consult queue
+  const { haveToSendList, twoHourAndNewList, alreadySentList } = useMemo(() => {
+    const queueByPid = new Map();
+    const queueByPhone = new Map();
+    (reviewQueue || []).forEach(q => {
+      if (q?.patientId) queueByPid.set(String(q.patientId).trim().toUpperCase(), q);
+      const qPh = String(q?.phone || "").replace(/\D/g, "").slice(-10);
+      if (qPh.length === 10) queueByPhone.set(qPh, q);
+    });
 
-  const sentReviews = useMemo(() => {
-    return reviewQueue.filter(q => q.status === "sent");
-  }, [reviewQueue]);
+    const latestVisitByPid = new Map();
+    (allVisits || []).forEach(v => {
+      const pid = String(v?.patientId || "").trim().toUpperCase();
+      if (!pid) return;
+      const existing = latestVisitByPid.get(pid);
+      if (!existing) {
+        latestVisitByPid.set(pid, v);
+      } else {
+        const curNum = parseInt(String(v.visitNumber || 0).replace(/\D/g, ""), 10) || 0;
+        const prevNum = parseInt(String(existing.visitNumber || 0).replace(/\D/g, ""), 10) || 0;
+        if (curNum > prevNum) latestVisitByPid.set(pid, v);
+      }
+    });
 
+    const todayClean = cleanDateOnly(new Date());
+    const todayIso = new Date().toISOString().slice(0, 10);
+
+    const pendingOut = [];
+    const twoHourOut = [];
+    const sentOut = [];
+    const seenPid = new Set();
+
+    const buildEntry = (p, qItem) => {
+      const pid = String(p?.patientId || qItem?.patientId || "").trim();
+      const ph = String(p?.phone || qItem?.phone || "").trim();
+      const name = String(p?.name || qItem?.patientName || "Patient").trim();
+      const lv = pid ? latestVisitByPid.get(pid.toUpperCase()) : null;
+
+      // Determine if Newly Registered (today/last 24h or waiting) OR 2-Hour Window Completed
+      const regClean = p?.registrationDate ? cleanDateOnly(p.registrationDate) : "";
+      const isNewReg = Boolean(
+        p && (
+          p.status === "Waiting for Doctor" ||
+          regClean === todayClean ||
+          String(p.registrationDate || "").slice(0, 10) === todayIso
+        )
+      );
+
+      let twoHourElapsed = false;
+      if (qItem && qItem.scheduledSendAt && currentTime >= qItem.scheduledSendAt) {
+        twoHourElapsed = true;
+      } else if (lv && lv.date) {
+        const lvDateIso = String(lv.date).slice(0, 10);
+        if (lvDateIso === todayIso && lv.createdAt) {
+          const elapsed = currentTime - new Date(lv.createdAt).getTime();
+          if (!isNaN(elapsed) && elapsed >= 2 * 60 * 60 * 1000) twoHourElapsed = true;
+        }
+      }
+
+      const minsLeft = (qItem && qItem.scheduledSendAt && currentTime < qItem.scheduledSendAt)
+        ? Math.max(1, Math.ceil((qItem.scheduledSendAt - currentTime) / 60000))
+        : 0;
+
+      return {
+        queueId: qItem?.queueId || `PAT-${pid || ph}`,
+        patientId: pid,
+        patientName: name,
+        name,
+        phone: ph,
+        diagnosis: qItem?.diagnosis || lv?.diagnosis || p?.lastDiagnosis || p?.firstVisitReason || "Physiotherapy Rehab",
+        status: qItem?.status || "pending",
+        sentTimeStr: qItem?.sentTimeStr || "",
+        sentDateStr: qItem?.sentDateStr || "",
+        completedTimeStr: qItem?.completedTimeStr || lv?.time || p?.intakeTime || "",
+        scheduledTimeStr: qItem?.scheduledTimeStr || "",
+        isNewReg,
+        twoHourElapsed,
+        minsLeft
+      };
+    };
+
+    (patients || []).forEach(p => {
+      if (!p || isDummyPatient(p)) return;
+      const pidKey = String(p.patientId || "").trim().toUpperCase();
+      const ph10 = String(p.phone || "").replace(/\D/g, "").slice(-10);
+      if (pidKey) seenPid.add(pidKey);
+
+      const qItem = (pidKey && queueByPid.get(pidKey)) || (ph10.length === 10 && queueByPhone.get(ph10)) || null;
+      const entry = buildEntry(p, qItem);
+
+      if (entry.status === "sent") {
+        sentOut.push(entry);
+      } else if (entry.status !== "dismissed") {
+        pendingOut.push(entry);
+        if (entry.twoHourElapsed || entry.isNewReg || qItem) {
+          twoHourOut.push(entry);
+        }
+      }
+    });
+
+    // Also include any reviewQueue items not yet present in patients array
+    (reviewQueue || []).forEach(q => {
+      if (!q) return;
+      const pidKey = String(q.patientId || "").trim().toUpperCase();
+      if (pidKey && seenPid.has(pidKey)) return;
+      const entry = buildEntry(null, q);
+      if (entry.status === "sent") {
+        sentOut.push(entry);
+      } else if (entry.status !== "dismissed") {
+        pendingOut.push(entry);
+        twoHourOut.push(entry);
+      }
+    });
+
+    return {
+      haveToSendList: pendingOut,
+      twoHourAndNewList: twoHourOut,
+      alreadySentList: sentOut
+    };
+  }, [patients, allVisits, reviewQueue, currentTime]);
+
+  const pendingReviews = haveToSendList;
+  const sentReviews = alreadySentList;
   const readyReviews = useMemo(() => {
-    return reviewQueue.filter(q => q.status === "pending" && currentTime >= q.scheduledSendAt);
-  }, [reviewQueue, currentTime]);
+    return twoHourAndNewList.filter(item => item.twoHourElapsed || item.isNewReg);
+  }, [twoHourAndNewList]);
 
   const displayedReviews = useMemo(() => {
-    if (reviewFilterTab === "sent") return sentReviews;
-    return pendingReviews;
-  }, [reviewFilterTab, pendingReviews, sentReviews]);
+    const baseList =
+      reviewFilterTab === "sent"
+        ? alreadySentList
+        : reviewFilterTab === "two_hour"
+        ? twoHourAndNewList
+        : haveToSendList;
+
+    const q = String(reviewSearchQuery || "").trim().toLowerCase();
+    if (!q) return baseList;
+    return baseList.filter(item =>
+      String(item.patientName || "").toLowerCase().includes(q) ||
+      String(item.patientId || "").toLowerCase().includes(q) ||
+      String(item.phone || "").toLowerCase().includes(q)
+    );
+  }, [reviewFilterTab, haveToSendList, twoHourAndNewList, alreadySentList, reviewSearchQuery]);
 
   // Live Today's Expected Follow-Up & Self-Booked Patient Roster
   const todayKey = useMemo(() => {
@@ -4022,156 +4161,262 @@ _(Saved in patient clinic records)_`;
                 </div>
               </div>
 
-              {/* Clean 2-Category Segmented Switcher: Have to Send vs Already Sent */}
+              {/* Clean 3-Section Switcher: Have to Send (All Patients) | 2h Complete & New | Already Sent */}
               <div style={{
                 display: "grid",
-                gridTemplateColumns: "1fr 1fr",
-                gap: "8px",
-                marginBottom: "14px",
+                gridTemplateColumns: "repeat(3, 1fr)",
+                gap: "6px",
+                marginBottom: "12px",
                 background: "#f1f5f9",
-                padding: "5px",
+                padding: "4px",
                 borderRadius: "12px",
                 border: "1px solid #e2e8f0"
               }}>
                 <button
                   type="button"
                   style={{
-                    padding: "10px 12px",
+                    padding: "9px 6px",
                     borderRadius: "9px",
-                    fontSize: "13px",
+                    fontSize: "12px",
                     fontWeight: "800",
                     cursor: "pointer",
                     border: "none",
-                    background: reviewFilterTab !== "sent" ? "#0284c7" : "transparent",
-                    color: reviewFilterTab !== "sent" ? "#ffffff" : "#475569",
-                    boxShadow: reviewFilterTab !== "sent" ? "0 2px 8px rgba(2, 132, 199, 0.3)" : "none",
-                    transition: "all 150ms ease"
+                    background: reviewFilterTab === "pending" ? "#0284c7" : "transparent",
+                    color: reviewFilterTab === "pending" ? "#ffffff" : "#475569",
+                    boxShadow: reviewFilterTab === "pending" ? "0 2px 8px rgba(2, 132, 199, 0.3)" : "none",
+                    transition: "all 150ms ease",
+                    whiteSpace: "nowrap"
                   }}
                   onClick={() => setReviewFilterTab("pending")}
                 >
-                  📤 Have to Send ({pendingReviews.length})
+                  📤 Have to Send ({haveToSendList.length})
                 </button>
                 <button
                   type="button"
                   style={{
-                    padding: "10px 12px",
+                    padding: "9px 6px",
                     borderRadius: "9px",
-                    fontSize: "13px",
+                    fontSize: "12px",
+                    fontWeight: "800",
+                    cursor: "pointer",
+                    border: "none",
+                    background: reviewFilterTab === "two_hour" ? "#ea580c" : "transparent",
+                    color: reviewFilterTab === "two_hour" ? "#ffffff" : "#475569",
+                    boxShadow: reviewFilterTab === "two_hour" ? "0 2px 8px rgba(234, 88, 12, 0.3)" : "none",
+                    transition: "all 150ms ease",
+                    whiteSpace: "nowrap"
+                  }}
+                  onClick={() => setReviewFilterTab("two_hour")}
+                >
+                  ⏰ 2h &amp; New ({twoHourAndNewList.length})
+                </button>
+                <button
+                  type="button"
+                  style={{
+                    padding: "9px 6px",
+                    borderRadius: "9px",
+                    fontSize: "12px",
                     fontWeight: "800",
                     cursor: "pointer",
                     border: "none",
                     background: reviewFilterTab === "sent" ? "#059669" : "transparent",
                     color: reviewFilterTab === "sent" ? "#ffffff" : "#475569",
                     boxShadow: reviewFilterTab === "sent" ? "0 2px 8px rgba(5, 150, 105, 0.3)" : "none",
-                    transition: "all 150ms ease"
+                    transition: "all 150ms ease",
+                    whiteSpace: "nowrap"
                   }}
                   onClick={() => setReviewFilterTab("sent")}
                 >
-                  ✅ Already Sent ({sentReviews.length})
+                  ✅ Already Sent ({alreadySentList.length})
                 </button>
               </div>
 
-              {/* 4. Review Cards List / Empty State */}
+              {/* Search Bar Right on Top so Doctor Can Search & Send Any Specific Patient */}
+              <div style={{ position: "relative", marginBottom: "12px" }}>
+                <input
+                  type="text"
+                  value={reviewSearchQuery}
+                  onChange={(e) => setReviewSearchQuery(e.target.value)}
+                  placeholder="🔍 Search patient name, phone, or VPR ID to send..."
+                  style={{
+                    width: "100%",
+                    boxSizing: "border-box",
+                    minHeight: "42px",
+                    padding: "0 36px 0 12px",
+                    borderRadius: "10px",
+                    border: "1.5px solid #cbd5e1",
+                    fontSize: "13.5px",
+                    fontWeight: "600",
+                    background: "#f8fafc",
+                    color: "#0f172a"
+                  }}
+                />
+                {reviewSearchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setReviewSearchQuery("")}
+                    style={{
+                      position: "absolute",
+                      right: "10px",
+                      top: "50%",
+                      transform: "translateY(-50%)",
+                      background: "#e2e8f0",
+                      border: "none",
+                      borderRadius: "50%",
+                      width: "22px",
+                      height: "22px",
+                      fontSize: "12px",
+                      fontWeight: "900",
+                      color: "#475569",
+                      cursor: "pointer"
+                    }}
+                  >
+                    ✕
+                  </button>
+                )}
+              </div>
+
+              {/* Compact Patient Name Strips with Send Arrow Below (Saves Space & Fast to Tap) */}
               {displayedReviews.length === 0 ? (
-                <div style={{ padding: "26px 18px", background: "#f8fafc", border: "1.5px dashed #cbd5e1", borderRadius: "12px", textAlign: "center" }}>
-                  <span style={{ fontSize: "30px", display: "block", marginBottom: "6px" }}>{reviewFilterTab === "sent" ? "📲" : "✅"}</span>
-                  <h4 style={{ margin: "0 0 4px 0", color: "#0f172a", fontSize: "15px", fontWeight: "800" }}>
-                    {reviewFilterTab === "sent" ? "No Reviews Sent Yet" : "No Pending Review Requests"}
+                <div style={{ padding: "24px 16px", background: "#f8fafc", border: "1.5px dashed #cbd5e1", borderRadius: "12px", textAlign: "center" }}>
+                  <span style={{ fontSize: "28px", display: "block", marginBottom: "6px" }}>
+                    {reviewSearchQuery ? "🔎" : reviewFilterTab === "sent" ? "📲" : reviewFilterTab === "two_hour" ? "⏰" : "✅"}
+                  </span>
+                  <h4 style={{ margin: "0 0 4px 0", color: "#0f172a", fontSize: "14.5px", fontWeight: "800" }}>
+                    {reviewSearchQuery
+                      ? `No patient matching "${reviewSearchQuery}"`
+                      : reviewFilterTab === "sent"
+                      ? "No Reviews Sent Yet"
+                      : reviewFilterTab === "two_hour"
+                      ? "No 2h Ready or New Patients Right Now"
+                      : "All Patients Sent!"}
                   </h4>
-                  <p style={{ margin: 0, fontSize: "12.5px", color: "#64748b" }}>
+                  <p style={{ margin: 0, fontSize: "12px", color: "#64748b" }}>
                     {reviewFilterTab === "sent"
-                      ? "Patients you send a Google Review link to will automatically move here."
-                      : "When you consult a new patient, they are added here automatically to send after 2 hours."}
+                      ? "Patients you tap Send on will appear here automatically."
+                      : reviewFilterTab === "two_hour"
+                      ? "Newly registered patients and patients completing 2 hours after consult appear here automatically."
+                      : "Register or consult patients to see them listed here."}
                   </p>
                 </div>
               ) : (
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(290px, 1fr))", gap: "12px" }}>
+                <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
                   {displayedReviews.map((q) => {
-                    const isReady = currentTime >= q.scheduledSendAt;
-                    const minsLeft = Math.max(0, Math.ceil((q.scheduledSendAt - currentTime) / 60000));
                     const isSent = q.status === "sent";
 
                     return (
                       <div
                         key={q.queueId}
                         style={{
-                          background: isSent ? "#f0fdf4" : isReady ? "#fffbeb" : "#f8fafc",
-                          border: isSent ? "1.5px solid #86efac" : isReady ? "1.5px solid #fcd34d" : "1.5px solid #cbd5e1",
-                          borderLeft: isSent ? "5px solid #059669" : isReady ? "5px solid #f59e0b" : "5px solid #0284c7",
-                          borderRadius: "12px",
-                          padding: "13px",
+                          background: isSent ? "#f0fdf4" : "#f8fafc",
+                          border: isSent ? "1px solid #86efac" : "1px solid #cbd5e1",
+                          borderLeft: isSent ? "4px solid #059669" : q.twoHourElapsed ? "4px solid #f59e0b" : q.isNewReg ? "4px solid #0ea5e9" : "4px solid #0284c7",
+                          borderRadius: "10px",
+                          padding: "9px 12px",
                           display: "flex",
                           flexDirection: "column",
-                          gap: "9px",
+                          gap: "7px",
                           color: "#0f172a"
                         }}
                       >
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "8px" }}>
-                          <div>
-                            <strong style={{ fontSize: "15px", color: "#0f172a", display: "block" }}>{q.patientName}</strong>
-                            <div style={{ fontSize: "12px", color: "#475569", marginTop: "2px", fontWeight: "600" }}>
-                              📞 +91 {q.phone} • <span style={{ color: "#0284c7", fontWeight: "800" }}>{q.patientId}</span>
-                            </div>
-                          </div>
-                          <div>
-                            {isSent ? (
-                              <span style={{ background: "#dcfce7", color: "#15803d", border: "1px solid #86efac", fontWeight: "800", fontSize: "11px", padding: "3px 8px", borderRadius: "6px", whiteSpace: "nowrap" }}>
-                                ✅ Sent ({q.sentTimeStr || "Done"})
-                              </span>
-                            ) : isReady ? (
-                              <span style={{ background: "#f59e0b", color: "#ffffff", fontWeight: "800", fontSize: "11px", padding: "3px 8px", borderRadius: "6px", whiteSpace: "nowrap" }}>
-                                🔔 Ready Now
-                              </span>
-                            ) : (
-                              <span style={{ background: "#e0f2fe", color: "#0369a1", border: "1px solid #bae6fd", fontSize: "11px", fontWeight: "800", padding: "3px 8px", borderRadius: "6px", whiteSpace: "nowrap" }}>
-                                ⏳ In {minsLeft > 60 ? `${Math.floor(minsLeft / 60)}h ${minsLeft % 60}m` : `${minsLeft}m`}
+                        {/* Compact Top Line: Patient Name + ID + Phone + Status Pill */}
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                          <div style={{ display: "flex", alignItems: "center", gap: "7px", flexWrap: "wrap", minWidth: 0 }}>
+                            <strong style={{ fontSize: "14px", color: "#0f172a" }}>{q.patientName}</strong>
+                            {q.patientId && (
+                              <span style={{ fontSize: "10.5px", fontWeight: "800", color: "#0284c7", background: "#e0f2fe", padding: "1px 6px", borderRadius: "5px" }}>
+                                {q.patientId}
                               </span>
                             )}
+                            <span style={{ fontSize: "11.5px", color: "#475569", fontWeight: "600" }}>
+                              +91 {q.phone}
+                            </span>
+                          </div>
+
+                          <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                            {isSent ? (
+                              <span style={{ background: "#dcfce7", color: "#15803d", border: "1px solid #86efac", fontWeight: "800", fontSize: "10.5px", padding: "2px 7px", borderRadius: "999px", whiteSpace: "nowrap" }}>
+                                ✅ Sent {q.sentTimeStr || ""}
+                              </span>
+                            ) : q.twoHourElapsed ? (
+                              <span style={{ background: "#fef3c7", color: "#b45309", border: "1px solid #fcd34d", fontWeight: "800", fontSize: "10.5px", padding: "2px 7px", borderRadius: "999px", whiteSpace: "nowrap" }}>
+                                🔔 2h Complete
+                              </span>
+                            ) : q.isNewReg ? (
+                              <span style={{ background: "#e0f2fe", color: "#0369a1", border: "1px solid #7dd3fc", fontWeight: "800", fontSize: "10.5px", padding: "2px 7px", borderRadius: "999px", whiteSpace: "nowrap" }}>
+                                🆕 New Patient
+                              </span>
+                            ) : q.minsLeft > 0 ? (
+                              <span style={{ background: "#f1f5f9", color: "#475569", border: "1px solid #cbd5e1", fontWeight: "700", fontSize: "10.5px", padding: "2px 7px", borderRadius: "999px", whiteSpace: "nowrap" }}>
+                                ⏳ {q.minsLeft}m left
+                              </span>
+                            ) : null}
                           </div>
                         </div>
 
-                        <div style={{ fontSize: "12px", color: "#334155", background: "#ffffff", border: "1px solid #e2e8f0", padding: "8px 10px", borderRadius: "8px" }}>
-                          <div style={{ marginBottom: "2px" }}>🩺 <strong>Case:</strong> {q.diagnosis || "Physiotherapy Rehab"}</div>
-                          <div style={{ fontSize: "11px", color: "#64748b" }}>
-                            ⏱️ Consult: {q.completedTimeStr} • Window: {q.scheduledTimeStr}
-                          </div>
-                        </div>
-
-                        <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", alignItems: "center", marginTop: "auto" }}>
+                        {/* Compact Action Strip Directly Below Patient Name: Send Arrow ➔ + Quick Mark / Remove */}
+                        <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
                           <button
                             type="button"
+                            onClick={() => handleSendReviewWhatsApp(q)}
                             style={{
-                              flex: "2 1 140px",
-                              minHeight: "36px",
+                              flex: 1,
+                              minHeight: "32px",
+                              padding: "5px 12px",
+                              borderRadius: "8px",
+                              border: "none",
+                              background: isSent ? "#059669" : "#16a34a",
+                              color: "#ffffff",
                               fontSize: "12px",
                               fontWeight: "800",
-                              background: isSent ? "#059669" : "#16a34a",
-                              border: "none",
-                              color: "#ffffff",
-                              borderRadius: "8px",
-                              cursor: "pointer"
+                              cursor: "pointer",
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "space-between",
+                              gap: "8px"
                             }}
-                            onClick={() => handleSendReviewWhatsApp(q)}
                           >
-                            💬 {isSent ? "Re-Send WhatsApp" : "Send Review Link"}
+                            <span>💬 {isSent ? "Re-Send Google Review" : "Send Review Link on WhatsApp"}</span>
+                            <span style={{ fontSize: "14px", fontWeight: "900" }}>➔</span>
                           </button>
 
                           {!isSent && (
                             <button
                               type="button"
-                              style={{ minHeight: "36px", padding: "6px 10px", fontSize: "11.5px", fontWeight: "800", borderRadius: "8px", background: "#e0f2fe", color: "#0369a1", border: "1px solid #7dd3fc", cursor: "pointer" }}
-                              onClick={() => handleMarkReviewSent(q.queueId)}
-                              title="Mark as already sent"
+                              onClick={() => handleMarkReviewSent(q)}
+                              style={{
+                                minHeight: "32px",
+                                padding: "5px 10px",
+                                borderRadius: "8px",
+                                background: "#e0f2fe",
+                                color: "#0369a1",
+                                border: "1px solid #7dd3fc",
+                                fontSize: "11.5px",
+                                fontWeight: "800",
+                                cursor: "pointer",
+                                whiteSpace: "nowrap"
+                              }}
+                              title="Mark as Already Sent"
                             >
-                              ✓ Mark Sent
+                              ✓ Sent
                             </button>
                           )}
 
                           <button
                             type="button"
                             className="btn-delete"
-                            style={{ minHeight: "36px", padding: "6px 11px", fontSize: "12px", background: "#dc2626", color: "#ffffff", border: "1px solid #b91c1c", borderRadius: "8px", fontWeight: "900", cursor: "pointer" }}
-                            onClick={() => handleDismissReview(q.queueId)}
+                            onClick={() => handleDismissReview(q)}
+                            style={{
+                              minHeight: "32px",
+                              padding: "5px 10px",
+                              borderRadius: "8px",
+                              background: "#dc2626",
+                              color: "#ffffff",
+                              border: "1px solid #b91c1c",
+                              fontSize: "12px",
+                              fontWeight: "900",
+                              cursor: "pointer"
+                            }}
                             title="Remove from list"
                           >
                             ✕

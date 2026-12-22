@@ -1449,10 +1449,10 @@ function AppDownloadModal({ isOpen, onClose, deferredPrompt, onInstalled }) {
 
         <div className="app-download-header">
           <img
-            src="/icon-192.png?v=4"
+            src="/icon-192.png?v=6"
             alt="Vindhy Physio"
             className="app-download-logo"
-            style={{ borderRadius: "14px", background: "#000000" }}
+            style={{ borderRadius: "14px", background: "#000b14" }}
           />
           <div className="app-download-meta">
             <h3>Download Vindhy Physio 📱</h3>
@@ -1999,7 +1999,7 @@ function App() {
   // Keep initial 0ms HTML black-center logo splash visible long enough (~1.85s) so user clearly sees logo before opening
   useEffect(() => {
     const bootAt = (typeof window !== "undefined" && window.__VINDHY_BOOT_AT__) || Date.now();
-    const minDisplayMs = 1850;
+    const minDisplayMs = 1350;
     const elapsed = Date.now() - bootAt;
     const waitMs = Math.max(250, minDisplayMs - elapsed);
 

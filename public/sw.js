@@ -1,19 +1,20 @@
-// Vindhy Physio Official Service Worker (Instant Launch + Auto-Update Ready)
-const CACHE_NAME = 'vindhy-physio-v5';
+// Vindhy Physio Official Service Worker (Auto-Update + Safe Network Navigation)
+const CACHE_NAME = 'vindhy-physio-v6';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
-  '/manifest.json?v=4',
-  '/favicon.png?v=4',
-  '/icon-192.png?v=4',
-  '/icon-512.png?v=4',
-  '/apple-splash.png?v=5',
+  '/manifest.json?v=6',
+  '/favicon.png?v=6',
+  '/icon-192.png?v=6',
+  '/icon-512.png?v=6',
+  '/apple-splash.png?v=6',
   '/vindhy-symbol.png',
   '/vindhy-logo-dark.png',
   '/vindhy-logo-light.png'
 ];
 
 self.addEventListener('install', (event) => {
+  self.skipWaiting();
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
       return cache.addAll(STATIC_ASSETS).catch(() => {});
@@ -53,49 +54,23 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // For HTML navigation requests, race network against 350ms timeout so app opens immediately with inline logo even on slower mobile networks
+  // For HTML navigation requests, ALWAYS fetch fresh network HTML first (offline-fallback only) so JS asset hashes never mismatch after deploys
   if (event.request.mode === 'navigate' || (event.request.headers.get('accept') || '').includes('text/html')) {
     event.respondWith(
-      new Promise((resolve) => {
-        let settled = false;
-        const networkPromise = fetch(event.request)
-          .then((response) => {
-            if (response && response.status === 200) {
-              const copy = response.clone();
-              caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)).catch(() => {});
-            }
-            if (!settled) {
-              settled = true;
-              resolve(response);
-            }
-            return response;
-          })
-          .catch(() => null);
-
-        setTimeout(() => {
-          if (!settled) {
-            caches.match(event.request).then((cached) => {
-              return cached || caches.match('/index.html');
-            }).then((cachedHtml) => {
-              if (!settled && cachedHtml) {
-                settled = true;
-                resolve(cachedHtml);
-              }
-            }).catch(() => {});
+      fetch(new Request(event.request.url, { cache: 'no-store' }))
+        .then((response) => {
+          if (response && response.status === 200) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', copy)).catch(() => {});
           }
-        }, 350);
-
-        networkPromise.then((res) => {
-          if (!settled && !res) {
-            caches.match(event.request).then((c) => resolve(c || caches.match('/index.html')));
-          }
-        });
-      })
+          return response;
+        })
+        .catch(() => caches.match('/index.html').then((c) => c || caches.match(event.request)))
     );
     return;
   }
 
-  // Network-first for assets & resources so latest build loads cleanly
+  // Network-first for assets & resources cleanly
   event.respondWith(
     fetch(event.request)
       .then((response) => {

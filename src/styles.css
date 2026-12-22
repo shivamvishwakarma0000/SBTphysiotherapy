@@ -6967,6 +6967,8 @@ textarea:focus {
 .patients-directory-view > *:not(.section-header-row),
 .today-visits-view > *:not(.section-header-row),
 .enquiries-view > *:not(.section-header-row),
+.reviews-view > *:not(.section-header-row),
+.followups-view > *:not(.section-header-row),
 .settings-view > *:not(.section-header-row),
 .tab-pane:not(.dashboard-pane) > *:not(.section-title-box),
 .tab-pane.dashboard-pane > *:not(.section-title-box):not(.mobile-app-greeting-card):not(.mobile-app-grid-6) {
@@ -6982,6 +6984,8 @@ textarea:focus {
   .patients-directory-view > *:not(.section-header-row),
   .today-visits-view > *:not(.section-header-row),
   .enquiries-view > *:not(.section-header-row),
+  .reviews-view > *:not(.section-header-row),
+  .followups-view > *:not(.section-header-row),
   .settings-view > *:not(.section-header-row),
   .tab-pane:not(.dashboard-pane) > *:not(.section-title-box),
   .tab-pane.dashboard-pane > *:not(.section-title-box):not(.mobile-app-greeting-card):not(.mobile-app-grid-6) {
@@ -14422,6 +14426,44 @@ img, video, canvas, svg {
     padding-top: 28px !important;
     position: relative !important;
     z-index: 5 !important;
+  }
+
+  /* Edge-to-edge Top, Left & Right coverage on ALL sub-pages in BOTH Doctor & Patient Portals */
+  .doctor-main-content,
+  .patient-main-container {
+    padding: 0 0 88px 0 !important;
+    margin: 0 !important;
+    width: 100% !important;
+    max-width: 100vw !important;
+  }
+
+  .enroll-view,
+  .waiting-queue-view,
+  .patients-directory-view,
+  .today-visits-view,
+  .enquiries-view,
+  .reviews-view,
+  .followups-view,
+  .settings-view,
+  .tab-pane {
+    padding: 0 !important;
+    margin: 0 !important;
+    width: 100% !important;
+  }
+
+  .section-header-row,
+  .section-title-box,
+  .doctor-section-banner,
+  .patient-directory-master-banner {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 0 16px 0 !important;
+    border-radius: 0 0 32px 32px !important;
+    padding: max(18px, env(safe-area-inset-top, 16px)) 16px 22px 16px !important;
+    box-shadow: 0 10px 26px rgba(4, 27, 43, 0.24) !important;
+    border-top: none !important;
+    border-left: none !important;
+    border-right: none !important;
   }
 }
 

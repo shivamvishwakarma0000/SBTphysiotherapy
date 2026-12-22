@@ -146,7 +146,7 @@ export function setWebhookUrl(url) {
 }
 
 // Helper: Get configured Google Review / Feedback URL
-const DEFAULT_REVIEW_URL = "https://share.google/zvf8bGCAbsoiHA60S";
+const DEFAULT_REVIEW_URL = "";
 
 export function getReviewUrl() {
   const custom = localStorage.getItem(KEYS.REVIEW_URL);
@@ -164,25 +164,30 @@ export function setReviewUrl(url) {
   }
 }
 
-// Helper: Generate warm, polished & clinical WhatsApp review message (100% UTF-8 & Emoji Safe)
+// Helper: Generate short, warm & professional WhatsApp review message (100% UTF-8 & Emoji Safe)
 export function generateReviewWhatsAppMessage(patientName, customReviewUrl = "") {
-  const activeUrl = (customReviewUrl || getReviewUrl() || DEFAULT_REVIEW_URL).trim();
+  const activeUrl = (customReviewUrl || getReviewUrl() || "").trim();
   const pName = (patientName || "Patient").trim();
+
+  if (activeUrl) {
+    return `Namaste *${pName} ji* \u{1F64F}
+
+Thank you for visiting *Vindhy Physiotherapy & Rehab Center* today! \u{1FA7A}\u{1F33F}
+Your quick review means a lot to us:
+\u{2B50} \u{1F449} ${activeUrl}
+
+Wishing you a speedy recovery! \u{1F4AA}\u{2728}
+*Dr. Satyam Vishwakarma (PT)*
+\u{1F4DE} +91 9793093316`;
+  }
 
   return `Namaste *${pName} ji* \u{1F64F}
 
-Thank you for visiting *Vindhy Physiotherapy & Rehab Center* today for your physiotherapy session. \u{1FA7A}\u{2728}
+Thank you for visiting *Vindhy Physiotherapy & Rehab Center* today! \u{1FA7A}\u{1F33F}
+We hope you felt great relief after your session — please share your valuable feedback with us! \u{2B50}
 
-Your feedback means a lot and helps other patients find trusted care in Vindhyachal & Mirzapur. Please take *30 seconds* to share your valuable Google review:
-
-\u{2B50} *Share Your Review Here:*
-\u{1F449} ${activeUrl}
-
-Wishing you a speedy & complete recovery! \u{1F4AA}\u{1F33F}
-
-*Warm regards,*
+Wishing you a speedy recovery! \u{1F4AA}\u{2728}
 *Dr. Satyam Vishwakarma (PT)*
-Chief Physiotherapist \u{2022} Reg: PHY/11123
 \u{1F4DE} +91 9793093316`;
 }
 

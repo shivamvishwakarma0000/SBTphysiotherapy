@@ -4084,30 +4084,42 @@ _(Saved in patient clinic records)_`;
                   <span style={{ fontSize: "16px" }}>🔗</span>
                   <div style={{ minWidth: 0 }}>
                     <span style={{ fontSize: "10.5px", fontWeight: "800", color: "#0369a1", textTransform: "uppercase", display: "block" }}>Google Review Link</span>
-                    <span style={{ fontSize: "12px", color: "#0f172a", fontWeight: "700", wordBreak: "break-all" }}>
-                      {reviewUrlInput || "https://share.google/zvf8bGCaBsoiHA60S"}
+                    <span style={{ fontSize: "12px", color: reviewUrlInput ? "#0f172a" : "#64748b", fontWeight: "700", wordBreak: "break-all" }}>
+                      {reviewUrlInput || "No link set yet — tap ⚙️ Link Settings to add"}
                     </span>
                   </div>
                 </div>
                 <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
-                  <button
-                    type="button"
-                    style={{ padding: "6px 11px", fontSize: "11.5px", fontWeight: "800", borderRadius: "7px", background: "#0284c7", color: "#ffffff", border: "none", cursor: "pointer" }}
-                    onClick={() => {
-                      navigator.clipboard?.writeText(reviewUrlInput || "https://share.google/zvf8bGCaBsoiHA60S");
-                      alert("✅ Review link copied to clipboard!");
-                    }}
-                  >
-                    📋 Copy Link
-                  </button>
-                  <a
-                    href={reviewUrlInput || "https://share.google/zvf8bGCaBsoiHA60S"}
-                    target="_blank"
-                    rel="noreferrer"
-                    style={{ padding: "6px 11px", fontSize: "11.5px", fontWeight: "800", borderRadius: "7px", textDecoration: "none", background: "#dcfce7", color: "#15803d", border: "1px solid #86efac" }}
-                  >
-                    🚀 Test Link
-                  </a>
+                  {reviewUrlInput ? (
+                    <>
+                      <button
+                        type="button"
+                        style={{ padding: "6px 11px", fontSize: "11.5px", fontWeight: "800", borderRadius: "7px", background: "#0284c7", color: "#ffffff", border: "none", cursor: "pointer" }}
+                        onClick={() => {
+                          navigator.clipboard?.writeText(reviewUrlInput);
+                          alert("✅ Review link copied to clipboard!");
+                        }}
+                      >
+                        📋 Copy Link
+                      </button>
+                      <a
+                        href={reviewUrlInput}
+                        target="_blank"
+                        rel="noreferrer"
+                        style={{ padding: "6px 11px", fontSize: "11.5px", fontWeight: "800", borderRadius: "7px", textDecoration: "none", background: "#dcfce7", color: "#15803d", border: "1px solid #86efac" }}
+                      >
+                        🚀 Test Link
+                      </a>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      style={{ padding: "6px 11px", fontSize: "11.5px", fontWeight: "800", borderRadius: "7px", background: "#0284c7", color: "#ffffff", border: "none", cursor: "pointer" }}
+                      onClick={() => setActiveTab("settings")}
+                    >
+                      ➕ Add Link in Settings
+                    </button>
+                  )}
                 </div>
               </div>
 

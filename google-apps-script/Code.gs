@@ -1262,17 +1262,21 @@ function handleDoctorDeleteVisit(ss, data) {
 
 function handleDoctorDeleteEnquiry(ss, data) {
   var targetId = String((data && (data.enquiryId || data.id)) || "").trim().toUpperCase();
+  var targetPhone = normalizePhone(data && data.phone);
   var eSheet = ss.getSheetByName("ENQUIRIES");
-  if (targetId && eSheet && eSheet.getLastRow() > 1) {
-    var eValues = eSheet.getRange(2, 1, eSheet.getLastRow() - 1, 1).getValues();
+  if (eSheet && eSheet.getLastRow() > 1) {
+    var cols = Math.max(eSheet.getLastColumn(), 5);
+    var eValues = eSheet.getRange(2, 1, eSheet.getLastRow() - 1, cols).getValues();
     for (var i = eValues.length - 1; i >= 0; i--) {
-      if (String(eValues[i][0] || "").trim().toUpperCase() === targetId) {
+      var rId = String(eValues[i][0] || "").trim().toUpperCase();
+      var rPh = normalizePhone(eValues[i][4]);
+      if ((targetId && rId === targetId) || (!targetId && targetPhone.length === 10 && rPh === targetPhone)) {
         eSheet.deleteRow(i + 2);
       }
     }
   }
-  logAudit("DOCTOR", AUTHORIZED_DOCTOR_EMAIL, "DELETE_ENQUIRY", targetId, "OK");
-  return successResponse({ enquiryId: targetId }, "Enquiry removed from Sheet.");
+  logAudit("DOCTOR", AUTHORIZED_DOCTOR_EMAIL, "DELETE_ENQUIRY", targetId || targetPhone, "OK");
+  return successResponse({ enquiryId: targetId }, "Enquiry removed permanently from Sheet.");
 }
 
 function handleDoctorConvertEnquiry(ss, data) {

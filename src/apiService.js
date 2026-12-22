@@ -85,14 +85,7 @@ function saveConfirmedSheetIds(confirmed) {
 }
 
 export function isGoogleSheetsPrimaryMode() {
-  try {
-    const raw = localStorage.getItem(KEYS.SHEETS_ONLY_MODE);
-    // Default ON whenever a Google Sheets Webhook URL is active so Sheets is 100% authoritative
-    if (raw === null || raw === undefined) return Boolean(getWebhookUrl());
-    return raw === "true" && Boolean(getWebhookUrl());
-  } catch {
-    return Boolean(getWebhookUrl());
-  }
+  return Boolean(getWebhookUrl());
 }
 
 export function setGoogleSheetsPrimaryMode(enabled) {
@@ -111,7 +104,7 @@ function getRecentSheetOps() {
       if (now - Number(ts) < 12000) upserts[k] = Number(ts);
     });
     Object.entries(raw.deletes || {}).forEach(([k, ts]) => {
-      if (now - Number(ts) < 25000) deletes[k] = Number(ts);
+      if (now - Number(ts) < 45000) deletes[k] = Number(ts);
     });
     return { upserts, deletes };
   } catch {
@@ -571,19 +564,25 @@ export function doesVisitBelongToPatient(visit, patient) {
   const vPidRaw = String(visit.patientId || "").trim().toUpperCase();
   const pPidRaw = String(patient.patientId || "").trim().toUpperCase();
 
-  if (vPidRaw && pPidRaw) {
-    if (vPidRaw === pPidRaw) return true;
-    const vNorm = normalizePatientIdKey(vPidRaw);
-    const pNorm = normalizePatientIdKey(pPidRaw);
-    if (vNorm && pNorm && vNorm === pNorm) return true;
-    // Explicitly belongs to a different patientId -> NEVER clash!
-    return false;
-  }
-
-  // Fallback to phone ONLY when visit lacks an explicit patientId
   const vPh = String(visit.phone || "").replace(/\D/g, "").slice(-10);
   const pPh = String(patient.phone || "").replace(/\D/g, "").slice(-10);
-  return !!(vPh && pPh && vPh === pPh);
+
+  if (vPidRaw && pPidRaw) {
+    if (vPidRaw === pPidRaw) {
+      // Guard against two different people sharing an old broken sequential ID
+      if (vPh.length === 10 && pPh.length === 10 && vPh !== pPh) return false;
+      return true;
+    }
+    const vNorm = normalizePatientIdKey(vPidRaw);
+    const pNorm = normalizePatientIdKey(pPidRaw);
+    if (vNorm && pNorm && vNorm === pNorm) {
+      if (vPh.length === 10 && pPh.length === 10 && vPh !== pPh) return false;
+      return true;
+    }
+  }
+
+  // Fallback cleanly by 10-digit phone (links historical visits across VPR-2026-* & VPR-000* IDs)
+  return !!(vPh.length === 10 && pPh.length === 10 && vPh === pPh);
 }
 
 // =============================================================================
@@ -601,7 +600,6 @@ export function deduplicatePatientsAndMergeVisits(rawPatients = [], rawVisits = 
     else if (pt.status === "Active") score += 5000;
     if (pt.isDailyCourse) score += 200;
     if (pt.lastDiagnosis) score += 50;
-    // Prefer canonical older/shorter IDs (e.g., VPR-0001) on exact ties
     if (/^VPR-\d{1,5}$/i.test(String(pt.patientId || ""))) score += 25;
     return score;
   };
@@ -617,11 +615,11 @@ export function deduplicatePatientsAndMergeVisits(rawPatients = [], rawVisits = 
   });
 
   const canonicalPatients = [];
-  const redirectById = new Map(); // raw/normalized duplicate patientId -> canonical patient object
+  const redirectById = new Map(); // duplicate patientId -> canonical patient object
+  const canonicalByPhone = new Map();
   const removedDuplicateIds = [];
 
   groups.forEach(list => {
-    // Also merge sub-duplicates sharing same patientId
     list.sort((a, b) => scorePatient(b) - scorePatient(a));
     const canonical = { ...list[0] };
 
@@ -629,7 +627,6 @@ export function deduplicatePatientsAndMergeVisits(rawPatients = [], rawVisits = 
       const dup = list[i];
       if (!dup || !dup.patientId) continue;
 
-      // Merge any missing fields from duplicate onto canonical
       if ((!canonical.name || canonical.name === "Patient") && dup.name) canonical.name = dup.name;
       if (!canonical.age && dup.age) canonical.age = dup.age;
       if (!canonical.gender && dup.gender) canonical.gender = dup.gender;
@@ -660,65 +657,25 @@ export function deduplicatePatientsAndMergeVisits(rawPatients = [], rawVisits = 
       }
     }
 
-    // Wait: also check if canonical has legacy VPR-2026-... format; record it for sequential normalization below
+    // Keep exact Sheet patientId intact (do NOT silently rename existing Google Sheet IDs)
     redirectById.set(String(canonical.patientId).trim().toUpperCase(), canonical);
     redirectById.set(normalizePatientIdKey(canonical.patientId), canonical);
+    const cPh = normPh(canonical.phone);
+    if (cPh.length === 10) canonicalByPhone.set(cPh, canonical);
     canonicalPatients.push(canonical);
   });
 
-  // Normalize ANY legacy IDs (like VPR-2026-2031) to clean sequential VPR-0001, VPR-0002, VPR-0003...
-  let maxCleanSeq = 0;
-  const usedCleanIds = new Set();
-  canonicalPatients.forEach(cp => {
-    const m = String(cp.patientId || "").trim().toUpperCase().match(/^VPR-0*(\d{1,4})$/);
-    if (m) {
-      const num = parseInt(m[1], 10);
-      if (!isNaN(num) && num < 9000) {
-        const cleanFmt = `VPR-${String(num).padStart(4, "0")}`;
-        if (num > maxCleanSeq) maxCleanSeq = num;
-        if (cp.patientId !== cleanFmt) {
-          redirectById.set(String(cp.patientId).trim().toUpperCase(), cp);
-          cp.patientId = cleanFmt;
-        }
-        usedCleanIds.add(cleanFmt);
-        redirectById.set(cleanFmt, cp);
-      }
-    }
-  });
-
-  const renamedPatients = [];
-  const legacyToCleanMap = new Map();
-  // Sort legacy patients oldest-first so numbering stays logical
-  canonicalPatients
-    .filter(cp => !/^VPR-\d{4}$/.test(String(cp.patientId || "").trim().toUpperCase()))
-    .sort((a, b) => String(a.registrationDate || "").localeCompare(String(b.registrationDate || "")))
-    .forEach(cp => {
-      const oldId = cp.patientId;
-      maxCleanSeq += 1;
-      let nextFmt = `VPR-${String(maxCleanSeq).padStart(4, "0")}`;
-      while (usedCleanIds.has(nextFmt)) {
-        maxCleanSeq += 1;
-        nextFmt = `VPR-${String(maxCleanSeq).padStart(4, "0")}`;
-      }
-      usedCleanIds.add(nextFmt);
-      legacyToCleanMap.set(oldId, nextFmt);
-      redirectById.set(String(oldId).trim().toUpperCase(), cp);
-      redirectById.set(normalizePatientIdKey(oldId), cp);
-      cp.patientId = nextFmt;
-      redirectById.set(nextFmt, cp);
-      renamedPatients.push({ oldId, newId: nextFmt, patient: cp });
-    });
-
-  // Re-point visits from any removed duplicate or normalized patient IDs onto the canonical patient & deduplicate visits
+  // Re-point visits onto their canonical patient (matching phone first if visit has mismatched legacy ID)
   const repointedVisits = [];
-  const renamedVisits = [];
   const visitKeySet = new Set();
   safeVisits.forEach(v => {
+    const vPh = normPh(v.phone);
     const rawPid = String(v.patientId || "").trim().toUpperCase();
     const normPid = normalizePatientIdKey(rawPid);
+    const idTarget = redirectById.get(rawPid) || redirectById.get(normPid);
+    const phoneTarget = vPh.length === 10 ? canonicalByPhone.get(vPh) : null;
     const targetCanonical =
-      redirectById.get(rawPid) ||
-      redirectById.get(normPid) ||
+      (idTarget && (!phoneTarget || idTarget.patientId === phoneTarget.patientId) ? idTarget : phoneTarget) ||
       canonicalPatients.find(cp => doesVisitBelongToPatient(v, cp));
 
     const updatedV = targetCanonical
@@ -730,10 +687,6 @@ export function deduplicatePatientsAndMergeVisits(rawPatients = [], rawVisits = 
         }
       : { ...v };
 
-    if (targetCanonical && String(v.patientId || "").trim().toUpperCase() !== targetCanonical.patientId) {
-      renamedVisits.push(updatedV);
-    }
-
     const vn = parseInt(String(updatedV.visitNumber || 0).replace(/\D/g, ""), 10);
     const dedupeKey = updatedV.patientId && vn > 0
       ? `${updatedV.patientId}::NUM::${vn}`
@@ -743,21 +696,6 @@ export function deduplicatePatientsAndMergeVisits(rawPatients = [], rawVisits = 
     visitKeySet.add(dedupeKey);
     repointedVisits.push(updatedV);
   });
-
-  // Also migrate any local REVIEW_QUEUE items whose patientId was renamed
-  if (legacyToCleanMap.size > 0) {
-    try {
-      const rq = getLocal(KEYS.REVIEW_QUEUE, []);
-      let rqChanged = false;
-      rq.forEach(q => {
-        if (q?.patientId && legacyToCleanMap.has(q.patientId)) {
-          q.patientId = legacyToCleanMap.get(q.patientId);
-          rqChanged = true;
-        }
-      });
-      if (rqChanged) setLocal(KEYS.REVIEW_QUEUE, rq);
-    } catch (_) {}
-  }
 
   // Keep each canonical patient's totals consistent with re-pointed visits
   canonicalPatients.forEach(cp => {
@@ -782,8 +720,8 @@ export function deduplicatePatientsAndMergeVisits(rawPatients = [], rawVisits = 
     patients: canonicalPatients,
     visits: repointedVisits,
     removedDuplicateIds: Array.from(new Set(removedDuplicateIds)),
-    renamedPatients,
-    renamedVisits
+    renamedPatients: [],
+    renamedVisits: []
   };
 }
 
@@ -829,9 +767,9 @@ function purgeRemovedDuplicatePatientsFromCloud(removedDuplicateIds = [], canoni
   }
 }
 
-// Unified Cloud Sync (100% Authoritative Google Sheets Mode when Webhook configured, fast single round-trip)
+// Unified Cloud Sync (100% Authoritative Google Sheets Single Source of Truth)
 export async function fastCloudSync() {
-  if (isGoogleSheetsPrimaryMode() && getWebhookUrl()) {
+  if (getWebhookUrl()) {
     try {
       const sheetRes = await restoreFromGoogleSheets();
       if (sheetRes && sheetRes.ok) {
@@ -847,101 +785,23 @@ export async function fastCloudSync() {
       console.warn("Google Sheets fast sync fallback:", err);
     }
   }
-
-  if (!isSupabaseConnected()) return { ok: false };
-  try {
-    const [, cloudData] = await Promise.all([
-      syncDeletedTombstones(true),
-      supabasePullAllData()
-    ]);
-
-    const deletedPatientIds = new Set(getLocal(KEYS.DELETED_PATIENT_IDS, []).map(id => String(id).trim()));
-    const deletedVisitIds = new Set(getLocal(KEYS.DELETED_VISIT_IDS, []).map(id => String(id).trim()));
-    const deletedEnquiryIds = new Set(getLocal(KEYS.DELETED_ENQUIRY_IDS, []).map(id => String(id).trim()));
-
-    // 1. Merge Patients (cloud + unsynced local)
-    const localPatients = getLocal(KEYS.PATIENTS, []);
-    const pMap = new Map();
-    (cloudData.patients || []).forEach(p => {
-      if (p && p.patientId && !deletedPatientIds.has(String(p.patientId).trim())) {
-        pMap.set(p.patientId, {
-          ...p,
-          registrationDate: p.registrationDate ? String(p.registrationDate).replace(/2000/g, "2026") : p.registrationDate,
-          lastVisitDate: p.lastVisitDate ? String(p.lastVisitDate).replace(/2000/g, "2026") : p.lastVisitDate
-        });
-      }
-    });
-    localPatients.forEach(lp => {
-      if (!lp || !lp.patientId || deletedPatientIds.has(String(lp.patientId).trim())) return;
-      const existing = pMap.get(lp.patientId);
-      if (!existing) {
-        pMap.set(lp.patientId, lp);
-      } else {
-        const totalVisits = Math.max(Number(lp.totalVisits) || 0, Number(existing.totalVisits) || 0);
-        let status = existing.status || lp.status || "Active";
-        if (lp.status === "Completed" || existing.status === "Completed") status = "Completed";
-        else if (totalVisits > 0) status = "Active";
-        pMap.set(lp.patientId, { ...lp, ...existing, totalVisits, status });
-      }
-    });
-
-    // 2. Merge Visits (cloud + unsynced local, zero clashing)
-    const localVisits = getLocal(KEYS.VISITS, []);
-    const vMap = new Map();
-    (cloudData.visits || []).forEach(v => {
-      if (v && v.visitId && !deletedVisitIds.has(String(v.visitId).trim()) && !deletedPatientIds.has(String(v.patientId || "").trim())) {
-        vMap.set(v.visitId, {
-          ...v,
-          date: v.date ? String(v.date).replace(/2000/g, "2026") : v.date
-        });
-      }
-    });
-    localVisits.forEach(lv => {
-      if (lv && lv.visitId && !deletedVisitIds.has(String(lv.visitId).trim()) && !deletedPatientIds.has(String(lv.patientId || "").trim())) {
-        if (!vMap.has(lv.visitId)) {
-          vMap.set(lv.visitId, lv);
-        }
-      }
-    });
-
-    // Deduplicate patients & merge their visits cleanly + normalize legacy VPR IDs
-    const deduped = deduplicatePatientsAndMergeVisits(Array.from(pMap.values()), Array.from(vMap.values()));
-    if (deduped.removedDuplicateIds.length > 0 || deduped.renamedPatients?.length > 0) {
-      purgeRemovedDuplicatePatientsFromCloud(deduped.removedDuplicateIds, deduped.patients, deduped.visits, deduped.renamedPatients, deduped.renamedVisits);
-    }
-
-    // 3. Merge Enquiries (strictly honoring deleted tombstones across both id & enquiryId)
-    const localEnqs = getLocal(KEYS.ENQUIRIES, []);
-    const eMap = new Map();
-    (cloudData.enquiries || []).forEach(e => {
-      const id = String(e.id || e.enquiryId || "").trim();
-      const altId = String(e.enquiryId || e.id || "").trim();
-      if (id && !deletedEnquiryIds.has(id) && (!altId || !deletedEnquiryIds.has(altId))) {
-        eMap.set(id, { ...e, id });
-      }
-    });
-    localEnqs.forEach(le => {
-      const id = String(le.id || le.enquiryId || "").trim();
-      const altId = String(le.enquiryId || le.id || "").trim();
-      if (id && !deletedEnquiryIds.has(id) && (!altId || !deletedEnquiryIds.has(altId)) && !eMap.has(id)) {
-        eMap.set(id, { ...le, id });
-      }
-    });
-
-    const finalEnqs = Array.from(eMap.values());
-    setLocal(KEYS.PATIENTS, deduped.patients);
-    setLocal(KEYS.VISITS, deduped.visits);
-    setLocal(KEYS.ENQUIRIES, finalEnqs);
-
-    return { ok: true, patients: deduped.patients, visits: deduped.visits, enquiries: finalEnqs };
-  } catch (err) {
-    console.warn("fastCloudSync notice:", err);
-    return { ok: false, error: err.message };
-  }
+  return { ok: false };
 }
 
 // Initial Data Seed (Only Auth, NO dummy/previous patient data)
 function initializeLocalDatabase() {
+  // One-time cleanup of stale Supabase-era patient tombstones & Supabase local credentials so Google Sheet patients mirror 1:1
+  try {
+    if (!localStorage.getItem("vindhy_sheets_only_v2_migrated")) {
+      localStorage.removeItem(KEYS.DELETED_PATIENT_IDS);
+      localStorage.removeItem(KEYS.CONFIRMED_SHEET_IDS);
+      localStorage.removeItem("vindhy_supabase_url");
+      localStorage.removeItem("vindhy_supabase_anon_key");
+      localStorage.setItem(KEYS.SHEETS_ONLY_MODE, "true");
+      localStorage.setItem("vindhy_sheets_only_v2_migrated", "true");
+    }
+  } catch (_) {}
+
   // Auth
   const auth = getLocal(KEYS.AUTH, null);
   if (!auth) {
@@ -1159,12 +1019,16 @@ export async function restoreFromGoogleSheets() {
         sheetReturnedPatients.forEach(rp => {
           if (rp && (rp.patientId || rp.phone)) {
             const cleanId = String(rp.patientId || "").trim();
-            if (cleanId && deletedPatientIds.has(cleanId)) return;
+            // Only skip if recently deleted locally (45s window) OR explicitly deleted via deletePatient
+            if (cleanId && (recentOps.deletes[cleanId] || deletedPatientIds.has(cleanId))) return;
             const cleanPhone = rp.phone ? String(rp.phone).trim() : "";
 
             const patientStatus = (rp.status && String(rp.status).trim())
               ? String(rp.status).trim()
               : (Number(rp.totalVisits) > 0 ? "Active" : "Waiting for Doctor");
+
+            const cleanReg = rp.registrationDate ? cleanDateOnly(rp.registrationDate) : getTodayISTString();
+            const cleanLast = rp.lastVisitDate ? cleanDateOnly(rp.lastVisitDate) : cleanReg;
 
             const patientObj = {
               ...rp,
@@ -1177,8 +1041,8 @@ export async function restoreFromGoogleSheets() {
               firstVisitReason: rp.firstVisitReason || "Physiotherapy Consultation",
               status: patientStatus,
               totalVisits: Number(rp.totalVisits) || 0,
-              registrationDate: rp.registrationDate ? String(rp.registrationDate).replace(/2000/g, "2026").slice(0, 10) : getTodayISTIso(),
-              lastVisitDate: rp.lastVisitDate ? String(rp.lastVisitDate).replace(/2000/g, "2026").slice(0, 10) : (rp.registrationDate ? String(rp.registrationDate).replace(/2000/g, "2026").slice(0, 10) : getTodayISTIso())
+              registrationDate: cleanReg,
+              lastVisitDate: cleanLast
             };
 
             if (cleanId) {
@@ -1188,17 +1052,25 @@ export async function restoreFromGoogleSheets() {
           }
         });
 
-        // Keep local/Supabase patients that haven't been confirmed in Sheets yet (e.g. cold-start POST, offline create, or pre-redeploy Sheet)
+        // Build lookup of canonical phones so visits with historical IDs (e.g. VPR-0002 -> VPR-2026-2033) are NEVER dropped
+        const activePatientPhones = new Set(
+          Array.from(pMap.values())
+            .map(p => String(p.phone || "").replace(/\D/g, "").slice(-10))
+            .filter(ph => ph.length === 10)
+        );
+
+        // Keep local patients that haven't been confirmed in Sheets yet (e.g. cold-start POST or offline create)
         // Only remove local rows not in Sheet if they WERE previously confirmed in Sheets (meaning user deleted them inside the Sheet)
         const pendingPushPatients = [];
         const localPatientsBeforeMerge = getLocal(KEYS.PATIENTS, []);
         localPatientsBeforeMerge.forEach(lp => {
-          if (!lp || !lp.patientId || deletedPatientIds.has(String(lp.patientId).trim())) return;
+          if (!lp || !lp.patientId || deletedPatientIds.has(String(lp.patientId).trim()) || recentOps.deletes[String(lp.patientId).trim()]) return;
           const pid = String(lp.patientId).trim();
+          const lpPh = String(lp.phone || "").replace(/\D/g, "").slice(-10);
+          if (lpPh.length === 10) activePatientPhones.add(lpPh);
           if (recentOps.upserts[pid]) {
             pMap.set(pid, { ...(pMap.get(pid) || {}), ...lp });
           } else if (!pMap.has(pid) && !prevConfirmed.patients.has(pid)) {
-            // Never yet confirmed in Google Sheets -> keep safe & re-sync to Sheets!
             pMap.set(pid, lp);
             pendingPushPatients.push(lp);
           }
@@ -1211,7 +1083,7 @@ export async function restoreFromGoogleSheets() {
           if (rv && (rv.visitId || rv.patientId)) {
             const pSuffix = getCleanPatientIdSuffix(rv.patientId) || rv.patientId || "PT";
             const cleanVId = String(rv.visitId || `VST-${pSuffix}-${rv.visitNumber || 1}`).trim();
-            if (deletedVisitIds.has(cleanVId)) return;
+            if (deletedVisitIds.has(cleanVId) || recentOps.deletes[cleanVId]) return;
             if (rv.patientId && deletedPatientIds.has(String(rv.patientId).trim())) return;
             vMap.set(cleanVId, {
               ...rv,
@@ -1224,7 +1096,7 @@ export async function restoreFromGoogleSheets() {
 
         const pendingPushVisits = [];
         getLocal(KEYS.VISITS, []).forEach(lv => {
-          if (!lv || !lv.visitId || deletedVisitIds.has(String(lv.visitId).trim())) return;
+          if (!lv || !lv.visitId || deletedVisitIds.has(String(lv.visitId).trim()) || recentOps.deletes[String(lv.visitId).trim()]) return;
           if (lv.patientId && deletedPatientIds.has(String(lv.patientId).trim())) return;
           const vid = String(lv.visitId).trim();
           if (recentOps.upserts[vid]) {
@@ -1238,7 +1110,8 @@ export async function restoreFromGoogleSheets() {
         const mergedPatients = Array.from(pMap.values());
         const mergedVisits = Array.from(vMap.values()).filter(v => {
           const pid = String(v.patientId || "").trim();
-          return !pid || pMap.has(pid) || Boolean(recentOps.upserts[pid]);
+          const vPh = String(v.phone || "").replace(/\D/g, "").slice(-10);
+          return !pid || pMap.has(pid) || (vPh.length === 10 && activePatientPhones.has(vPh)) || Boolean(recentOps.upserts[pid]);
         });
 
         // 3. Authoritative Google Sheets Enquiries (strictly honoring tombstones)
@@ -1446,9 +1319,10 @@ export const api = {
     const todayVisitsList = visits.filter(v => v && (v.date === todayIso || isSameDayIST(v.date, todayClean)));
     const activeTreatments = patients.filter(p => p.status === "Active" || (p.status !== "Waiting for Doctor" && p.status !== "Completed" && (p.totalVisits || 0) > 0)).length;
 
-    // Count enrolled/active + waiting cleanly (never diverging from directory)
-    const enrolledPatientsCount = patients.filter(p => p.status !== "Waiting for Doctor" && (p.totalVisits || 0) > 0).length;
-    const totalPatientsCount = enrolledPatientsCount > 0 ? enrolledPatientsCount : patients.filter(p => p.status !== "Waiting for Doctor" || (p.totalVisits || 0) > 0).length;
+    // Count enrolled/active + completed patients cleanly from Google Sheets (never hiding active Sheet patients!)
+    const isWaitingFn = (p) => Boolean(p && ((p.status || "").toLowerCase().includes("wait") || (p.status !== "Active" && p.status !== "Completed" && !(p.status || "").toLowerCase().includes("complete") && (p.totalVisits || 0) === 0)));
+    const enrolledPatientsCount = patients.filter(p => !isWaitingFn(p)).length;
+    const totalPatientsCount = enrolledPatientsCount;
 
     // Filter genuinely active leads (exclude converted, linked, or already enrolled phone numbers)
     const enrolledPhones = new Set(

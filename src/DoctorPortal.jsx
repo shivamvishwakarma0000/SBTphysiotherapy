@@ -22,13 +22,6 @@ import {
   fastCloudSync,
   syncToGoogleSheets,
   clearLocalPatientsCache,
-  getSupabaseConfig,
-  setSupabaseConfig,
-  isSupabaseConnected,
-  testSupabaseConnection,
-  getSupabaseSchemaSql,
-  supabasePushAllData,
-  supabasePullAllData,
   isDoctorSessionValid,
   saveDoctorSession,
   lockDoctorSession,
@@ -497,16 +490,6 @@ export default function DoctorPortal({ onClose, themeProps }) {
   const [driveBackupLoading, setDriveBackupLoading] = useState(false);
   const [driveBackupMsg, setDriveBackupMsg] = useState("");
 
-  // Supabase PostgreSQL Database States
-  const [supabaseConfig, setSupabaseConfigState] = useState(() => getSupabaseConfig());
-  const [supabaseUrlInput, setSupabaseUrlInput] = useState(() => getSupabaseConfig().url);
-  const [supabaseKeyInput, setSupabaseKeyInput] = useState(() => getSupabaseConfig().anonKey);
-  const [supabaseTestMsg, setSupabaseTestMsg] = useState({ text: "", isError: false, isSuccess: false });
-  const [supabaseTesting, setSupabaseTesting] = useState(false);
-  const [supabaseSyncing, setSupabaseSyncing] = useState(false);
-  const [showSqlSchemaModal, setShowSqlSchemaModal] = useState(false);
-  const [copiedSql, setCopiedSql] = useState(false);
-
   // Clinic Map Location State
   const DEFAULT_CLINIC_LOCATION = {
     address: CLINIC_EXACT_LOCATION.address,
@@ -695,8 +678,18 @@ export default function DoctorPortal({ onClose, themeProps }) {
     return false;
   };
 
+  const isWaitingPatient = (p) => {
+    if (!p) return false;
+    const st = String(p.status || "").trim().toLowerCase();
+    if (st.includes("wait")) return true;
+    if (st === "active" || st.includes("complete")) return false;
+    return (Number(p.totalVisits) || 0) === 0;
+  };
+
+  const isEnrolledPatient = (p) => Boolean(p && !isWaitingPatient(p));
+
   const isPatientVisitedToday = (p) => {
-    if (!p || p.status === "Waiting for Doctor" || (p.totalVisits || 0) <= 0) return false;
+    if (!p || isWaitingPatient(p)) return false;
     const todayClean = getTodayISTString();
     if (isSameDayIST(p.lastVisitDate, todayClean) || isSameDayIST(p.registrationDate, todayClean)) return true;
     return (todayVisits || []).some(v => doesVisitBelongToPatient(v, p)) ||
@@ -720,14 +713,14 @@ export default function DoctorPortal({ onClose, themeProps }) {
     }
 
     if (patientFilter === "all") {
-      // Show all enrolled patients (both active & completed, excluding waiting queue)
-      list = list.filter(p => p.status !== "Waiting for Doctor" && (p.totalVisits || 0) > 0);
+      // Show all enrolled patients from Google Sheet (both active & completed, excluding waiting queue)
+      list = list.filter(p => isEnrolledPatient(p));
     } else if (patientFilter === "today") {
       list = list.filter(p => isPatientVisitedToday(p));
     } else if (patientFilter === "active") {
-      list = list.filter(p => (p.status || "Active").toLowerCase() === "active" && p.status !== "Waiting for Doctor" && (p.totalVisits || 0) > 0 && !(p.status || "").toLowerCase().includes("complete"));
+      list = list.filter(p => isEnrolledPatient(p) && !(p.status || "").toLowerCase().includes("complete"));
     } else if (patientFilter === "waiting") {
-      list = list.filter(p => (p.status || "").toLowerCase().includes("wait") || (p.totalVisits || 0) === 0);
+      list = list.filter(p => isWaitingPatient(p));
     } else if (patientFilter === "completed") {
       list = list.filter(p => (p.status || "").toLowerCase().includes("complete"));
     }
@@ -2842,74 +2835,6 @@ export default function DoctorPortal({ onClose, themeProps }) {
     }
   };
 
-  const handleSaveSupabaseConfig = (e) => {
-    if (e) e.preventDefault();
-    const cleanUrl = (supabaseUrlInput || "").trim();
-    const cleanKey = (supabaseKeyInput || "").trim();
-    setSupabaseConfig(cleanUrl, cleanKey);
-    setSupabaseConfigState(getSupabaseConfig());
-    setSupabaseTestMsg({ text: "✅ Supabase credentials saved successfully!", isSuccess: true, isError: false });
-    setTimeout(() => setSupabaseTestMsg({ text: "", isError: false, isSuccess: false }), 4000);
-  };
-
-  const handleTestSupabaseConnection = async () => {
-    setSupabaseTesting(true);
-    setSupabaseTestMsg({ text: "⏳ Connecting to Supabase PostgreSQL database...", isSuccess: false, isError: false });
-    try {
-      const res = await testSupabaseConnection(supabaseUrlInput, supabaseKeyInput);
-      if (res.ok) {
-        setSupabaseTestMsg({ text: `✅ ${res.message}`, isSuccess: true, isError: false });
-      } else {
-        setSupabaseTestMsg({ text: `❌ ${res.message}`, isSuccess: false, isError: true });
-      }
-    } catch (err) {
-      setSupabaseTestMsg({ text: `❌ Connection error: ${err.message}`, isSuccess: false, isError: true });
-    } finally {
-      setSupabaseTesting(false);
-    }
-  };
-
-  const handleSyncToSupabase = async () => {
-    setSupabaseSyncing(true);
-    setSupabaseTestMsg({ text: "⏳ Syncing all local patients and visits to Supabase PostgreSQL...", isSuccess: false, isError: false });
-    try {
-      setSupabaseConfig(supabaseUrlInput, supabaseKeyInput);
-      const res = await supabasePushAllData(patients, todayVisits, enquiries);
-      setSupabaseTestMsg({
-        text: `✅ Synced ${res.patientsCount} patients, ${res.visitsCount} visits, and ${res.enquiriesCount} enquiries to Supabase database!`,
-        isSuccess: true,
-        isError: false
-      });
-    } catch (err) {
-      setSupabaseTestMsg({ text: `❌ Sync error: ${err.message}`, isSuccess: false, isError: true });
-    } finally {
-      setSupabaseSyncing(false);
-    }
-  };
-
-  const handlePullFromSupabase = async () => {
-    setSupabaseSyncing(true);
-    setSupabaseTestMsg({ text: "⏳ Pulling all records from Supabase database...", isSuccess: false, isError: false });
-    try {
-      setSupabaseConfig(supabaseUrlInput, supabaseKeyInput);
-      const res = await supabasePullAllData();
-      if (res.patients && res.patients.length > 0) {
-        setPatients(res.patients);
-      }
-      setSupabaseTestMsg({
-        text: `✅ Pulled ${res.patients?.length || 0} patients and ${res.visits?.length || 0} visits from Supabase database!`,
-        isSuccess: true,
-        isError: false
-      });
-      fetchStats();
-      fetchPatients();
-    } catch (err) {
-      setSupabaseTestMsg({ text: `❌ Pull error: ${err.message}`, isSuccess: false, isError: true });
-    } finally {
-      setSupabaseSyncing(false);
-    }
-  };
-
   // Note: buildReceiptPDF and downloadReceiptPDF are imported from ./receiptUtils
 
   const handleDownloadPDF = (receipt) => {
@@ -3214,7 +3139,7 @@ _(Saved in patient clinic records)_`;
               className="doctor-refresh-btn"
               onClick={handleDoctorFullRefresh}
               disabled={isDoctorRefreshing}
-              title="Refresh clinic data from Supabase & Google Sheets"
+              title="Refresh clinic data directly from Google Sheets"
               style={{
                 display: "inline-flex",
                 alignItems: "center",
@@ -3260,15 +3185,15 @@ _(Saved in patient clinic records)_`;
           <button className={activeTab === "waiting" ? "active" : ""} onClick={() => selectDoctorTab("waiting")}>
             <span className="nav-tab-desktop">⏳ 3. Waiting Queue</span>
             <span className="nav-tab-mobile">⏳ Waiting</span>
-            {patients.filter(p => !isDummyPatient(p) && p.status === "Waiting for Doctor" && (p.totalVisits || 0) === 0).length > 0 && (
+            {patients.filter(p => !isDummyPatient(p) && isWaitingPatient(p)).length > 0 && (
               <span className="enq-badge" style={{ background: "#f59e0b" }}>
-                {patients.filter(p => !isDummyPatient(p) && p.status === "Waiting for Doctor" && (p.totalVisits || 0) === 0).length}
+                {patients.filter(p => !isDummyPatient(p) && isWaitingPatient(p)).length}
               </span>
             )}
           </button>
           <button className={activeTab === "patients" ? "active" : ""} onClick={() => { selectDoctorTab("patients"); fetchPatients(); }}>
-            <span className="nav-tab-desktop">👥 4. Enrolled Patients ({patients.filter(p => !isDummyPatient(p) && (p.status !== "Waiting for Doctor" || (p.totalVisits || 0) > 0)).length})</span>
-            <span className="nav-tab-mobile">👥 Enrolled ({patients.filter(p => !isDummyPatient(p) && (p.status !== "Waiting for Doctor" || (p.totalVisits || 0) > 0)).length})</span>
+            <span className="nav-tab-desktop">👥 4. Enrolled Patients ({patients.filter(p => !isDummyPatient(p) && isEnrolledPatient(p)).length})</span>
+            <span className="nav-tab-mobile">👥 Enrolled ({patients.filter(p => !isDummyPatient(p) && isEnrolledPatient(p)).length})</span>
           </button>
           <button className={activeTab === "today" ? "active" : ""} onClick={() => { selectDoctorTab("today"); fetchTodayVisits(); }}>
             <span className="nav-tab-desktop">📅 5. Today's Visits ({todayVisits.length})</span>
@@ -3419,7 +3344,7 @@ _(Saved in patient clinic records)_`;
                 <div className="card-icon-bubble amber">⏳</div>
                 <strong className="card-title">Waiting Queue</strong>
                 <span className="card-count-badge amber">
-                  {patients.filter(p => p.status === "Waiting for Doctor" || (p.totalVisits || 0) === 0).length} Waiting
+                  {patients.filter(p => isWaitingPatient(p)).length} Waiting
                 </span>
               </div>
 
@@ -3427,7 +3352,7 @@ _(Saved in patient clinic records)_`;
                 <div className="card-icon-bubble teal">👥</div>
                 <strong className="card-title">Enrolled Patients</strong>
                 <span className="card-count-badge teal">
-                  {patients.filter(p => p.status !== "Waiting for Doctor" && (p.totalVisits || 0) > 0).length} Patients
+                  {patients.filter(p => isEnrolledPatient(p)).length} Patients
                 </span>
               </div>
 
@@ -3487,7 +3412,7 @@ _(Saved in patient clinic records)_`;
                 <div className="panel-header">
                   <div>
                     <h3 style={{ margin: 0, fontSize: "15px", fontWeight: "700" }}>Recent Patients</h3>
-                    <span style={{ fontSize: "12px", color: "var(--text-secondary)" }}>{patients.filter(p => p.status !== "Waiting for Doctor" && (p.totalVisits || 0) > 0).length} total enrolled</span>
+                    <span style={{ fontSize: "12px", color: "var(--text-secondary)" }}>{patients.filter(p => isEnrolledPatient(p)).length} total enrolled</span>
                   </div>
                   <button className="text-link-btn" onClick={() => { setActiveTab("patients"); fetchPatients(); }}>View All →</button>
                 </div>
@@ -3502,7 +3427,7 @@ _(Saved in patient clinic records)_`;
                       </tr>
                     </thead>
                     <tbody>
-                      {patients.filter(p => p.status !== "Waiting for Doctor" && (p.totalVisits || 0) > 0).slice(0, 5).map(p => (
+                      {patients.filter(p => isEnrolledPatient(p)).slice(0, 5).map(p => (
                         <tr key={p.patientId}>
                           <td><span className="patient-id-badge">{p.patientId}</span></td>
                           <td><strong>{p.name}</strong> ({p.age}y/{p.gender?.[0] || ""})</td>
@@ -3512,7 +3437,7 @@ _(Saved in patient clinic records)_`;
                           </td>
                         </tr>
                       ))}
-                      {patients.filter(p => p.status !== "Waiting for Doctor" && (p.totalVisits || 0) > 0).length === 0 && (
+                      {patients.filter(p => isEnrolledPatient(p)).length === 0 && (
                         <tr>
                           <td colSpan="4" className="empty-cell">No enrolled patients yet. Consult patients from Waiting Queue to build clinical records.</td>
                         </tr>
@@ -4532,7 +4457,7 @@ _(Saved in patient clinic records)_`;
                   className={`filter-pill ${patientFilter === "all" ? "active" : ""}`}
                   onClick={() => setPatientFilter("all")}
                 >
-                  Enrolled ({patients.filter(p => p.status !== "Waiting for Doctor" && (p.totalVisits || 0) > 0).length})
+                  Enrolled ({patients.filter(p => isEnrolledPatient(p)).length})
                 </button>
                 <button
                   className={`filter-pill ${patientFilter === "today" ? "active" : ""}`}
@@ -4544,13 +4469,13 @@ _(Saved in patient clinic records)_`;
                   className={`filter-pill ${patientFilter === "active" ? "active" : ""}`}
                   onClick={() => setPatientFilter("active")}
                 >
-                  Active ({patients.filter(p => (p.status || "Active").toLowerCase() === "active" && p.status !== "Waiting for Doctor" && (p.totalVisits || 0) > 0).length})
+                  Active ({patients.filter(p => isEnrolledPatient(p) && !(p.status || "").toLowerCase().includes("complete")).length})
                 </button>
                 <button
                   className={`filter-pill ${patientFilter === "waiting" ? "active" : ""}`}
                   onClick={() => setPatientFilter("waiting")}
                 >
-                  ⏳ Waiting ({patients.filter(p => (p.status || "").toLowerCase().includes("wait") || (p.totalVisits || 0) === 0).length})
+                  ⏳ Waiting ({patients.filter(p => isWaitingPatient(p)).length})
                 </button>
                 <button
                   className={`filter-pill ${patientFilter === "completed" ? "active" : ""}`}
@@ -4593,7 +4518,7 @@ _(Saved in patient clinic records)_`;
                 </thead>
                 <tbody>
                   {filteredPatients.map(p => {
-                    const isWaiting = p.status === "Waiting for Doctor" || (p.totalVisits || 0) === 0;
+                    const isWaiting = isWaitingPatient(p);
                     const isCompleted = (p.status || "").toLowerCase().includes("complete");
 
                     return (
@@ -4747,7 +4672,7 @@ _(Saved in patient clinic records)_`;
             {/* Mobile Patient Cards (No horizontal overflow, compact & touch-friendly) */}
             <div className="mobile-patient-cards hide-on-desktop">
               {filteredPatients.map(p => {
-                const isWaiting = p.status === "Waiting for Doctor" || (p.totalVisits || 0) === 0;
+                const isWaiting = isWaitingPatient(p);
                 const isCompleted = (p.status || "").toLowerCase().includes("complete");
 
                 return (
@@ -6260,24 +6185,24 @@ _(Saved in patient clinic records)_`;
                     </strong>
                   </div>
                   <div className="status-row">
-                    <span>Active Database Mode:</span>
+                    <span>Active Database Engine:</span>
                     <strong className="text-green">
-                      {sheetsOnlyMode ? "🟢 100% Google Sheet Authoritative" : "Hybrid Cloud"}
+                      🟢 100% Google Sheets Real-Time Only
                     </strong>
                   </div>
                   <div className="status-row">
-                    <span>Pending Sync Records:</span>
-                    <span>{stats.pendingSyncCount || 0} records</span>
+                    <span>External Databases:</span>
+                    <span>Removed (Google Sheet + Drive Backup Only)</span>
                   </div>
                 </div>
 
-                {/* Google Sheet Only Mode Switch */}
+                {/* Google Sheet Only Mode Banner */}
                 <div style={{
                   marginTop: "12px",
                   padding: "10px 12px",
                   borderRadius: "10px",
-                  background: sheetsOnlyMode ? "rgba(16, 185, 129, 0.1)" : "rgba(148, 163, 184, 0.1)",
-                  border: sheetsOnlyMode ? "1.5px solid #10b981" : "1px solid #94a3b8",
+                  background: "rgba(16, 185, 129, 0.1)",
+                  border: "1.5px solid #10b981",
                   display: "flex",
                   justifyContent: "space-between",
                   alignItems: "center",
@@ -6286,30 +6211,12 @@ _(Saved in patient clinic records)_`;
                 }}>
                   <div style={{ flex: "1 1 200px" }}>
                     <strong style={{ fontSize: "13px", display: "block", color: "var(--heading)" }}>
-                      📊 Run App 100% on Google Sheets
+                      📊 100% Google Sheets Live Mode Active
                     </strong>
                     <span style={{ fontSize: "11.5px", color: "var(--text-secondary)" }}>
-                      All edits &amp; deletes (even clearing the entire Sheet) sync identically across all devices with zero old data returning.
+                      All adds, edits &amp; deletes update your Google Sheet in real time. Google Drive backup runs read-only at 11:40 PM IST for safety and never brings back deleted data.
                     </span>
                   </div>
-                  <button
-                    type="button"
-                    className={sheetsOnlyMode ? "primary-btn" : "secondary-btn"}
-                    style={{ minHeight: "36px", padding: "6px 14px", fontSize: "12px", fontWeight: "800" }}
-                    onClick={async () => {
-                      const next = !sheetsOnlyMode;
-                      setSheetsOnlyMode(next);
-                      setGoogleSheetsPrimaryMode(next);
-                      if (next && getWebhookUrl()) {
-                        setRestoreLoading(true);
-                        await restoreFromGoogleSheets().catch(() => {});
-                        await Promise.all([fetchStats(), fetchPatients(), fetchTodayVisits(), fetchAllVisits(), fetchEnquiries()]);
-                        setRestoreLoading(false);
-                      }
-                    }}
-                  >
-                    {sheetsOnlyMode ? "✅ ON (Sheet Only)" : "⚪ Enable Sheet Only"}
-                  </button>
                 </div>
 
                 {/* Automatic Nightly 11:40 PM IST Google Drive Backup Card */}
@@ -6322,7 +6229,7 @@ _(Saved in patient clinic records)_`;
                 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px", marginBottom: "6px" }}>
                     <strong style={{ fontSize: "13.5px", color: "#0284c7" }}>
-                      ☁️ Daily Google Drive Backup (11:40 PM IST)
+                      ☁️ Daily Google Drive Safety Backup (11:40 PM IST)
                     </strong>
                     <span style={{
                       fontSize: "11px",
@@ -6336,7 +6243,7 @@ _(Saved in patient clinic records)_`;
                     </span>
                   </div>
                   <p style={{ margin: "0 0 10px 0", fontSize: "12px", color: "var(--text-secondary)", lineHeight: "1.45" }}>
-                    Automatically saves all patients, visits, receipts, and daily data every night at <strong>11:40 PM IST</strong> into your Google Drive folder (<strong>{driveBackupConfig.folderName}</strong>).
+                    One-way daily safety snapshot saved every night at <strong>11:40 PM IST</strong> into Google Drive folder (<strong>{driveBackupConfig.folderName}</strong>). Requires the latest Apps Script deployed once inside Google Sheets.
                   </p>
 
                   {driveBackupConfig.lastBackupAt && (
@@ -6464,124 +6371,6 @@ _(Saved in patient clinic records)_`;
                     }}
                   >
                     ⚡ Reset to Official Google Sheets Webhook
-                  </button>
-                </div>
-              </div>
-
-              {/* 🗄️ Supabase PostgreSQL Database (Dual-Engine with Google Sheets) */}
-              <div className="settings-card" style={{ border: "1.5px solid #3b82f6", background: "linear-gradient(180deg, rgba(59, 130, 246, 0.05) 0%, var(--bg-card, #1e293b) 100%)" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px", marginBottom: "8px" }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                    <span style={{ fontSize: "22px" }}>🗄️</span>
-                    <h3 style={{ margin: 0, color: "#3b82f6" }}>Supabase PostgreSQL Database</h3>
-                  </div>
-                  <span style={{
-                    fontSize: "11px",
-                    fontWeight: "800",
-                    padding: "3px 8px",
-                    borderRadius: "6px",
-                    background: supabaseConfig.isConfigured ? "rgba(16, 185, 129, 0.15)" : "rgba(148, 163, 184, 0.15)",
-                    color: supabaseConfig.isConfigured ? "#10b981" : "#94a3b8",
-                    border: `1px solid ${supabaseConfig.isConfigured ? "rgba(16, 185, 129, 0.4)" : "rgba(148, 163, 184, 0.3)"}`
-                  }}>
-                    {supabaseConfig.isConfigured ? "🟢 DATABASE CONFIGURED" : "⚪ NOT CONFIGURED"}
-                  </span>
-                </div>
-
-                <p style={{ fontSize: "12.5px", color: "var(--text-secondary, #94a3b8)", margin: "0 0 12px 0", lineHeight: "1.5" }}>
-                  Connect your live PostgreSQL database on Supabase (supabase.com). Runs 100% serverless on Netlify, syncs alongside your Google Sheets, and keeps clinical records persistent across all doctors &amp; patient devices.
-                </p>
-
-                <form onSubmit={handleSaveSupabaseConfig}>
-                  <label>
-                    Supabase Project URL
-                    <input
-                      type="url"
-                      placeholder="https://xyzcompany.supabase.co"
-                      value={supabaseUrlInput}
-                      onChange={(e) => setSupabaseUrlInput(e.target.value)}
-                      style={{ fontSize: "12px", fontFamily: "monospace" }}
-                    />
-                  </label>
-                  <label style={{ marginTop: "8px" }}>
-                    Supabase Anon Public API Key
-                    <input
-                      type="password"
-                      placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
-                      value={supabaseKeyInput}
-                      onChange={(e) => setSupabaseKeyInput(e.target.value)}
-                      style={{ fontSize: "12px", fontFamily: "monospace" }}
-                    />
-                  </label>
-
-                  {supabaseTestMsg.text && (
-                    <div style={{
-                      marginTop: "10px",
-                      padding: "8px 12px",
-                      borderRadius: "8px",
-                      fontSize: "12px",
-                      fontWeight: "700",
-                      background: supabaseTestMsg.isError ? "rgba(239, 68, 68, 0.12)" : supabaseTestMsg.isSuccess ? "rgba(16, 185, 129, 0.12)" : "rgba(59, 130, 246, 0.12)",
-                      color: supabaseTestMsg.isError ? "#ef4444" : supabaseTestMsg.isSuccess ? "#10b981" : "#38bdf8",
-                      border: `1px solid ${supabaseTestMsg.isError ? "rgba(239, 68, 68, 0.3)" : supabaseTestMsg.isSuccess ? "rgba(16, 185, 129, 0.3)" : "rgba(59, 130, 246, 0.3)"}`
-                    }}>
-                      {supabaseTestMsg.text}
-                    </div>
-                  )}
-
-                  <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginTop: "12px" }}>
-                    <button type="submit" className="primary-btn" style={{ flex: 1, minHeight: "40px", fontSize: "13px" }}>
-                      💾 Save Supabase Credentials
-                    </button>
-                    <button
-                      type="button"
-                      className="secondary-btn"
-                      onClick={handleTestSupabaseConnection}
-                      disabled={supabaseTesting}
-                      style={{ minHeight: "40px", fontSize: "13px" }}
-                    >
-                      {supabaseTesting ? "⏳ Testing..." : "⚡ Test Database Connection"}
-                    </button>
-                  </div>
-                </form>
-
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px", marginTop: "12px" }}>
-                  <button
-                    type="button"
-                    className="secondary-btn"
-                    onClick={handleSyncToSupabase}
-                    disabled={supabaseSyncing}
-                    title="Export all local patients and visits into your Supabase database"
-                    style={{ fontSize: "12px", padding: "8px" }}
-                  >
-                    {supabaseSyncing ? "⏳ Syncing..." : "🔄 Sync All Records to Supabase"}
-                  </button>
-                  <button
-                    type="button"
-                    className="secondary-btn"
-                    onClick={handlePullFromSupabase}
-                    disabled={supabaseSyncing}
-                    title="Pull latest patients and visits from Supabase into website"
-                    style={{ fontSize: "12px", padding: "8px" }}
-                  >
-                    {supabaseSyncing ? "⏳ Pulling..." : "📥 Pull Records from Supabase"}
-                  </button>
-                </div>
-
-                <div style={{ marginTop: "12px", display: "flex", gap: "8px" }}>
-                  <button
-                    type="button"
-                    className="secondary-btn full-btn"
-                    onClick={() => setShowSqlSchemaModal(true)}
-                    style={{
-                      background: "rgba(37, 99, 235, 0.08)",
-                      borderColor: "rgba(37, 99, 235, 0.3)",
-                      color: "#3b82f6",
-                      fontSize: "12px",
-                      fontWeight: "700"
-                    }}
-                  >
-                    📋 View &amp; Copy 1-Click SQL Schema for Supabase
                   </button>
                 </div>
               </div>
@@ -10421,7 +10210,7 @@ _(Saved in patient clinic records)_`;
           <span className="nav-label-4">Patients</span>
           {(() => {
             const livePatientsBadge = patients.length > 0
-              ? patients.filter(p => p.status !== "Waiting for Doctor" && (p.totalVisits || 0) > 0).length
+              ? patients.filter(p => isEnrolledPatient(p)).length
               : (stats.totalPatients || 0);
             return livePatientsBadge > 0 ? <span className="bottom-nav-badge">{livePatientsBadge}</span> : null;
           })()}
@@ -10582,126 +10371,6 @@ _(Saved in patient clinic records)_`;
                 <span className="logout-icon">🔒</span>
                 <span>Lock Doctor Portal (30d Session)</span>
               </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ================= SUPABASE SQL SCHEMA MODAL ================= */}
-      {showSqlSchemaModal && (
-        <div
-          className="modal-overlay"
-          onClick={() => setShowSqlSchemaModal(false)}
-          style={{
-            position: "fixed",
-            inset: 0,
-            background: "rgba(15, 23, 42, 0.75)",
-            backdropFilter: "blur(6px)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            zIndex: 99999,
-            padding: "16px"
-          }}
-        >
-          <div
-            className="modal-card"
-            onClick={(e) => e.stopPropagation()}
-            style={{
-              background: "var(--bg-card, #1e293b)",
-              border: "1px solid var(--border, #334155)",
-              borderRadius: "16px",
-              padding: "24px",
-              maxWidth: "720px",
-              width: "100%",
-              maxHeight: "85vh",
-              display: "flex",
-              flexDirection: "column",
-              boxShadow: "0 20px 40px rgba(0,0,0,0.5)"
-            }}
-          >
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                <span style={{ fontSize: "24px" }}>🗄️</span>
-                <div>
-                  <h3 style={{ margin: 0, color: "#38bdf8", fontSize: "18px", fontWeight: "800" }}>
-                    Supabase PostgreSQL 1-Click Schema
-                  </h3>
-                  <span style={{ fontSize: "12px", color: "#94a3b8" }}>
-                    Tables: patients, visits, enquiries, clinic_settings
-                  </span>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowSqlSchemaModal(false)}
-                style={{
-                  background: "transparent",
-                  border: "none",
-                  color: "#94a3b8",
-                  fontSize: "20px",
-                  cursor: "pointer",
-                  padding: "4px 8px"
-                }}
-              >
-                ✕
-              </button>
-            </div>
-
-            <p style={{ fontSize: "13px", color: "var(--text, #e2e8f0)", margin: "0 0 12px 0", lineHeight: "1.5" }}>
-              1. Open your <strong>Supabase Dashboard</strong> (supabase.com) &rarr; Go to your project &rarr; Click <strong>SQL Editor</strong> in the left sidebar.<br />
-              2. Paste the SQL code below and click <strong>Run</strong>. All tables and index policies will be created immediately!
-            </p>
-
-            <div style={{ position: "relative", flex: 1, minHeight: "220px", overflow: "hidden", display: "flex", flexDirection: "column" }}>
-              <pre
-                style={{
-                  flex: 1,
-                  background: "#0b1329",
-                  border: "1px solid #1e293b",
-                  borderRadius: "10px",
-                  padding: "14px",
-                  margin: 0,
-                  overflowY: "auto",
-                  fontSize: "12px",
-                  fontFamily: "monospace",
-                  color: "#38bdf8",
-                  lineHeight: "1.5"
-                }}
-              >
-                {getSupabaseSchemaSql()}
-              </pre>
-            </div>
-
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "16px", flexWrap: "wrap", gap: "10px" }}>
-              <span style={{ fontSize: "12px", color: "#10b981", fontWeight: "700" }}>
-                {copiedSql ? "✅ Copied to clipboard!" : "Ready to copy & paste"}
-              </span>
-              <div style={{ display: "flex", gap: "10px" }}>
-                <button
-                  type="button"
-                  className="primary-btn"
-                  onClick={() => {
-                    navigator.clipboard.writeText(getSupabaseSchemaSql());
-                    setCopiedSql(true);
-                    setTimeout(() => setCopiedSql(false), 3000);
-                  }}
-                  style={{
-                    background: "linear-gradient(135deg, #2563eb, #1d4ed8)",
-                    padding: "8px 18px",
-                    fontSize: "13px"
-                  }}
-                >
-                  📋 {copiedSql ? "Copied!" : "Copy SQL Code"}
-                </button>
-                <button
-                  type="button"
-                  className="secondary-btn"
-                  onClick={() => setShowSqlSchemaModal(false)}
-                >
-                  Close
-                </button>
-              </div>
             </div>
           </div>
         </div>

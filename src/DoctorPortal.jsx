@@ -6320,7 +6320,7 @@ _(Saved in patient clinic records)_`;
                     </span>
                   </div>
                   <p style={{ margin: "0 0 10px 0", fontSize: "12px", color: "var(--text-secondary)", lineHeight: "1.45" }}>
-                    One-way daily safety snapshot saved every night at <strong>11:40 PM IST</strong> into Google Drive folder (<strong>{driveBackupConfig.folderName}</strong>). Requires the latest Apps Script deployed once inside Google Sheets.
+                    Smart one-way safety snapshot at <strong>11:40 PM IST</strong> into Google Drive folder (<strong>{driveBackupConfig.folderName}</strong>). Runs automatically <strong>only if any new patient, visit, edit, or delete happened</strong> since the previous backup — skips on no-change days.
                   </p>
 
                   {driveBackupConfig.lastBackupAt && (

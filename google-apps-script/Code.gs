@@ -362,7 +362,7 @@ function doPost(e) {
     if (action === "doctor_sync_appointment") return handleDoctorSyncAppointment(ss, data);
     if (action === "doctor_sync_receipt") return handleDoctorSyncReceipt(ss, data);
     if (action === "doctor_sync_treatment_plan") return handleDoctorSyncTreatmentPlan(ss, data);
-    if (action === "backup_to_drive_now") return runNightlyDriveBackupIST("MANUAL_PORTAL");
+    if (action === "backup_to_drive_now") return runNightlyDriveBackupIST((data && data.source) || "MANUAL_PORTAL");
     if (action === "enable_nightly_drive_backup") return enableNightlyDriveBackupTrigger();
     if (action === "disable_nightly_drive_backup") return disableNightlyDriveBackupTrigger();
     if (action === "get_backup_status" || action === "backup_status") return handleDoctorGetBackupStatus(ss);
@@ -1598,14 +1598,47 @@ function getOrCreateDriveBackupFolder_() {
  * or manually from Settings -> "Backup to Google Drive Now".
  * Creates BOTH a daily JSON backup and a Google Sheet snapshot in Google Drive.
  */
+function computeDriveSnapshotHash_(snap) {
+  var digest = Utilities.computeDigest(
+    Utilities.DigestAlgorithm.SHA_256,
+    JSON.stringify(snap || {}),
+    Utilities.Charset.UTF_8
+  );
+  return digest.map(function(b) {
+    var v = (b < 0 ? b + 256 : b).toString(16);
+    return v.length === 1 ? "0" + v : v;
+  }).join("");
+}
+
 function runNightlyDriveBackupIST(triggerSource) {
   try {
     var ss = getDatabaseSpreadsheet();
-    var folder = getOrCreateDriveBackupFolder_();
     var now = new Date();
     var dateIST = Utilities.formatDate(now, "Asia/Kolkata", "yyyy-MM-dd");
     var timestampIST = Utilities.formatDate(now, "Asia/Kolkata", "yyyy-MM-dd HH:mm:ss 'IST'");
     var snap = collectSheetSnapshotData_(ss);
+    var props = PropertiesService.getScriptProperties();
+    var currentHash = computeDriveSnapshotHash_(snap);
+    var lastHash = props.getProperty("LAST_DRIVE_BACKUP_HASH") || "";
+    var isManual = (typeof triggerSource === "string" && triggerSource.indexOf("MANUAL") === 0);
+
+    // Automatic 11:40 PM IST backups only run if data changed since the previous backup
+    if (!isManual && lastHash && currentHash === lastHash) {
+      props.setProperty("LAST_DRIVE_BACKUP_STATUS", "SKIPPED (No changes on " + dateIST + ")");
+      logAudit("SYSTEM", AUTHORIZED_DOCTOR_EMAIL, "DRIVE_BACKUP_SKIPPED", dateIST, "NO_CHANGES");
+      return successResponse({
+        skipped: true,
+        reason: "NO_CHANGES",
+        backupDateIST: dateIST,
+        lastBackupAt: props.getProperty("LAST_DRIVE_BACKUP_AT") || "",
+        lastBackupDateIST: props.getProperty("LAST_DRIVE_BACKUP_DATE") || "",
+        folderUrl: props.getProperty("LAST_DRIVE_FOLDER_URL") || "",
+        jsonFileUrl: props.getProperty("LAST_DRIVE_BACKUP_URL") || "",
+        sheetSnapshotUrl: props.getProperty("LAST_DRIVE_SHEET_URL") || ""
+      }, "No new changes since last backup (" + (props.getProperty("LAST_DRIVE_BACKUP_AT") || "previous") + ") — Drive backup skipped.");
+    }
+
+    var folder = getOrCreateDriveBackupFolder_();
 
     var todaysPatients = snap.patients.filter(function(p) {
       return String(p.registrationDate || "").slice(0, 10) === dateIST;
@@ -1653,9 +1686,9 @@ function runNightlyDriveBackupIST(triggerSource) {
     }
     sheetCopyFile = DriveApp.getFileById(ss.getId()).makeCopy(sheetCopyName, folder);
 
-    var props = PropertiesService.getScriptProperties();
     props.setProperty("LAST_DRIVE_BACKUP_AT", timestampIST);
     props.setProperty("LAST_DRIVE_BACKUP_DATE", dateIST);
+    props.setProperty("LAST_DRIVE_BACKUP_HASH", currentHash);
     props.setProperty("LAST_DRIVE_BACKUP_URL", jsonFile.getUrl());
     props.setProperty("LAST_DRIVE_SHEET_URL", sheetCopyFile.getUrl());
     props.setProperty("LAST_DRIVE_FOLDER_URL", folder.getUrl());

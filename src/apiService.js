@@ -3363,13 +3363,39 @@ function getCurrentISTParts() {
   return { dateIST, hourIST, minuteIST };
 }
 
+export function computeLocalDataFingerprint() {
+  const patients = [...(getLocal(KEYS.PATIENTS, []) || [])].sort((a, b) =>
+    String(a?.patientId || "").localeCompare(String(b?.patientId || ""))
+  );
+  const visits = [...(getLocal(KEYS.VISITS, []) || [])].sort((a, b) =>
+    String(a?.visitId || "").localeCompare(String(b?.visitId || ""))
+  );
+  const enquiries = [...(getLocal(KEYS.ENQUIRIES, []) || [])].sort((a, b) =>
+    String(a?.id || a?.enquiryId || "").localeCompare(String(b?.id || b?.enquiryId || ""))
+  );
+  const payload = JSON.stringify({ p: patients, v: visits, e: enquiries });
+  let h1 = 0x811c9dc5;
+  let h2 = 0x811c9dc5;
+  for (let i = 0; i < payload.length; i++) {
+    const ch = payload.charCodeAt(i);
+    h1 ^= ch;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= ch ^ ((i & 0xff) + 17);
+    h2 = Math.imul(h2, 0x01000193);
+  }
+  return `${patients.length}:${visits.length}:${enquiries.length}:${(h1 >>> 0).toString(16)}-${(h2 >>> 0).toString(16)}`;
+}
+
 export function getDriveBackupConfig() {
   const defaults = {
     enabled: true,
-    scheduleLabel: "Daily 11:40 PM IST (Asia/Kolkata)",
+    scheduleLabel: "Daily 11:40 PM IST (only if changed)",
     lastBackupAt: "",
     lastBackupDateIST: "",
     lastBackupStatus: "",
+    lastBackupDataHash: "",
+    lastCheckedNoChangeDateIST: "",
+    lastCheckedNoChangeHash: "",
     lastBackupUrl: "",
     lastSheetSnapshotUrl: "",
     folderUrl: "",
@@ -3427,26 +3453,60 @@ export async function toggleNightlyDriveBackupIST(enabled) {
 
 export async function triggerGoogleDriveBackupNow(source = "MANUAL_SETTINGS") {
   const { dateIST } = getCurrentISTParts();
+  const currentFingerprint = computeLocalDataFingerprint();
+  const prevCfg = getDriveBackupConfig();
   const res = await syncToGoogleSheets("backup_to_drive_now", { source, dateIST });
+  if (res && res.skipped) {
+    const updated = saveDriveBackupConfig({
+      lastBackupStatus: res.message || `Skipped on ${dateIST} (no new changes)`,
+      lastBackupDataHash: currentFingerprint,
+      lastCheckedNoChangeDateIST: dateIST,
+      lastCheckedNoChangeHash: currentFingerprint,
+      lastBackupAt: res.lastBackupAt || prevCfg.lastBackupAt,
+      lastBackupDateIST: res.lastBackupDateIST || prevCfg.lastBackupDateIST,
+      lastBackupUrl: res.jsonFileUrl || prevCfg.lastBackupUrl,
+      lastSheetSnapshotUrl: res.sheetSnapshotUrl || prevCfg.lastSheetSnapshotUrl,
+      folderUrl: res.folderUrl || prevCfg.folderUrl
+    });
+    return { ok: true, skipped: true, config: updated, result: res };
+  }
   const istNowLabel = `${dateIST} ${new Date().toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: true })} IST`;
   const updated = saveDriveBackupConfig({
     lastBackupAt: (res && res.timestampIST) || istNowLabel,
     lastBackupDateIST: (res && res.backupDateIST) || dateIST,
     lastBackupStatus: (res && res.message) || "Google Drive Backup Requested",
-    lastBackupUrl: (res && res.jsonFileUrl) || getDriveBackupConfig().lastBackupUrl,
-    lastSheetSnapshotUrl: (res && res.sheetSnapshotUrl) || getDriveBackupConfig().lastSheetSnapshotUrl,
-    folderUrl: (res && res.folderUrl) || getDriveBackupConfig().folderUrl
+    lastBackupDataHash: currentFingerprint,
+    lastCheckedNoChangeDateIST: "",
+    lastCheckedNoChangeHash: "",
+    lastBackupUrl: (res && res.jsonFileUrl) || prevCfg.lastBackupUrl,
+    lastSheetSnapshotUrl: (res && res.sheetSnapshotUrl) || prevCfg.lastSheetSnapshotUrl,
+    folderUrl: (res && res.folderUrl) || prevCfg.folderUrl
   });
-  return { ok: res?.ok !== false, config: updated, result: res };
+  return { ok: res?.ok !== false, skipped: false, config: updated, result: res };
 }
 
 export async function maybeRunScheduled1140PMBackup() {
   const cfg = getDriveBackupConfig();
   if (!cfg.enabled || !getWebhookUrl()) return { ran: false };
   const { dateIST, hourIST, minuteIST } = getCurrentISTParts();
-  // Fire once per day at or after 11:40 PM IST (23:40) if today's Drive backup hasn't run yet
+  // Fire once per day at or after 11:40 PM IST (23:40) ONLY when clinic data changed since the last backup
   if (hourIST === 23 && minuteIST >= 40 && cfg.lastBackupDateIST !== dateIST) {
-    await triggerGoogleDriveBackupNow("AUTO_CLIENT_1140PM_IST");
+    const currentFingerprint = computeLocalDataFingerprint();
+    if (cfg.lastCheckedNoChangeDateIST === dateIST && cfg.lastCheckedNoChangeHash === currentFingerprint) {
+      return { ran: false, skipped: true, reason: "no_changes", dateIST };
+    }
+    if (cfg.lastBackupDataHash && cfg.lastBackupDataHash === currentFingerprint) {
+      saveDriveBackupConfig({
+        lastCheckedNoChangeDateIST: dateIST,
+        lastCheckedNoChangeHash: currentFingerprint,
+        lastBackupStatus: `Skipped auto backup on ${dateIST} (no changes today)`
+      });
+      return { ran: false, skipped: true, reason: "no_changes", dateIST };
+    }
+    const backupRes = await triggerGoogleDriveBackupNow("AUTO_CLIENT_1140PM_IST");
+    if (backupRes?.skipped) {
+      return { ran: false, skipped: true, reason: "NO_CHANGES", dateIST };
+    }
     return { ran: true, dateIST };
   }
   return { ran: false };

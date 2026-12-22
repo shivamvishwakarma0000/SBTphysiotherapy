@@ -8929,7 +8929,7 @@ _(Saved in patient clinic records)_`;
             <div
               className="receipt-modal-card"
               onClick={(e) => e.stopPropagation()}
-              style={{ maxWidth: "520px", width: "100%", padding: "14px", borderRadius: "16px", background: "#ffffff", color: "#0f172a" }}
+              style={{ maxWidth: "480px", width: "100%", padding: "14px", borderRadius: "20px", background: "#ffffff", color: "#0f172a" }}
             >
               {/* Header Bar */}
               <div style={{
@@ -8937,17 +8937,17 @@ _(Saved in patient clinic records)_`;
                 alignItems: "center",
                 justifyContent: "space-between",
                 gap: "10px",
-                padding: "10px 14px",
-                marginBottom: "12px",
+                padding: "10px 12px",
+                marginBottom: "10px",
                 background: "linear-gradient(135deg, #072B45 0%, #0A4360 65%, #0d9488 100%)",
                 color: "#ffffff",
-                borderRadius: "12px"
+                borderRadius: "14px"
               }}>
-                <div style={{ minWidth: 0 }}>
-                  <strong style={{ fontSize: "14.5px", fontWeight: "900", display: "block", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <strong style={{ fontSize: "14px", fontWeight: "900", display: "block", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                     💬 Choose Receipt to Send ({listToShow.length})
                   </strong>
-                  <span style={{ fontSize: "11.5px", color: "#bae6fd" }}>
+                  <span style={{ fontSize: "11px", color: "#bae6fd", display: "block", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                     {sendReceiptPickerPatient.name} • {sendReceiptPickerPatient.patientId} • +91 {sendReceiptPickerPatient.phone}
                   </span>
                 </div>
@@ -8955,14 +8955,14 @@ _(Saved in patient clinic records)_`;
                   type="button"
                   onClick={() => setSendReceiptPickerPatient(null)}
                   style={{
-                    width: "34px",
-                    height: "34px",
-                    minWidth: "34px",
+                    width: "32px",
+                    height: "32px",
+                    minWidth: "32px",
                     borderRadius: "9px",
                     background: "#ef4444",
                     color: "#ffffff",
                     border: "1.5px solid #dc2626",
-                    fontSize: "15px",
+                    fontSize: "14px",
                     fontWeight: "900",
                     cursor: "pointer"
                   }}
@@ -8973,13 +8973,13 @@ _(Saved in patient clinic records)_`;
 
               {/* Scrollable Individual Receipts List */}
               <div style={{
-                maxHeight: "60vh",
+                maxHeight: "60dvh",
                 overflowY: "auto",
                 WebkitOverflowScrolling: "touch",
                 display: "flex",
                 flexDirection: "column",
                 gap: "8px",
-                paddingRight: "4px"
+                paddingRight: "2px"
               }}>
                 {listToShow.map((v) => {
                   const feeVal = cleanFeeAmount(v.fee, "200");

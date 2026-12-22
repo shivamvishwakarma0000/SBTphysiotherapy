@@ -1100,27 +1100,52 @@ export default function PatientPortal({ onClose, themeProps }) {
             {/* ================================================================= */}
             {activeTab === "dashboard" && (
               <div className="tab-pane dashboard-pane mobile-app-home-view">
-            {/* 1. Dynamic Greeting & Patient Identity with Top Fast Refresh */}
+            {/* 1. Dynamic Greeting & Patient Identity with Sleek Top Dock */}
             <div className="mobile-app-greeting-card">
-              <div style={{ width: "100%", display: "flex", justifyContent: "flex-end", marginBottom: "4px" }}>
+              <div style={{
+                width: "100%",
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: "8px",
+                marginBottom: "6px",
+                padding: "5px 8px",
+                background: "rgba(4, 27, 43, 0.55)",
+                border: "1px solid rgba(103, 232, 249, 0.22)",
+                borderRadius: "14px"
+              }}>
+                <span style={{
+                  fontSize: "11px",
+                  fontWeight: "800",
+                  color: "#6ee7b7",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "5px",
+                  paddingLeft: "4px"
+                }}>
+                  <span style={{ width: "7px", height: "7px", borderRadius: "50%", background: "#34d399", display: "inline-block" }}></span>
+                  <span>Live Sync Active</span>
+                </span>
                 <button
                   type="button"
                   onClick={handlePatientRefresh}
                   disabled={isManualRefreshing}
                   style={{
-                    background: patientRefreshDone ? "#10b981" : "rgba(2, 132, 199, 0.85)",
+                    background: patientRefreshDone
+                      ? "linear-gradient(135deg, #10b981, #059669)"
+                      : "linear-gradient(135deg, #0284c7, #0ea5e9)",
                     color: "#ffffff",
-                    border: "1px solid rgba(255,255,255,0.35)",
-                    borderRadius: "999px",
-                    padding: "4px 12px",
-                    minHeight: "28px",
+                    border: "1px solid rgba(255,255,255,0.3)",
+                    borderRadius: "10px",
+                    padding: "5px 12px",
+                    minHeight: "30px",
                     fontSize: "11.5px",
                     fontWeight: "800",
                     cursor: isManualRefreshing ? "wait" : "pointer",
                     display: "inline-flex",
                     alignItems: "center",
                     gap: "5px",
-                    boxShadow: "0 2px 8px rgba(0,0,0,0.2)"
+                    boxShadow: "0 2px 8px rgba(2, 132, 199, 0.35)"
                   }}
                   title="Refresh visits, receipts & check updates"
                 >

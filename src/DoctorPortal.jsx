@@ -3299,27 +3299,32 @@ _(Saved in patient clinic records)_`;
         {/* ================= 1. DASHBOARD VIEW ================= */}
         {activeTab === "dashboard" && (
           <div className="dashboard-view mobile-app-home-view">
-            {/* Mobile App Doctor Greeting with Top Refresh & Lock Action Pills */}
+            {/* Mobile App Doctor Greeting with Sleek Control Dock */}
             <div className="mobile-app-greeting-card doctor-greeting" style={{ position: "relative" }}>
-              {/* Top Action Bar on Mobile: Session Validity + Fast Refresh + Lock */}
+              {/* Sleek Pill Control Bar: Unlocked Status + Refresh + Lock */}
               <div style={{
                 width: "100%",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "space-between",
                 gap: "8px",
-                marginBottom: "6px"
+                marginBottom: "8px",
+                padding: "5px 8px",
+                background: "rgba(4, 27, 43, 0.55)",
+                border: "1px solid rgba(103, 232, 249, 0.22)",
+                borderRadius: "14px"
               }}>
                 <span style={{
-                  fontSize: "10.5px",
-                  fontWeight: "700",
-                  color: "#67e8f9",
-                  background: "rgba(255, 255, 255, 0.1)",
-                  border: "1px solid rgba(103, 232, 249, 0.3)",
-                  padding: "3px 9px",
-                  borderRadius: "999px"
+                  fontSize: "11px",
+                  fontWeight: "800",
+                  color: "#6ee7b7",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "5px",
+                  paddingLeft: "4px"
                 }}>
-                  🔓 Unlocked ({getDoctorSessionDaysRemaining()}d left)
+                  <span style={{ width: "7px", height: "7px", borderRadius: "50%", background: "#34d399", display: "inline-block" }}></span>
+                  <span>Unlocked ({getDoctorSessionDaysRemaining()}d)</span>
                 </span>
                 <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
                   <button
@@ -3327,19 +3332,21 @@ _(Saved in patient clinic records)_`;
                     onClick={handleDoctorFullRefresh}
                     disabled={isDoctorRefreshing}
                     style={{
-                      background: doctorRefreshDone ? "#10b981" : "rgba(2, 132, 199, 0.85)",
+                      background: doctorRefreshDone
+                        ? "linear-gradient(135deg, #10b981, #059669)"
+                        : "linear-gradient(135deg, #0284c7, #0ea5e9)",
                       color: "#ffffff",
-                      border: "1px solid rgba(255,255,255,0.35)",
-                      borderRadius: "999px",
-                      padding: "4px 11px",
-                      minHeight: "28px",
+                      border: "1px solid rgba(255,255,255,0.3)",
+                      borderRadius: "10px",
+                      padding: "5px 11px",
+                      minHeight: "30px",
                       fontSize: "11.5px",
                       fontWeight: "800",
                       cursor: isDoctorRefreshing ? "wait" : "pointer",
                       display: "inline-flex",
                       alignItems: "center",
-                      gap: "4px",
-                      boxShadow: "0 2px 8px rgba(0,0,0,0.25)"
+                      gap: "5px",
+                      boxShadow: "0 2px 8px rgba(2, 132, 199, 0.35)"
                     }}
                     title="Fast sync clinic records & check app updates"
                   >
@@ -3350,19 +3357,24 @@ _(Saved in patient clinic records)_`;
                     type="button"
                     onClick={handleLogout}
                     style={{
-                      background: "rgba(239, 68, 68, 0.25)",
-                      color: "#fecaca",
-                      border: "1px solid rgba(248, 113, 113, 0.45)",
-                      borderRadius: "999px",
-                      padding: "4px 9px",
-                      minHeight: "28px",
-                      fontSize: "11px",
+                      background: "#ef4444",
+                      color: "#ffffff",
+                      border: "1px solid #dc2626",
+                      borderRadius: "10px",
+                      padding: "5px 10px",
+                      minHeight: "30px",
+                      fontSize: "11.5px",
                       fontWeight: "800",
-                      cursor: "pointer"
+                      cursor: "pointer",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "4px",
+                      boxShadow: "0 2px 8px rgba(239, 68, 68, 0.3)"
                     }}
                     title="Manually lock Doctor Portal"
                   >
-                    🔒 Lock
+                    <span>🔒</span>
+                    <span>Lock</span>
                   </button>
                 </div>
               </div>
@@ -3376,15 +3388,20 @@ _(Saved in patient clinic records)_`;
               </div>
 
               <div className="greeting-text">
-                <span className="greeting-wave">👋</span>
-                <div>
-                  <h1 className="greeting-title" style={{ color: "#ffffff", textShadow: "0 2px 10px rgba(0, 0, 0, 0.8)", fontWeight: 800 }}>
-                    Hello, Dr. Satyam!
-                  </h1>
-                  <p className="greeting-subtitle" style={{ color: "rgba(255, 255, 255, 0.95)", textShadow: "0 1px 4px rgba(0, 0, 0, 0.6)" }}>
-                    Clinical Operations • Vindhy Physiotherapy &amp; Rehab Center
-                  </p>
-                </div>
+                <h1 className="greeting-title" style={{ color: "#ffffff", fontWeight: 900, marginTop: "2px" }}>
+                  👋 Hello, Dr. Satyam!
+                </h1>
+                <span style={{
+                  fontSize: "11px",
+                  fontWeight: "700",
+                  color: "#67e8f9",
+                  background: "rgba(255, 255, 255, 0.1)",
+                  padding: "2px 10px",
+                  borderRadius: "999px",
+                  marginTop: "2px"
+                }}>
+                  🟢 Google Sheets Live • Vindhy Physio
+                </span>
               </div>
               <button 
                 className="doctor-intake-primary-action desktop-only-widget" 
@@ -3400,13 +3417,14 @@ _(Saved in patient clinic records)_`;
               <div className="mobile-app-card" onClick={() => selectDoctorTab("new-patient")}>
                 <div className="card-icon-bubble blue">➕</div>
                 <strong className="card-title">Intake Patient</strong>
+                <span className="card-caption">New Registration</span>
               </div>
 
               <div className="mobile-app-card" onClick={() => selectDoctorTab("waiting")}>
                 <div className="card-icon-bubble amber">⏳</div>
                 <strong className="card-title">Waiting Queue</strong>
                 <span className="card-count-badge amber">
-                  {patients.filter(p => p.status === "Waiting for Doctor" || (p.totalVisits || 0) === 0).length}
+                  {patients.filter(p => p.status === "Waiting for Doctor" || (p.totalVisits || 0) === 0).length} Waiting
                 </span>
               </div>
 
@@ -3414,21 +3432,21 @@ _(Saved in patient clinic records)_`;
                 <div className="card-icon-bubble teal">👥</div>
                 <strong className="card-title">Enrolled Patients</strong>
                 <span className="card-count-badge teal">
-                  {patients.filter(p => p.status !== "Waiting for Doctor" && (p.totalVisits || 0) > 0).length}
+                  {patients.filter(p => p.status !== "Waiting for Doctor" && (p.totalVisits || 0) > 0).length} Patients
                 </span>
               </div>
 
               <div className="mobile-app-card" onClick={() => { selectDoctorTab("today"); fetchTodayVisits(); }}>
                 <div className="card-icon-bubble green">📅</div>
                 <strong className="card-title">Today's Visits</strong>
-                <span className="card-count-badge green">{stats.todayVisitsCount || todayVisits.length}</span>
+                <span className="card-count-badge green">{stats.todayVisitsCount || todayVisits.length} Today</span>
               </div>
 
               <div className="mobile-app-card" onClick={() => { selectDoctorTab("enquiries"); fetchEnquiries(); }}>
                 <div className="card-icon-bubble purple">📩</div>
                 <strong className="card-title">Online Bookings</strong>
                 <span className="card-count-badge purple">
-                  {enquiries.filter(e => e.status !== "Hidden" && e.status !== "Hidden / Spam" && !isEnquiryEnrolled(e)).length}
+                  {enquiries.filter(e => e.status !== "Hidden" && e.status !== "Hidden / Spam" && !isEnquiryEnrolled(e)).length} Leads
                 </span>
               </div>
 

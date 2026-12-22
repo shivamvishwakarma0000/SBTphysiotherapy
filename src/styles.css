@@ -2996,9 +2996,7 @@ textarea:focus {
   position: fixed;
   inset: 0;
   z-index: 10000;
-  background: rgba(3, 7, 18, 0.88) !important;
-  backdrop-filter: blur(14px) !important;
-  -webkit-backdrop-filter: blur(14px) !important;
+  background: #041B2B !important;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -5877,9 +5875,7 @@ textarea:focus {
   position: fixed;
   inset: 0;
   z-index: 10000;
-  background: rgba(3, 7, 18, 0.88) !important;
-  backdrop-filter: blur(12px) !important;
-  -webkit-backdrop-filter: blur(12px) !important;
+  background: #041B2B !important;
   display: flex;
   align-items: flex-start;
   justify-content: center;
@@ -8778,7 +8774,7 @@ textarea:focus {
     min-height: 100vh !important;
     display: flex !important;
     flex-direction: column !important;
-    background: #f0f4f8 !important;
+    background: linear-gradient(180deg, #041B2B 0%, #041B2B 140px, #eef4f9 140px, #eef4f9 100%) !important;
   }
 
   .patient-main-container,
@@ -8786,11 +8782,11 @@ textarea:focus {
     flex: 1 1 auto !important;
     display: flex !important;
     flex-direction: column !important;
-    background: #f0f4f8 !important;
+    background: #eef4f9 !important;
     padding-top: 0 !important;
     padding-left: 0 !important;
     padding-right: 0 !important;
-    padding-bottom: calc(62px + env(safe-area-inset-bottom, 0px)) !important;
+    padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px)) !important;
     margin: 0 !important;
     width: 100% !important;
     max-width: 100% !important;
@@ -8802,9 +8798,9 @@ textarea:focus {
 
   .tab-pane:not(.dashboard-pane),
   .doctor-main-content > div:not(.dashboard-view) {
-    padding-top: 0 !important;
-    padding-left: 0 !important;
-    padding-right: 0 !important;
+    padding-top: 10px !important;
+    padding-left: 10px !important;
+    padding-right: 10px !important;
     padding-bottom: calc(76px + env(safe-area-inset-bottom, 20px) + 24px) !important;
     box-sizing: border-box !important;
     width: 100% !important;
@@ -8813,7 +8809,7 @@ textarea:focus {
 
   .dashboard-pane,
   .dashboard-view {
-    background: #f0f4f8 !important;
+    background: #eef4f9 !important;
     padding-top: 0 !important;
     margin-top: 0 !important;
     padding-left: 0 !important;
@@ -8848,53 +8844,28 @@ textarea:focus {
     display: none !important;
   }
 
-  /* 1. App Greeting Hero Card (Top Deep Blue/Green Zone - Spans 100% Full Viewport Width; safe-area aware on iPhone & Android so Refresh + Logo never hide behind status bar) */
+  /* 1. App Greeting Hero Card (Crisp opaque top-to-bottom gradient; zero iOS blur fog) */
   .mobile-app-greeting-card {
     width: 100% !important;
     max-width: 100% !important;
     margin: 0 !important;
-    border-radius: 0 0 20px 20px !important;
-    border-top-left-radius: 0 !important;
-    border-top-right-radius: 0 !important;
-    border-bottom-left-radius: 20px !important;
-    border-bottom-right-radius: 20px !important;
-    padding-top: calc(max(16px, env(safe-area-inset-top, 16px)) + 8px) !important;
-    padding-right: 14px !important;
-    padding-bottom: 16px !important;
-    padding-left: 14px !important;
-    gap: 4px !important;
-    background: linear-gradient(180deg, #041B2B 0%, #06304A 55%, #0878C9 100%) !important;
-    box-shadow: 0 8px 24px rgba(4, 20, 36, 0.25) !important;
+    border-radius: 0 0 24px 24px !important;
+    padding: 12px 14px 16px 14px !important;
+    gap: 5px !important;
+    background: linear-gradient(160deg, #041B2B 0%, #07324C 52%, #0878C9 100%) !important;
+    border-bottom: 2px solid rgba(56, 189, 248, 0.35) !important;
+    box-shadow: 0 10px 26px rgba(4, 27, 43, 0.22) !important;
     flex-shrink: 0 !important;
     box-sizing: border-box !important;
   }
 
-  @media all and (display-mode: standalone) {
-    .mobile-app-greeting-card {
-      padding-top: calc(max(32px, env(safe-area-inset-top, 28px)) + 10px) !important;
-    }
-  }
-
-  /* Clear top system bar / Dynamic Island on iPhone Safari & iOS PWA + Android Cutouts */
-  @supports (-webkit-touch-callout: none) {
-    .mobile-app-greeting-card {
-      padding-top: calc(max(62px, env(safe-area-inset-top, 56px)) + 10px) !important;
-    }
-
-    .tab-pane:not(.dashboard-pane),
-    .doctor-main-content > div:not(.dashboard-view) {
-      padding-top: calc(max(56px, env(safe-area-inset-top, 50px)) + 8px) !important;
-      padding-left: 10px !important;
-      padding-right: 10px !important;
-    }
-  }
-
   .mobile-app-greeting-card.doctor-greeting {
-    background: linear-gradient(180deg, #041B2B 0%, #063842 55%, #0d9488 100%) !important;
+    background: linear-gradient(160deg, #041B2B 0%, #063842 52%, #0d9488 100%) !important;
+    border-bottom: 2px solid rgba(45, 212, 191, 0.4) !important;
   }
 
   .mobile-hero-brand {
-    margin-bottom: 1px !important;
+    margin-bottom: 2px !important;
     width: 100% !important;
     display: flex !important;
     justify-content: center !important;
@@ -8902,12 +8873,12 @@ textarea:focus {
 
   /* Crisp logo sized proportionally */
   .mobile-hero-logo {
-    width: min(180px, 55vw) !important;
-    max-width: 190px !important;
+    width: min(176px, 52vw) !important;
+    max-width: 185px !important;
     height: auto !important;
-    max-height: 42px !important;
+    max-height: 44px !important;
     object-fit: contain !important;
-    filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.35)) !important;
+    filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.35)) !important;
   }
 
   .greeting-text-col,
@@ -8916,8 +8887,8 @@ textarea:focus {
     flex-direction: column !important;
     align-items: center !important;
     text-align: center !important;
-    gap: 1px !important;
-    margin-bottom: 1px !important;
+    gap: 2px !important;
+    margin-bottom: 2px !important;
   }
 
   .greeting-salutation {
@@ -8931,8 +8902,8 @@ textarea:focus {
   .greeting-headline,
   .greeting-title {
     margin: 0 !important;
-    font-size: 16.5px !important;
-    font-weight: 800 !important;
+    font-size: 18px !important;
+    font-weight: 900 !important;
     color: #ffffff !important;
     line-height: 1.2 !important;
     letter-spacing: -0.3px !important;
@@ -8941,12 +8912,12 @@ textarea:focus {
   .greeting-sub,
   .greeting-subtitle {
     margin: 0 !important;
-    font-size: 10.5px !important;
-    color: #cbd5e1 !important;
+    font-size: 11px !important;
+    color: #bae6fd !important;
     line-height: 1.25 !important;
   }
 
-  /* 2. Six Prominent Touch Boxes (Stretch evenly down to bottom nav bar with zero dead white gap) */
+  /* 2. Six Prominent Modern Dashboard Tiles */
   .mobile-app-grid-6 {
     flex: 1 1 auto !important;
     display: grid !important;
@@ -8954,7 +8925,7 @@ textarea:focus {
     grid-template-rows: repeat(3, minmax(112px, 1fr)) !important;
     align-content: stretch !important;
     gap: 10px !important;
-    padding: 10px 12px 4px 12px !important;
+    padding: 12px 12px 6px 12px !important;
     margin-top: 0 !important;
     position: relative !important;
     z-index: 10 !important;
@@ -8968,37 +8939,40 @@ textarea:focus {
   .mobile-app-card {
     min-height: 112px !important;
     height: 100% !important;
-    background: #ffffff !important;
-    border: 1.5px solid #cbd5e1 !important;
-    border-radius: 16px !important;
-    padding: 12px 8px !important;
+    background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%) !important;
+    border: 1.5px solid #dbe4f0 !important;
+    border-radius: 18px !important;
+    padding: 12px 10px !important;
     display: flex !important;
     flex-direction: column !important;
     align-items: center !important;
     justify-content: center !important;
     text-align: center !important;
-    gap: 6px !important;
-    box-shadow: 0 4px 14px rgba(0, 30, 60, 0.08) !important;
+    gap: 5px !important;
+    box-shadow: 0 6px 18px rgba(7, 43, 69, 0.08) !important;
     cursor: pointer !important;
     user-select: none !important;
-    transition: transform 120ms ease, box-shadow 120ms ease !important;
+    transition: transform 130ms ease, box-shadow 130ms ease, border-color 130ms ease !important;
     box-sizing: border-box !important;
   }
 
   .mobile-app-card:active {
     transform: scale(0.96) !important;
+    border-color: #38bdf8 !important;
+    box-shadow: 0 3px 10px rgba(8, 120, 201, 0.14) !important;
   }
 
   .card-icon-bubble {
     width: 48px !important;
     height: 48px !important;
-    border-radius: 14px !important;
+    border-radius: 15px !important;
     display: flex !important;
     align-items: center !important;
     justify-content: center !important;
     font-size: 24px !important;
     margin-bottom: 2px !important;
     flex-shrink: 0 !important;
+    box-shadow: inset 0 -2px 4px rgba(15, 23, 42, 0.06), 0 3px 8px rgba(15, 23, 42, 0.06) !important;
   }
 
   .card-title,

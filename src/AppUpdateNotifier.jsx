@@ -3,6 +3,7 @@ import React, { useEffect, useState, useRef } from "react";
 // Injected at build time by Vite from vite.config.js
 // If running in unbuilt dev mode, fallback to current time
 const CLIENT_BUILD_TIME = typeof __APP_BUILD_TIME__ !== "undefined" ? Number(__APP_BUILD_TIME__) : 0;
+const CLIENT_BUILD_ID = typeof __APP_BUILD_ID__ !== "undefined" ? String(__APP_BUILD_ID__) : "";
 
 export default function AppUpdateNotifier() {
   const [updateAvailable, setUpdateAvailable] = useState(false);
@@ -22,18 +23,23 @@ export default function AppUpdateNotifier() {
   // Check for updates via /version.json
   const checkForVersionUpdate = async (forceResetDismiss = false) => {
     try {
-      const res = await fetch(`/version.json?t=${Date.now()}`, {
+      const basePath = (typeof import.meta !== "undefined" && import.meta.env && import.meta.env.BASE_URL) || "/";
+      const versionUrl = `${basePath.endsWith("/") ? basePath : `${basePath}/`}version.json?t=${Date.now()}`;
+      const res = await fetch(versionUrl, {
         cache: "no-store",
         headers: { "Cache-Control": "no-cache, no-store", Pragma: "no-cache" }
       });
       if (!res.ok) return false;
       const data = await res.json();
-      if (data && data.buildTime) {
-        const remoteBuildTime = Number(data.buildTime);
-        // If server build time is newer than this client's build time
-        if (CLIENT_BUILD_TIME > 0 && remoteBuildTime > CLIENT_BUILD_TIME) {
-          if (remoteBuildTime > lastSeenBuildRef.current || forceResetDismiss) {
-            lastSeenBuildRef.current = remoteBuildTime;
+      if (data && (data.buildTime || data.buildId)) {
+        const remoteBuildTime = Number(data.buildTime || 0);
+        const remoteBuildId = data.buildId ? String(data.buildId) : "";
+        const isNewerTime = CLIENT_BUILD_TIME > 0 && remoteBuildTime > CLIENT_BUILD_TIME;
+        const isDifferentBuildId = Boolean(CLIENT_BUILD_ID && remoteBuildId && remoteBuildId !== CLIENT_BUILD_ID);
+        // Trigger update if buildTime is newer OR unique buildId changed across commits
+        if (isNewerTime || isDifferentBuildId) {
+          if (remoteBuildTime > lastSeenBuildRef.current || isDifferentBuildId || forceResetDismiss) {
+            lastSeenBuildRef.current = Math.max(lastSeenBuildRef.current, remoteBuildTime);
             setDismissed(false);
             try { sessionStorage.removeItem("app_update_dismissed_session"); } catch (e) {}
           }
@@ -48,6 +54,15 @@ export default function AppUpdateNotifier() {
   };
 
   useEffect(() => {
+    // Strip temporary cache-buster query param after an update reload
+    try {
+      const url = new URL(window.location.href);
+      if (url.searchParams.has("_v")) {
+        url.searchParams.delete("_v");
+        window.history.replaceState({}, document.title, url.toString());
+      }
+    } catch (e) {}
+
     // 1. Initial version check
     checkForVersionUpdate(false);
 
@@ -152,10 +167,16 @@ export default function AppUpdateNotifier() {
       console.warn("Update cache clear notice:", e);
     }
 
-    // 4. Immediate fresh reload preserving current view/hash
+    // 4. Immediate fresh cache-busting reload preserving current view/hash
     setTimeout(() => {
-      window.location.reload(true);
-    }, 300);
+      try {
+        const url = new URL(window.location.href);
+        url.searchParams.set("_v", String(Date.now()));
+        window.location.replace(url.toString());
+      } catch (e) {
+        window.location.reload();
+      }
+    }, 250);
   };
 
   const handleLater = () => {

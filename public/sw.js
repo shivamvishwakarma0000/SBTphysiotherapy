@@ -1,5 +1,5 @@
 // Vindhy Physio Official Service Worker (Auto-Update + Safe Network Navigation)
-const CACHE_NAME = 'vindhy-physio-v6';
+const CACHE_NAME = 'vindhy-physio-v7';
 const STATIC_ASSETS = [
   '/',
   '/index.html',

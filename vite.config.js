@@ -4,6 +4,7 @@ import fs from "fs";
 import path from "path";
 
 const currentBuildTime = Date.now();
+const currentBuildId = `${currentBuildTime}-${Math.random().toString(36).slice(2, 8)}`;
 
 function versionPlugin() {
   return {
@@ -11,6 +12,7 @@ function versionPlugin() {
     buildStart() {
       const data = {
         buildTime: currentBuildTime,
+        buildId: currentBuildId,
         date: new Date().toISOString()
       };
       try {
@@ -27,7 +29,8 @@ function versionPlugin() {
 
 export default defineConfig({
   define: {
-    __APP_BUILD_TIME__: JSON.stringify(currentBuildTime)
+    __APP_BUILD_TIME__: JSON.stringify(currentBuildTime),
+    __APP_BUILD_ID__: JSON.stringify(currentBuildId)
   },
   plugins: [react(), versionPlugin()],
   server: {

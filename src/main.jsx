@@ -1996,14 +1996,27 @@ function App() {
   );
   const canShowDownloadBtn = isTabletOrPhone && !isAppInstalled && !showDoctorPortal && !showPatientPortal;
 
-  // Lock background body scroll when doctor or patient portal is active
-  const [splashStage, setSplashStage] = useState("visible"); // "visible" -> "fading" -> "hidden"
+  // Keep initial 0ms HTML black-center logo splash visible long enough (~1.85s) so user clearly sees logo before opening
   useEffect(() => {
-    const fadeTimer = setTimeout(() => setSplashStage("fading"), 460);
-    const hideTimer = setTimeout(() => setSplashStage("hidden"), 720);
+    const bootAt = (typeof window !== "undefined" && window.__VINDHY_BOOT_AT__) || Date.now();
+    const minDisplayMs = 1850;
+    const elapsed = Date.now() - bootAt;
+    const waitMs = Math.max(250, minDisplayMs - elapsed);
+
+    let removeTimer;
+    const fadeTimer = setTimeout(() => {
+      const splashEl = document.getElementById("vindhy-boot-splash");
+      if (splashEl) {
+        splashEl.classList.add("is-fading");
+        removeTimer = setTimeout(() => {
+          if (splashEl.parentNode) splashEl.parentNode.removeChild(splashEl);
+        }, 400);
+      }
+    }, waitMs);
+
     return () => {
       clearTimeout(fadeTimer);
-      clearTimeout(hideTimer);
+      if (removeTimer) clearTimeout(removeTimer);
     };
   }, []);
 
@@ -2030,22 +2043,6 @@ function App() {
 
   return (
     <div className={`app-root ${themeProps.resolvedTheme}`}>
-      {splashStage !== "hidden" && (
-        <div className={`app-splash-overlay ${splashStage === "fading" ? "is-fading" : ""}`} aria-hidden="true">
-          <div className="app-splash-center">
-            <div className="app-splash-logo-ring">
-              <img
-                src="/vindhy-symbol.png"
-                alt="Vindhy Physio & Rehab Center"
-                className="app-splash-logo-img"
-                decoding="sync"
-              />
-            </div>
-            <div className="app-splash-brand-title">VINDHY PHYSIO</div>
-            <div className="app-splash-brand-sub">Physiotherapy &amp; Rehab Center</div>
-          </div>
-        </div>
-      )}
       <AppUpdateNotifier />
       <Header
         onOpenDoctorPortal={openDoctorPortal}

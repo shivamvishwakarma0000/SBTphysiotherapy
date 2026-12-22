@@ -9,15 +9,13 @@
 
 var AUTHORIZED_DOCTOR_EMAIL = "shivamupsc8@gmail.com";
 var SESSION_DURATION_MS = 30 * 24 * 60 * 60 * 1000; // 30-Day persistent session
-var SPREADSHEET_URL = ""; // Optional: Paste Sheet URL here, or leave blank to auto-detect
+var SPREADSHEET_URL = "https://docs.google.com/spreadsheets/d/1O4yyKjpYOtHj2vusrBtwWDdR17hLXB7cbC7SGbc45_M/edit"; // Master Database Sheet URL
 
 /**
  * 1. UNIVERSAL SPREADSHEET RESOLVER
  */
 function getDatabaseSpreadsheet() {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
-  if (ss) return ss;
-
+  // Prioritize explicit Master Database Sheet URL first so standalone/multiple scripts never create a duplicate Sheet
   if (SPREADSHEET_URL && SPREADSHEET_URL.trim() !== "") {
     var trimmed = SPREADSHEET_URL.trim();
     if (trimmed.indexOf("http") === 0) {
@@ -25,6 +23,9 @@ function getDatabaseSpreadsheet() {
     }
     return SpreadsheetApp.openById(trimmed);
   }
+
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (ss) return ss;
 
   try {
     var files = DriveApp.getFilesByName("Vindhya Physio & Rehab Database");

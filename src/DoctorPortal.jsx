@@ -1171,9 +1171,10 @@ export default function DoctorPortal({ onClose, themeProps }) {
 
       if (entry.status === "sent") {
         sentOut.push(entry);
-      } else if (entry.status !== "dismissed") {
+      } else {
+        // Keep ALL non-sent enrolled/active patients listed in the first box ("Have to Send")
         pendingOut.push(entry);
-        if (entry.twoHourElapsed || entry.isNewReg || qItem) {
+        if (entry.status !== "dismissed" && (entry.twoHourElapsed || entry.isNewReg || qItem)) {
           twoHourOut.push(entry);
         }
       }
@@ -4103,20 +4104,24 @@ _(Saved in patient clinic records)_`;
               {/* Clean 3-Section Switcher: Have to Send (All Patients) | 2h Complete & New | Already Sent */}
               <div style={{
                 display: "grid",
-                gridTemplateColumns: "repeat(3, 1fr)",
-                gap: "6px",
+                gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+                gap: "4px",
                 marginBottom: "12px",
                 background: "#f1f5f9",
                 padding: "4px",
                 borderRadius: "12px",
-                border: "1px solid #e2e8f0"
+                border: "1px solid #e2e8f0",
+                width: "100%",
+                boxSizing: "border-box"
               }}>
                 <button
                   type="button"
                   style={{
-                    padding: "9px 6px",
+                    minWidth: 0,
+                    width: "100%",
+                    padding: "8px 4px",
                     borderRadius: "9px",
-                    fontSize: "12px",
+                    fontSize: "clamp(10px, 2.7vw, 12px)",
                     fontWeight: "800",
                     cursor: "pointer",
                     border: "none",
@@ -4124,7 +4129,13 @@ _(Saved in patient clinic records)_`;
                     color: reviewFilterTab === "pending" ? "#ffffff" : "#475569",
                     boxShadow: reviewFilterTab === "pending" ? "0 2px 8px rgba(2, 132, 199, 0.3)" : "none",
                     transition: "all 150ms ease",
-                    whiteSpace: "nowrap"
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    textAlign: "center",
+                    lineHeight: "1.2",
+                    whiteSpace: "normal",
+                    overflowWrap: "anywhere"
                   }}
                   onClick={() => setReviewFilterTab("pending")}
                 >
@@ -4133,9 +4144,11 @@ _(Saved in patient clinic records)_`;
                 <button
                   type="button"
                   style={{
-                    padding: "9px 6px",
+                    minWidth: 0,
+                    width: "100%",
+                    padding: "8px 4px",
                     borderRadius: "9px",
-                    fontSize: "12px",
+                    fontSize: "clamp(10px, 2.7vw, 12px)",
                     fontWeight: "800",
                     cursor: "pointer",
                     border: "none",
@@ -4143,7 +4156,13 @@ _(Saved in patient clinic records)_`;
                     color: reviewFilterTab === "two_hour" ? "#ffffff" : "#475569",
                     boxShadow: reviewFilterTab === "two_hour" ? "0 2px 8px rgba(234, 88, 12, 0.3)" : "none",
                     transition: "all 150ms ease",
-                    whiteSpace: "nowrap"
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    textAlign: "center",
+                    lineHeight: "1.2",
+                    whiteSpace: "normal",
+                    overflowWrap: "anywhere"
                   }}
                   onClick={() => setReviewFilterTab("two_hour")}
                 >
@@ -4152,9 +4171,11 @@ _(Saved in patient clinic records)_`;
                 <button
                   type="button"
                   style={{
-                    padding: "9px 6px",
+                    minWidth: 0,
+                    width: "100%",
+                    padding: "8px 4px",
                     borderRadius: "9px",
-                    fontSize: "12px",
+                    fontSize: "clamp(10px, 2.7vw, 12px)",
                     fontWeight: "800",
                     cursor: "pointer",
                     border: "none",
@@ -4162,7 +4183,13 @@ _(Saved in patient clinic records)_`;
                     color: reviewFilterTab === "sent" ? "#ffffff" : "#475569",
                     boxShadow: reviewFilterTab === "sent" ? "0 2px 8px rgba(5, 150, 105, 0.3)" : "none",
                     transition: "all 150ms ease",
-                    whiteSpace: "nowrap"
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    textAlign: "center",
+                    lineHeight: "1.2",
+                    whiteSpace: "normal",
+                    overflowWrap: "anywhere"
                   }}
                   onClick={() => setReviewFilterTab("sent")}
                 >

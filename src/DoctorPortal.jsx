@@ -3092,9 +3092,14 @@ _(Saved in patient clinic records)_`;
         <div className="doctor-nav-top-row">
           <div className="doctor-nav-brand">
             <img
+              src="/icon-192.png?v=6"
+              alt="Vindhy Physiotherapy & Rehab Center"
+              className="doctor-nav-logo doctor-nav-logo-desktop"
+            />
+            <img
               src={CLINIC_LOGO_B64 || "/vindhy-logo-light.png"}
               alt="Vindhy Physiotherapy & Rehab Center"
-              className="doctor-nav-logo"
+              className="doctor-nav-logo doctor-nav-logo-mobile"
             />
             <div className="doctor-brand-text">
               <strong>Dr. Satyam Vishwakarma</strong>
@@ -3134,6 +3139,22 @@ _(Saved in patient clinic records)_`;
                 </button>
               );
             })()}
+            <span className="desktop-session-pill" style={{
+              fontSize: "11.5px",
+              fontWeight: "800",
+              color: "#047857",
+              background: "#ecfdf5",
+              border: "1px solid #a7f3d0",
+              padding: "5px 10px",
+              borderRadius: "999px",
+              display: "none",
+              alignItems: "center",
+              gap: "5px",
+              whiteSpace: "nowrap"
+            }}>
+              <span style={{ width: "7px", height: "7px", borderRadius: "50%", background: "#10b981", display: "inline-block" }}></span>
+              <span>Unlocked ({getDoctorSessionDaysRemaining()}d)</span>
+            </span>
             <button
               className="doctor-refresh-btn"
               onClick={handleDoctorFullRefresh}
@@ -3231,8 +3252,8 @@ _(Saved in patient clinic records)_`;
           <div className="dashboard-view mobile-app-home-view">
             {/* Mobile App Doctor Greeting with Sleek Control Dock */}
             <div className="mobile-app-greeting-card doctor-greeting" style={{ position: "relative" }}>
-              {/* Sleek Pill Control Bar: Unlocked Status + Refresh + Lock */}
-              <div style={{
+              {/* Sleek Pill Control Bar: Unlocked Status + Refresh + Lock (Mobile Hero Only) */}
+              <div className="mobile-hero-controls-dock" style={{
                 width: "100%",
                 display: "flex",
                 alignItems: "center",
@@ -3321,14 +3342,21 @@ _(Saved in patient clinic records)_`;
                 <h1 className="greeting-title" style={{ color: "#ffffff", fontWeight: 900, marginTop: "2px" }}>
                   👋 Hello, Dr. Satyam!
                 </h1>
+                <p className="desktop-hero-sub" style={{ display: "none", margin: "4px 0 0 0", fontSize: "13px", color: "#a5f3fc", fontWeight: 600 }}>
+                  Vindhy Physiotherapy &amp; Rehab Center • Vindhyachal, Mirzapur
+                </p>
               </div>
-              <button 
-                className="doctor-intake-primary-action desktop-only-widget" 
-                onClick={() => selectDoctorTab("new-patient")}
-              >
-                <span className="action-plus">➕</span>
-                <span>Intake New Patient</span>
-              </button>
+              <div className="desktop-hero-live-stats" style={{ display: "none" }}>
+                <span className="desktop-hero-stat-chip">
+                  <strong>{patients.filter(p => isEnrolledPatient(p)).length}</strong> Enrolled
+                </span>
+                <span className="desktop-hero-stat-chip">
+                  <strong>{todayVisits.length}</strong> Today's Visits
+                </span>
+                <span className="desktop-hero-stat-chip">
+                  <strong>{todayExpectedList.length}</strong> Follow-Ups
+                </span>
+              </div>
             </div>
 
             {/* 6 Primary Live-Count Cards Grid */}
@@ -3391,7 +3419,7 @@ _(Saved in patient clinic records)_`;
                 <div className="today-visits-list">
                   {todayVisits.slice(0, 4).map(v => (
                     <div className="today-visit-item" key={v.visitId} onClick={() => openPatientProfile(v.patientId)}>
-                      <div className="visit-time-box">{v.time || "Today"}</div>
+                      <div className="visit-time-box">{cleanTimeOnly(v.time) || "Today"}</div>
                       <div className="visit-item-info">
                         <strong>{v.patientName}</strong> <span className="text-muted">({v.patientId})</span>
                         <p>{v.reason} • Visit #{v.visitNumber}</p>
@@ -3430,7 +3458,7 @@ _(Saved in patient clinic records)_`;
                         <tr key={p.patientId}>
                           <td><span className="patient-id-badge">{p.patientId}</span></td>
                           <td><strong>{p.name}</strong> ({p.age}y/{p.gender?.[0] || ""})</td>
-                          <td>+91 {p.phone}</td>
+                          <td style={{ whiteSpace: "nowrap" }}>+91 {p.phone}</td>
                           <td>
                             <button className="table-action-btn" onClick={() => openPatientProfile(p.patientId)}>Profile & Records</button>
                           </td>

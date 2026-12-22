@@ -994,7 +994,7 @@ export default function PatientPortal({ onClose, themeProps }) {
               }}>
                 <div>
                   <span style={{ color: "#94a3b8", display: "block", fontSize: "11px", fontWeight: "700" }}>PATIENT ID</span>
-                  <strong style={{ color: "#38bdf8", fontSize: "14.5px" }}>{patientProfile?.patientId || "VPR-2026"}</strong>
+                  <strong style={{ color: "#38bdf8", fontSize: "14.5px" }}>{patientProfile?.patientId || "VPR-0001"}</strong>
                 </div>
                 <div>
                   <span style={{ color: "#94a3b8", display: "block", fontSize: "11px", fontWeight: "700" }}>REGISTERED MOBILE</span>
@@ -1030,7 +1030,7 @@ export default function PatientPortal({ onClose, themeProps }) {
 
               <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
                 <button
-                  onClick={loadPatientData}
+                  onClick={() => loadPatientData(true)}
                   style={{
                     width: "100%",
                     padding: "14px",
@@ -1145,7 +1145,7 @@ export default function PatientPortal({ onClose, themeProps }) {
                 <div className="patient-hero-id-badge" style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
                   <div style={{ display: "flex", flexDirection: "column" }}>
                     <span className="id-sub-label">PATIENT ID</span>
-                    <span className="id-main-code">{patientProfile?.patientId || "VPR-2026-1007"}</span>
+                    <span className="id-main-code">{patientProfile?.patientId || "VPR-0001"}</span>
                   </div>
                   {isPatientCompleted && (
                     <span style={{
@@ -1318,6 +1318,52 @@ export default function PatientPortal({ onClose, themeProps }) {
               )}
             </div>
 
+            {/* Clean Follow-Up & Latest Receipt Summary Strip (Visible on Mobile & Desktop right below hero) */}
+            {!isPatientCompleted && (latestVisit || patientProfile?.followUpDate) && (
+              <div style={{
+                margin: "10px 12px 2px 12px",
+                background: "#ffffff",
+                border: "1.5px solid #cbd5e1",
+                borderLeft: "4px solid #0284c7",
+                borderRadius: "12px",
+                padding: "10px 12px",
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: "10px",
+                flexWrap: "wrap",
+                boxShadow: "0 2px 8px rgba(15, 23, 42, 0.05)"
+              }}>
+                <div style={{ minWidth: 0, flex: "1 1 180px" }}>
+                  <div style={{ fontSize: "11px", fontWeight: "800", color: "#0369a1", textTransform: "uppercase" }}>
+                    📅 Follow-Up: {patientProfile?.followUpDate || latestVisit?.followUpDate ? cleanDateOnly(patientProfile?.followUpDate || latestVisit?.followUpDate) : "As advised"}
+                  </div>
+                  <div style={{ fontSize: "12.5px", fontWeight: "700", color: "#0f172a", marginTop: "2px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                    🩺 {latestVisit?.diagnosis || patientProfile?.lastDiagnosis || patientProfile?.firstVisitReason || "Active Rehabilitation"}
+                  </div>
+                </div>
+                {latestVisit && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveReceipt(makeReceiptObj(latestVisit))}
+                    style={{
+                      background: "#059669",
+                      color: "#ffffff",
+                      border: "none",
+                      borderRadius: "8px",
+                      padding: "7px 12px",
+                      fontSize: "12px",
+                      fontWeight: "800",
+                      cursor: "pointer",
+                      whiteSpace: "nowrap"
+                    }}
+                  >
+                    🧾 Receipt (₹{cleanFeeAmount(latestVisit.fee, "200")})
+                  </button>
+                )}
+              </div>
+            )}
+
             {/* 3. EXACTLY SIX PROMINENT FEATURE BOXES (2x3 Touch Grid Matching Image 3) */}
             <div className="mobile-app-grid-6">
               <button className="mobile-app-card" onClick={() => selectTab("appointments")}>
@@ -1380,37 +1426,6 @@ export default function PatientPortal({ onClose, themeProps }) {
                 <span className="card-caption">Call & WhatsApp</span>
               </button>
             </div>
-
-            {/* Sleek Floating Quick Support & Checkup Pill */}
-            <button
-              type="button"
-              className="patient-floating-action-pill"
-              onClick={openContact}
-              style={{
-                position: "fixed",
-                bottom: "calc(74px + env(safe-area-inset-bottom, 0px))",
-                right: "16px",
-                zIndex: 90,
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "7px",
-                background: "linear-gradient(135deg, #0284c7 0%, #0369a1 100%)",
-                color: "#ffffff",
-                padding: "9px 16px",
-                borderRadius: "30px",
-                boxShadow: "0 6px 20px rgba(2, 132, 199, 0.45)",
-                border: "1.5px solid rgba(255, 255, 255, 0.35)",
-                cursor: "pointer",
-                backdropFilter: "blur(8px)",
-                fontSize: "12.5px",
-                fontWeight: "800",
-                letterSpacing: "0.2px"
-              }}
-              title="Message or Call Clinic"
-            >
-              <span style={{ fontSize: "15px" }}>💬</span>
-              <span>{isPatientCompleted ? "Need Help / SOS?" : "Contact Dr. Satyam"}</span>
-            </button>
           </div>
         )}
 

@@ -1074,11 +1074,9 @@ export default function DoctorPortal({ onClose, themeProps }) {
   }, [reviewQueue, currentTime]);
 
   const displayedReviews = useMemo(() => {
-    if (reviewFilterTab === "ready") return readyReviews;
     if (reviewFilterTab === "sent") return sentReviews;
-    if (reviewFilterTab === "all") return reviewQueue.filter(q => q.status !== "dismissed");
     return pendingReviews;
-  }, [reviewFilterTab, readyReviews, pendingReviews, sentReviews, reviewQueue]);
+  }, [reviewFilterTab, pendingReviews, sentReviews]);
 
   // Live Today's Expected Follow-Up & Self-Booked Patient Roster
   const todayKey = useMemo(() => {
@@ -3154,107 +3152,6 @@ _(Saved in patient clinic records)_`;
         </div>
       )}
 
-      {/* 2-Hour Post-Consultation WhatsApp Review Reminder Banner */}
-      {!disableReviewAlerts && readyReviews.length > 0 && (
-        <div
-          className="review-alert-banner"
-          style={{
-            background: "linear-gradient(135deg, #064e3b 0%, #047857 100%)",
-            color: "#ffffff",
-            padding: "10px 16px",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            flexWrap: "wrap",
-            gap: "10px",
-            fontSize: "13px",
-            fontWeight: "600",
-            borderBottom: "1px solid rgba(16, 185, 129, 0.4)",
-            boxShadow: "0 4px 14px rgba(4, 120, 87, 0.3)"
-          }}
-        >
-          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-            <span style={{ fontSize: "17px" }}>⭐</span>
-            <span>
-              <strong>Post-Consultation Review:</strong> 2 hours completed for{" "}
-              <strong>{readyReviews[0].patientName}</strong>{" "}
-              <span style={{ background: "#ffffff", color: "#064e3b", padding: "2px 8px", borderRadius: "6px", fontWeight: "800", marginLeft: "4px" }}>
-                📞 +91 {readyReviews[0].phone}
-              </span>
-            </span>
-          </div>
-          <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
-            <button
-              type="button"
-              style={{
-                background: "#ffffff",
-                color: "#064e3b",
-                fontWeight: "800",
-                padding: "6px 14px",
-                fontSize: "12px",
-                borderRadius: "7px",
-                border: "none",
-                cursor: "pointer",
-                boxShadow: "0 2px 6px rgba(0,0,0,0.15)"
-              }}
-              onClick={() => handleSendReviewWhatsApp(readyReviews[0])}
-            >
-              📲 Send WhatsApp
-            </button>
-            <button
-              className="secondary-btn"
-              style={{
-                background: "rgba(239, 68, 68, 0.25)",
-                color: "#fee2e2",
-                border: "1px solid rgba(239, 68, 68, 0.5)",
-                padding: "6px 10px",
-                fontSize: "12px",
-                borderRadius: "6px",
-                cursor: "pointer",
-                fontWeight: "700"
-              }}
-              onClick={() => handleDismissReview(readyReviews[0].queueId)}
-              title="Decline / Do not send for this patient"
-            >
-              ✕ Don't Send
-            </button>
-            <button
-              className="secondary-btn"
-              style={{
-                background: "rgba(220, 38, 38, 0.45)",
-                color: "#ffffff",
-                border: "1px solid rgba(239, 68, 68, 0.7)",
-                padding: "6px 10px",
-                fontSize: "11.5px",
-                borderRadius: "6px",
-                cursor: "pointer",
-                fontWeight: "700"
-              }}
-              onClick={handleDismissAllReviews}
-              title="Do not send review to anyone — clear all"
-            >
-              ✕ Don't Send to Anyone
-            </button>
-            <button
-              type="button"
-              onClick={() => toggleDisableReviewAlerts(true)}
-              style={{
-                background: "transparent",
-                color: "rgba(255,255,255,0.7)",
-                border: "none",
-                fontSize: "11px",
-                cursor: "pointer",
-                textDecoration: "underline",
-                marginLeft: "4px"
-              }}
-              title="Turn off 2-hour feedback prompt"
-            >
-              Turn off
-            </button>
-          </div>
-        </div>
-      )}
-
 
 
       <main className="doctor-main-content">
@@ -4049,99 +3946,64 @@ _(Saved in patient clinic records)_`;
               </div>
             </div>
 
-            {/* ⭐ 2-Hour Post-Consultation WhatsApp Review Automation Section */}
-            <div className="review-queue-panel" style={{ background: "linear-gradient(180deg, rgba(15, 23, 42, 0.95) 0%, rgba(30, 41, 59, 0.95) 100%)", border: "1.5px solid rgba(56, 189, 248, 0.3)", borderRadius: "16px", padding: "20px", boxShadow: "0 10px 25px -5px rgba(0, 0, 0, 0.4)" }}>
+            {/* ⭐ Clean High-Contrast 2-Hour Post-Consultation Review Hub (Have to Send vs Already Sent) */}
+            <div className="review-queue-panel" style={{ background: "#ffffff", border: "1.5px solid #cbd5e1", borderRadius: "16px", padding: "16px", boxShadow: "0 6px 20px rgba(15, 23, 42, 0.08)", color: "#0f172a" }}>
               {/* Header with Title and Control Buttons */}
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "12px", marginBottom: "16px" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px", marginBottom: "12px", paddingBottom: "12px", borderBottom: "1px solid #e2e8f0" }}>
                 <div>
-                  <div style={{ display: "inline-flex", alignItems: "center", gap: "6px", background: "rgba(16, 185, 129, 0.15)", border: "1px solid rgba(16, 185, 129, 0.3)", padding: "3px 10px", borderRadius: "20px", fontSize: "11.5px", fontWeight: "800", color: "#34d399", marginBottom: "6px" }}>
-                    <span>⭐</span>
-                    <span>AUTOMATED GOOGLE REVIEWS &amp; PATIENT CARE</span>
-                  </div>
-                  <h3 style={{ margin: "0 0 4px 0", fontSize: "18px", fontWeight: "900", color: "#ffffff", display: "flex", alignItems: "center", gap: "8px" }}>
-                    2-Hour Post-Consultation Review Hub
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: "5px", background: "#dcfce7", border: "1px solid #86efac", padding: "2px 9px", borderRadius: "999px", fontSize: "11px", fontWeight: "800", color: "#15803d", marginBottom: "4px" }}>
+                    ⭐ 2-HOUR GOOGLE REVIEW AUTOMATION
+                  </span>
+                  <h3 style={{ margin: 0, fontSize: "17px", fontWeight: "900", color: "#0f172a" }}>
+                    Post-Consultation Review Queue
                   </h3>
-                  <p style={{ margin: 0, fontSize: "13px", color: "#94a3b8", lineHeight: "1.4" }}>
-                    Smart recovery timeline automatically queues a courteous Google Review request 2 hours after every consultation or daily session.
-                  </p>
                 </div>
 
                 <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
                   <button
                     type="button"
-                    className="secondary-btn"
-                    style={{ fontSize: "12px", padding: "7px 12px", background: "rgba(239, 68, 68, 0.15)", color: "#fca5a5", border: "1px solid rgba(239, 68, 68, 0.4)", borderRadius: "8px", fontWeight: "700" }}
+                    style={{ fontSize: "12px", padding: "7px 12px", background: "#dc2626", color: "#ffffff", border: "1.5px solid #b91c1c", borderRadius: "8px", fontWeight: "800", cursor: "pointer" }}
                     onClick={handleDismissAllReviews}
-                    title="Clear all pending review alerts"
+                    title="Clear all pending review reminders"
                   >
-                    ✕ Clear Queue
+                    ✕ Clear Pending
                   </button>
                   <button
                     type="button"
-                    className="secondary-btn"
-                    style={{ fontSize: "12px", padding: "7px 12px", borderRadius: "8px", fontWeight: "700", background: "rgba(2, 132, 199, 0.2)", color: "#38bdf8", border: "1px solid #0284c7" }}
+                    style={{ fontSize: "12px", padding: "7px 12px", borderRadius: "8px", fontWeight: "800", background: "#eff6ff", color: "#0284c7", border: "1.5px solid #bae6fd", cursor: "pointer" }}
                     onClick={() => setActiveTab("settings")}
-                    title="Change Google Review Link or message settings"
                   >
-                    ⚙️ Review Settings
+                    ⚙️ Link Settings
                   </button>
                 </div>
               </div>
 
-              {/* 1. Sequential 3-Step Automation Workflow Timeline */}
+              {/* Compact 1-Line Active Review Link Bar */}
               <div style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-                gap: "10px",
-                marginBottom: "16px"
-              }}>
-                <div style={{ background: "rgba(2, 132, 199, 0.1)", border: "1px solid rgba(56, 189, 248, 0.25)", borderRadius: "10px", padding: "10px 14px" }}>
-                  <div style={{ fontSize: "11px", fontWeight: "800", color: "#38bdf8", textTransform: "uppercase", letterSpacing: "0.5px" }}>Step 1: Patient Visit</div>
-                  <div style={{ fontSize: "13.5px", fontWeight: "800", color: "#ffffff", marginTop: "2px" }}>Intake / Session Done</div>
-                  <div style={{ fontSize: "11.5px", color: "#94a3b8", marginTop: "2px" }}>Recorded in clinic logs; 2h countdown starts</div>
-                </div>
-
-                <div style={{ background: "rgba(245, 158, 11, 0.1)", border: "1px solid rgba(245, 158, 11, 0.25)", borderRadius: "10px", padding: "10px 14px" }}>
-                  <div style={{ fontSize: "11px", fontWeight: "800", color: "#fbbf24", textTransform: "uppercase", letterSpacing: "0.5px" }}>Step 2: 2h Window</div>
-                  <div style={{ fontSize: "13.5px", fontWeight: "800", color: "#ffffff", marginTop: "2px" }}>Post-Rehab Recovery</div>
-                  <div style={{ fontSize: "11.5px", color: "#94a3b8", marginTop: "2px" }}>Gives patient time to experience treatment relief</div>
-                </div>
-
-                <div style={{ background: "rgba(16, 185, 129, 0.1)", border: "1px solid rgba(16, 185, 129, 0.25)", borderRadius: "10px", padding: "10px 14px" }}>
-                  <div style={{ fontSize: "11px", fontWeight: "800", color: "#34d399", textTransform: "uppercase", letterSpacing: "0.5px" }}>Step 3: 1-Tap Request</div>
-                  <div style={{ fontSize: "13.5px", fontWeight: "800", color: "#ffffff", marginTop: "2px" }}>WhatsApp Review Request</div>
-                  <div style={{ fontSize: "11.5px", color: "#94a3b8", marginTop: "2px" }}>Sends personalized text + Google Review URL</div>
-                </div>
-              </div>
-
-              {/* 2. Active Review Link Bar with Copy & Direct Test Link */}
-              <div style={{
-                background: "rgba(0, 0, 0, 0.35)",
-                border: "1.5px solid rgba(56, 189, 248, 0.35)",
+                background: "#f8fafc",
+                border: "1.5px solid #cbd5e1",
                 borderRadius: "10px",
-                padding: "10px 14px",
-                marginBottom: "16px",
+                padding: "9px 12px",
+                marginBottom: "14px",
                 display: "flex",
                 justifyContent: "space-between",
                 alignItems: "center",
                 flexWrap: "wrap",
-                gap: "10px"
+                gap: "8px"
               }}>
-                <div style={{ display: "flex", alignItems: "center", gap: "10px", flex: "1 1 280px" }}>
-                  <span style={{ fontSize: "20px" }}>⭐</span>
-                  <div>
-                    <div style={{ fontSize: "11px", fontWeight: "800", color: "#38bdf8", textTransform: "uppercase", letterSpacing: "0.5px" }}>Active Review Link</div>
-                    <div style={{ fontSize: "12.5px", color: "#f8fafc", fontWeight: "700", wordBreak: "break-all" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: "8px", minWidth: 0, flex: "1 1 220px" }}>
+                  <span style={{ fontSize: "16px" }}>🔗</span>
+                  <div style={{ minWidth: 0 }}>
+                    <span style={{ fontSize: "10.5px", fontWeight: "800", color: "#0369a1", textTransform: "uppercase", display: "block" }}>Google Review Link</span>
+                    <span style={{ fontSize: "12px", color: "#0f172a", fontWeight: "700", wordBreak: "break-all" }}>
                       {reviewUrlInput || "https://share.google/zvf8bGCaBsoiHA60S"}
-                    </div>
+                    </span>
                   </div>
                 </div>
-
-                <div style={{ display: "flex", gap: "6px", alignItems: "center", flexWrap: "wrap" }}>
+                <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
                   <button
                     type="button"
-                    className="secondary-btn"
-                    style={{ padding: "6px 12px", fontSize: "11.5px", fontWeight: "800", borderRadius: "6px", background: "#0284c7", color: "#ffffff", border: "none" }}
+                    style={{ padding: "6px 11px", fontSize: "11.5px", fontWeight: "800", borderRadius: "7px", background: "#0284c7", color: "#ffffff", border: "none", cursor: "pointer" }}
                     onClick={() => {
                       navigator.clipboard?.writeText(reviewUrlInput || "https://share.google/zvf8bGCaBsoiHA60S");
                       alert("✅ Review link copied to clipboard!");
@@ -4153,203 +4015,153 @@ _(Saved in patient clinic records)_`;
                     href={reviewUrlInput || "https://share.google/zvf8bGCaBsoiHA60S"}
                     target="_blank"
                     rel="noreferrer"
-                    className="secondary-btn"
-                    style={{ padding: "6px 12px", fontSize: "11.5px", fontWeight: "800", borderRadius: "6px", textDecoration: "none", background: "rgba(16, 185, 129, 0.2)", color: "#34d399", border: "1px solid rgba(16, 185, 129, 0.4)" }}
+                    style={{ padding: "6px 11px", fontSize: "11.5px", fontWeight: "800", borderRadius: "7px", textDecoration: "none", background: "#dcfce7", color: "#15803d", border: "1px solid #86efac" }}
                   >
-                    🚀 Test Review Link
+                    🚀 Test Link
                   </a>
                 </div>
               </div>
 
-              {/* 3. Queue Filter Tabs */}
-              <div style={{ display: "flex", gap: "8px", marginBottom: "14px", flexWrap: "wrap" }}>
+              {/* Clean 2-Category Segmented Switcher: Have to Send vs Already Sent */}
+              <div style={{
+                display: "grid",
+                gridTemplateColumns: "1fr 1fr",
+                gap: "8px",
+                marginBottom: "14px",
+                background: "#f1f5f9",
+                padding: "5px",
+                borderRadius: "12px",
+                border: "1px solid #e2e8f0"
+              }}>
                 <button
                   type="button"
                   style={{
-                    padding: "7px 14px",
-                    borderRadius: "8px",
-                    fontSize: "12.5px",
+                    padding: "10px 12px",
+                    borderRadius: "9px",
+                    fontSize: "13px",
                     fontWeight: "800",
                     cursor: "pointer",
-                    background: reviewFilterTab === "pending" ? "#0284c7" : "rgba(30, 41, 59, 0.8)",
-                    color: reviewFilterTab === "pending" ? "#ffffff" : "#94a3b8",
-                    border: "1px solid " + (reviewFilterTab === "pending" ? "#38bdf8" : "rgba(255, 255, 255, 0.1)")
+                    border: "none",
+                    background: reviewFilterTab !== "sent" ? "#0284c7" : "transparent",
+                    color: reviewFilterTab !== "sent" ? "#ffffff" : "#475569",
+                    boxShadow: reviewFilterTab !== "sent" ? "0 2px 8px rgba(2, 132, 199, 0.3)" : "none",
+                    transition: "all 150ms ease"
                   }}
                   onClick={() => setReviewFilterTab("pending")}
                 >
-                  ⏳ Pending Queue ({pendingReviews.length})
+                  📤 Have to Send ({pendingReviews.length})
                 </button>
                 <button
                   type="button"
                   style={{
-                    padding: "7px 14px",
-                    borderRadius: "8px",
-                    fontSize: "12.5px",
+                    padding: "10px 12px",
+                    borderRadius: "9px",
+                    fontSize: "13px",
                     fontWeight: "800",
                     cursor: "pointer",
-                    background: reviewFilterTab === "ready" ? "#f59e0b" : "rgba(30, 41, 59, 0.8)",
-                    color: reviewFilterTab === "ready" ? "#000000" : "#94a3b8",
-                    border: "1px solid " + (reviewFilterTab === "ready" ? "#fbbf24" : "rgba(255, 255, 255, 0.1)")
-                  }}
-                  onClick={() => setReviewFilterTab("ready")}
-                >
-                  🔔 2h Ready to Send ({readyReviews.length})
-                </button>
-                <button
-                  type="button"
-                  style={{
-                    padding: "7px 14px",
-                    borderRadius: "8px",
-                    fontSize: "12.5px",
-                    fontWeight: "800",
-                    cursor: "pointer",
-                    background: reviewFilterTab === "sent" ? "#059669" : "rgba(30, 41, 59, 0.8)",
-                    color: reviewFilterTab === "sent" ? "#ffffff" : "#94a3b8",
-                    border: "1px solid " + (reviewFilterTab === "sent" ? "#34d399" : "rgba(255, 255, 255, 0.1)")
+                    border: "none",
+                    background: reviewFilterTab === "sent" ? "#059669" : "transparent",
+                    color: reviewFilterTab === "sent" ? "#ffffff" : "#475569",
+                    boxShadow: reviewFilterTab === "sent" ? "0 2px 8px rgba(5, 150, 105, 0.3)" : "none",
+                    transition: "all 150ms ease"
                   }}
                   onClick={() => setReviewFilterTab("sent")}
                 >
-                  ✓ Sent on WhatsApp ({sentReviews.length})
-                </button>
-                <button
-                  type="button"
-                  style={{
-                    padding: "7px 14px",
-                    borderRadius: "8px",
-                    fontSize: "12.5px",
-                    fontWeight: "800",
-                    cursor: "pointer",
-                    background: reviewFilterTab === "all" ? "#6366f1" : "rgba(30, 41, 59, 0.8)",
-                    color: reviewFilterTab === "all" ? "#ffffff" : "#94a3b8",
-                    border: "1px solid " + (reviewFilterTab === "all" ? "#818cf8" : "rgba(255, 255, 255, 0.1)")
-                  }}
-                  onClick={() => setReviewFilterTab("all")}
-                >
-                  📋 All ({reviewQueue.filter(q => q.status !== "dismissed").length})
+                  ✅ Already Sent ({sentReviews.length})
                 </button>
               </div>
 
               {/* 4. Review Cards List / Empty State */}
               {displayedReviews.length === 0 ? (
-                <div className="empty-waiting-card" style={{ padding: "28px 20px", background: "rgba(30, 41, 59, 0.6)", border: "1.5px dashed rgba(255, 255, 255, 0.15)", borderRadius: "12px", textAlign: "center" }}>
-                  <span style={{ fontSize: "32px", display: "block", marginBottom: "8px" }}>{reviewFilterTab === "sent" ? "📲" : reviewFilterTab === "ready" ? "🎉" : "✅"}</span>
-                  <h4 style={{ margin: "0 0 4px 0", color: "#ffffff", fontSize: "15px", fontWeight: "800" }}>
-                    {reviewFilterTab === "sent" ? "No Reviews Sent on WhatsApp Yet" : reviewFilterTab === "ready" ? "No Patients Ready Right Now" : "Review Queue is Clear"}
+                <div style={{ padding: "26px 18px", background: "#f8fafc", border: "1.5px dashed #cbd5e1", borderRadius: "12px", textAlign: "center" }}>
+                  <span style={{ fontSize: "30px", display: "block", marginBottom: "6px" }}>{reviewFilterTab === "sent" ? "📲" : "✅"}</span>
+                  <h4 style={{ margin: "0 0 4px 0", color: "#0f172a", fontSize: "15px", fontWeight: "800" }}>
+                    {reviewFilterTab === "sent" ? "No Reviews Sent Yet" : "No Pending Review Requests"}
                   </h4>
-                  <p style={{ margin: 0, fontSize: "13px", color: "#94a3b8" }}>
+                  <p style={{ margin: 0, fontSize: "12.5px", color: "#64748b" }}>
                     {reviewFilterTab === "sent"
-                      ? "When you send a WhatsApp review to a patient, they will be archived here."
-                      : reviewFilterTab === "ready"
-                      ? "Patients currently in their 2-hour window will turn ready once 2 hours elapse."
-                      : "When you log a visit or register a patient, their automated 2-hour review reminder will appear here."}
+                      ? "Patients you send a Google Review link to will automatically move here."
+                      : "When you consult a new patient, they are added here automatically to send after 2 hours."}
                   </p>
                 </div>
               ) : (
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))", gap: "14px" }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(290px, 1fr))", gap: "12px" }}>
                   {displayedReviews.map((q) => {
                     const isReady = currentTime >= q.scheduledSendAt;
-                    const minsLeft = Math.ceil((q.scheduledSendAt - currentTime) / 60000);
+                    const minsLeft = Math.max(0, Math.ceil((q.scheduledSendAt - currentTime) / 60000));
                     const isSent = q.status === "sent";
 
                     return (
                       <div
                         key={q.queueId}
                         style={{
-                          background: isSent
-                            ? "linear-gradient(135deg, rgba(16, 185, 129, 0.08) 0%, rgba(30, 41, 59, 0.9) 100%)"
-                            : isReady
-                            ? "linear-gradient(135deg, rgba(245, 158, 11, 0.1) 0%, rgba(30, 41, 59, 0.9) 100%)"
-                            : "rgba(30, 41, 59, 0.8)",
-                          border: isSent
-                            ? "1.5px solid rgba(16, 185, 129, 0.4)"
-                            : isReady
-                            ? "1.5px solid rgba(245, 158, 11, 0.5)"
-                            : "1.5px solid rgba(255, 255, 255, 0.1)",
-                          borderLeft: isSent ? "5px solid #10b981" : isReady ? "5px solid #f59e0b" : "5px solid #38bdf8",
+                          background: isSent ? "#f0fdf4" : isReady ? "#fffbeb" : "#f8fafc",
+                          border: isSent ? "1.5px solid #86efac" : isReady ? "1.5px solid #fcd34d" : "1.5px solid #cbd5e1",
+                          borderLeft: isSent ? "5px solid #059669" : isReady ? "5px solid #f59e0b" : "5px solid #0284c7",
                           borderRadius: "12px",
-                          padding: "14px",
+                          padding: "13px",
                           display: "flex",
                           flexDirection: "column",
-                          gap: "10px"
+                          gap: "9px",
+                          color: "#0f172a"
                         }}
                       >
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "8px" }}>
                           <div>
-                            <strong style={{ fontSize: "16px", color: "#ffffff", display: "block" }}>{q.patientName}</strong>
-                            <div style={{ fontSize: "12px", color: "#94a3b8", marginTop: "2px" }}>
-                              📞 +91 {q.phone} • ID: <span style={{ color: "#38bdf8", fontWeight: "700" }}>{q.patientId}</span>
+                            <strong style={{ fontSize: "15px", color: "#0f172a", display: "block" }}>{q.patientName}</strong>
+                            <div style={{ fontSize: "12px", color: "#475569", marginTop: "2px", fontWeight: "600" }}>
+                              📞 +91 {q.phone} • <span style={{ color: "#0284c7", fontWeight: "800" }}>{q.patientId}</span>
                             </div>
                           </div>
                           <div>
                             {isSent ? (
-                              <span style={{ background: "rgba(16, 185, 129, 0.2)", color: "#34d399", border: "1px solid rgba(16, 185, 129, 0.4)", fontWeight: "800", fontSize: "11px", padding: "3px 8px", borderRadius: "6px" }}>
-                                ✓ Sent ({q.sentTimeStr || "Done"})
+                              <span style={{ background: "#dcfce7", color: "#15803d", border: "1px solid #86efac", fontWeight: "800", fontSize: "11px", padding: "3px 8px", borderRadius: "6px", whiteSpace: "nowrap" }}>
+                                ✅ Sent ({q.sentTimeStr || "Done"})
                               </span>
                             ) : isReady ? (
-                              <span style={{ background: "#f59e0b", color: "#000000", fontWeight: "800", fontSize: "11px", padding: "3px 8px", borderRadius: "6px" }}>
-                                🔔 2h Ready to Send
+                              <span style={{ background: "#f59e0b", color: "#ffffff", fontWeight: "800", fontSize: "11px", padding: "3px 8px", borderRadius: "6px", whiteSpace: "nowrap" }}>
+                                🔔 Ready Now
                               </span>
                             ) : (
-                              <span style={{ background: "rgba(2, 132, 199, 0.2)", color: "#38bdf8", border: "1px solid rgba(2, 132, 199, 0.4)", fontSize: "11px", fontWeight: "700", padding: "3px 8px", borderRadius: "6px" }}>
+                              <span style={{ background: "#e0f2fe", color: "#0369a1", border: "1px solid #bae6fd", fontSize: "11px", fontWeight: "800", padding: "3px 8px", borderRadius: "6px", whiteSpace: "nowrap" }}>
                                 ⏳ In {minsLeft > 60 ? `${Math.floor(minsLeft / 60)}h ${minsLeft % 60}m` : `${minsLeft}m`}
                               </span>
                             )}
                           </div>
                         </div>
 
-                        <div style={{ fontSize: "12px", color: "#cbd5e1", background: "rgba(0, 0, 0, 0.25)", padding: "8px 10px", borderRadius: "8px" }}>
-                          <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "4px" }}>
-                            <span>🩺 <strong>Case:</strong> {q.diagnosis || "Physiotherapy Rehab"}</span>
-                          </div>
-                          <div style={{ fontSize: "11.5px", color: "#94a3b8" }}>
-                            ⏱️ <strong>Intake:</strong> {q.completedTimeStr} ➔ <strong>2h Window:</strong> {q.scheduledTimeStr}
+                        <div style={{ fontSize: "12px", color: "#334155", background: "#ffffff", border: "1px solid #e2e8f0", padding: "8px 10px", borderRadius: "8px" }}>
+                          <div style={{ marginBottom: "2px" }}>🩺 <strong>Case:</strong> {q.diagnosis || "Physiotherapy Rehab"}</div>
+                          <div style={{ fontSize: "11px", color: "#64748b" }}>
+                            ⏱️ Consult: {q.completedTimeStr} • Window: {q.scheduledTimeStr}
                           </div>
                         </div>
 
                         <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", alignItems: "center", marginTop: "auto" }}>
                           <button
                             type="button"
-                            className="primary-btn"
                             style={{
-                              flex: "2 1 150px",
-                              minHeight: "38px",
-                              fontSize: "12.5px",
+                              flex: "2 1 140px",
+                              minHeight: "36px",
+                              fontSize: "12px",
                               fontWeight: "800",
-                              background: isSent
-                                ? "linear-gradient(135deg, #059669, #047857)"
-                                : isReady
-                                ? "linear-gradient(135deg, #10b981, #059669)"
-                                : "linear-gradient(135deg, #0284c7, #0369a1)",
+                              background: isSent ? "#059669" : "#16a34a",
                               border: "none",
                               color: "#ffffff",
-                              borderRadius: "8px"
+                              borderRadius: "8px",
+                              cursor: "pointer"
                             }}
                             onClick={() => handleSendReviewWhatsApp(q)}
                           >
-                            📲 {isSent ? "Re-send WhatsApp" : isReady ? "Send 2h Review" : "Send WhatsApp"}
-                          </button>
-
-                          <button
-                            type="button"
-                            className="secondary-btn"
-                            style={{ minHeight: "38px", padding: "6px 10px", fontSize: "11px", fontWeight: "700", borderRadius: "8px" }}
-                            onClick={() => {
-                              const msg = generateReviewWhatsAppMessage(q.patientName, reviewUrlInput);
-                              navigator.clipboard?.writeText(msg);
-                              alert("📋 Personalized review message text copied to clipboard!");
-                            }}
-                            title="Copy full review request message text"
-                          >
-                            📋 Copy Text
+                            💬 {isSent ? "Re-Send WhatsApp" : "Send Review Link"}
                           </button>
 
                           {!isSent && (
                             <button
                               type="button"
-                              className="secondary-btn"
-                              style={{ minHeight: "38px", padding: "6px 10px", fontSize: "11px", fontWeight: "700", borderRadius: "8px" }}
+                              style={{ minHeight: "36px", padding: "6px 10px", fontSize: "11.5px", fontWeight: "800", borderRadius: "8px", background: "#e0f2fe", color: "#0369a1", border: "1px solid #7dd3fc", cursor: "pointer" }}
                               onClick={() => handleMarkReviewSent(q.queueId)}
-                              title="Mark as sent manually"
+                              title="Mark as already sent"
                             >
                               ✓ Mark Sent
                             </button>
@@ -4357,10 +4169,10 @@ _(Saved in patient clinic records)_`;
 
                           <button
                             type="button"
-                            className="secondary-btn"
-                            style={{ minHeight: "38px", padding: "6px 10px", fontSize: "11px", color: "#ef4444", borderRadius: "8px" }}
+                            className="btn-delete"
+                            style={{ minHeight: "36px", padding: "6px 11px", fontSize: "12px", background: "#dc2626", color: "#ffffff", border: "1px solid #b91c1c", borderRadius: "8px", fontWeight: "900", cursor: "pointer" }}
                             onClick={() => handleDismissReview(q.queueId)}
-                            title="Dismiss and remove this review reminder"
+                            title="Remove from list"
                           >
                             ✕
                           </button>

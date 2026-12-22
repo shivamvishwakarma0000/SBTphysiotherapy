@@ -423,6 +423,37 @@ export function getDoctorSessionDaysRemaining() {
 // =============================================================================
 // STRICT PATIENT-VISIT MATCHING (PREVENTS ANY RECEIPT CLASH BETWEEN PATIENTS)
 // =============================================================================
+export function generateNextPatientId(patients = [], visits = []) {
+  let maxSeq = 0;
+  const usedIds = new Set();
+  const track = (raw) => {
+    const s = String(raw || "").trim().toUpperCase();
+    if (!s) return;
+    usedIds.add(s);
+    const shortMatch = s.match(/^VPR-0*(\d{1,4})$/);
+    if (shortMatch) {
+      const n = parseInt(shortMatch[1], 10);
+      if (!isNaN(n) && n > maxSeq && n < 9000) maxSeq = n;
+      return;
+    }
+    const yearMatch = s.match(/^VPR-20\d{2}-0*(\d+)$/);
+    if (yearMatch) {
+      const n = parseInt(yearMatch[1], 10);
+      if (!isNaN(n) && n > maxSeq && n < 1000) maxSeq = n;
+    }
+  };
+  (Array.isArray(patients) ? patients : []).forEach(p => track(p?.patientId));
+  (Array.isArray(visits) ? visits : []).forEach(v => track(v?.patientId));
+
+  let nextNum = maxSeq + 1;
+  let candidate = `VPR-${String(nextNum).padStart(4, "0")}`;
+  while (usedIds.has(candidate)) {
+    nextNum += 1;
+    candidate = `VPR-${String(nextNum).padStart(4, "0")}`;
+  }
+  return candidate;
+}
+
 export function getCleanPatientIdSuffix(patientId) {
   const s = String(patientId || "").trim().toUpperCase();
   if (!s) return "";
@@ -1419,28 +1450,8 @@ export const api = {
       throw dupErr;
     }
 
-    // 2. Safely scan all existing IDs to find maximum suffix
-    let maxNum = 1000;
-    const allIds = [
-      ...patients.map(p => p.patientId),
-      ...visits.map(v => v.patientId),
-      ...visits.map(v => v.visitId)
-    ];
-    allIds.forEach(idStr => {
-      if (idStr) {
-        const matches = String(idStr).match(/(\d{4,})/g);
-        if (matches) {
-          matches.forEach(m => {
-            const n = parseInt(m, 10);
-            if (!isNaN(n) && n > maxNum && n < 9000) {
-              maxNum = n;
-            }
-          });
-        }
-      }
-    });
-
-    const newId = `VPR-2026-${maxNum + 1}`;
+    // 2. Generate uniform AI sequential Clinic ID: VPR-0001, VPR-0002, ...
+    const newId = generateNextPatientId(patients, visits);
     const todayStr = new Date().toISOString().split("T")[0];
     const intakeTimeStr = payload.visitTime || payload.intakeTime || new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
 
@@ -1497,20 +1508,15 @@ export const api = {
       console.warn("Auto-linking lead notice:", e);
     }
 
-    // Auto-schedule 2-Hour WhatsApp Follow-up Review for newly enrolled patient
-    try {
-      scheduleReviewRequest(newPatient);
-    } catch (e) {
-      console.warn("Auto-scheduling review error on patient create:", e);
-    }
-
-    // Real-time Push to Supabase PostgreSQL (Non-blocking)
+    // Real-time Push to Supabase PostgreSQL + Google Sheets (awaited briefly so new patient is ready on all devices)
     try {
       supabaseUpsertPatient(newPatient).catch(err => console.warn("Supabase patient create notice:", err));
     } catch (_) {}
 
-    // Real-time Push to Google Sheets (Non-blocking)
-    syncToGoogleSheets("sync_patient", newPatient);
+    await Promise.race([
+      syncToGoogleSheets("sync_patient", newPatient),
+      new Promise(r => setTimeout(r, 1400))
+    ]);
 
     return { ok: true, patient: newPatient };
   },
@@ -1640,9 +1646,14 @@ export const api = {
       }
     }
 
-    // Sync to Google Sheets
-    syncToGoogleSheets("sync_patient", patient);
-    syncToGoogleSheets("sync_visit", newVisit);
+    // Sync to Google Sheets (awaited briefly so new patient can immediately log into Patient Portal & see receipt)
+    await Promise.race([
+      Promise.all([
+        syncToGoogleSheets("sync_patient", patient),
+        syncToGoogleSheets("sync_visit", newVisit)
+      ]),
+      new Promise(r => setTimeout(r, 1500))
+    ]);
 
     try {
       window.dispatchEvent(new CustomEvent("patient-records-updated", { detail: { patientId: patient.patientId, visit: newVisit } }));
@@ -2668,14 +2679,10 @@ export const patientApi = {
       } catch (err) {}
     }
 
-    // Direct local + Cloud creation (Netlify / PWA / Mobile) without duplicates
+    // Direct local + Cloud creation (Netlify / PWA / Mobile) without duplicates using consistent VPR-0001 format
     const patients = getLocal(KEYS.PATIENTS, []);
-    let maxNum = 1000;
-    patients.forEach(pt => {
-      const m = String(pt.patientId || "").match(/(\d{4,})/g);
-      if (m) m.forEach(d => { const n = parseInt(d, 10); if (!isNaN(n) && n > maxNum && n < 9000) maxNum = n; });
-    });
-    const newId = `VPR-2026-${maxNum + 1}`;
+    const visits = getLocal(KEYS.VISITS, []);
+    const newId = generateNextPatientId(patients, visits);
     const todayStr = new Date().toISOString().split("T")[0];
 
     const patientToUse = {
@@ -2698,7 +2705,10 @@ export const patientApi = {
     localStorage.setItem("patient_custom_pass_" + patientToUse.patientId, cleanPass);
 
     try { supabaseUpsertPatient(patientToUse).catch(() => {}); } catch (_) {}
-    syncToGoogleSheets("sync_patient", patientToUse);
+    await Promise.race([
+      syncToGoogleSheets("sync_patient", patientToUse),
+      new Promise(r => setTimeout(r, 1400))
+    ]);
 
     const dummyToken = "local_patient_token_" + patientToUse.patientId;
     localStorage.setItem(PATIENT_TOKEN_KEY, dummyToken);

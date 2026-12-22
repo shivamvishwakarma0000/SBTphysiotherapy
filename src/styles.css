@@ -11449,6 +11449,11 @@ img, video, canvas, svg {
     -webkit-backdrop-filter: none !important;
   }
 
+  .mobile-app-home-view {
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
   .doctor-main-content,
   .patient-main-container {
     width: 100% !important;
@@ -11456,6 +11461,11 @@ img, video, canvas, svg {
     padding: 12px 10px 88px !important;
     box-sizing: border-box !important;
     overflow-x: hidden !important;
+  }
+
+  .doctor-main-content:has(.mobile-app-home-view),
+  .patient-main-container:has(.mobile-app-home-view) {
+    padding: 0 0 84px 0 !important;
   }
 
   .receipt-modal-card,
@@ -14363,6 +14373,58 @@ img, video, canvas, svg {
     font-weight: 900 !important;
   }
 }
+
+/* ================= MOBILE EDGE-TO-EDGE HERO COVER + 5% OVERLAP CURVE (DOCTOR & PATIENT PORTALS) ================= */
+@media (max-width: 768px) {
+  .doctor-portal-fullscreen,
+  .patient-portal-fullscreen {
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .mobile-app-home-view {
+    padding: 0 0 12px 0 !important;
+    margin: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  .mobile-app-greeting-card,
+  .mobile-app-greeting-card.doctor-greeting {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    border-radius: 0 0 36px 36px !important;
+    padding: max(14px, env(safe-area-inset-top, 12px)) 14px 30px 14px !important;
+    position: relative !important;
+    z-index: 12 !important;
+    box-shadow: 0 12px 28px rgba(3, 20, 34, 0.28) !important;
+    border-top: none !important;
+    border-left: none !important;
+    border-right: none !important;
+  }
+
+  .mobile-app-greeting-card + .mobile-app-grid-6,
+  .mobile-app-greeting-card.doctor-greeting + .mobile-app-grid-6 {
+    margin-top: -18px !important;
+    padding-top: 0 !important;
+    position: relative !important;
+    z-index: 5 !important;
+  }
+
+  .mobile-app-greeting-card + .mobile-app-grid-6 .mobile-app-card:nth-child(-n+2),
+  .mobile-app-greeting-card.doctor-greeting + .mobile-app-grid-6 .mobile-app-card:nth-child(-n+2) {
+    padding-top: 26px !important;
+  }
+
+  .mobile-app-greeting-card + .patient-treatment-completed-banner {
+    margin-top: -16px !important;
+    padding-top: 28px !important;
+    position: relative !important;
+    z-index: 5 !important;
+  }
+}
+
 
 
 

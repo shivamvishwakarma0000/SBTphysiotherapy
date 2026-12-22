@@ -145,15 +145,27 @@ export function setWebhookUrl(url) {
   }
 }
 
-// Helper: Get configured Google Review / Feedback URL
-const DEFAULT_REVIEW_URL = "";
+// Helper: Get configured Review / Feedback URL (defaults directly to this app's #reviews section)
+const DEFAULT_REVIEW_URL = "https://vindhyaphysio.netlify.app/#reviews";
+
+export function getAppDirectReviewUrl() {
+  try {
+    if (typeof window !== "undefined" && window.location && window.location.origin) {
+      const origin = String(window.location.origin || "").trim();
+      if (/^https?:\/\//i.test(origin) && !/localhost|127\.0\.0\.1/i.test(origin)) {
+        return `${origin.replace(/\/+$/, "")}/#reviews`;
+      }
+    }
+  } catch (_) {}
+  return DEFAULT_REVIEW_URL;
+}
 
 export function getReviewUrl() {
   const custom = localStorage.getItem(KEYS.REVIEW_URL);
   if (custom && custom.trim() !== "") return custom.trim();
   const envUrl = import.meta.env.VITE_GOOGLE_REVIEW_URL;
   if (envUrl && envUrl.trim() !== "") return envUrl.trim();
-  return DEFAULT_REVIEW_URL;
+  return getAppDirectReviewUrl();
 }
 
 export function setReviewUrl(url) {
@@ -164,29 +176,19 @@ export function setReviewUrl(url) {
   }
 }
 
-// Helper: Generate short, warm & professional WhatsApp review message (100% UTF-8 & Emoji Safe)
+// Helper: Generate short, warm & professional WhatsApp review message (omits "today", 100% UTF-8 & Emoji Safe)
 export function generateReviewWhatsAppMessage(patientName, customReviewUrl = "") {
-  const activeUrl = (customReviewUrl || getReviewUrl() || "").trim();
+  const activeUrl = (customReviewUrl || getReviewUrl() || getAppDirectReviewUrl()).trim();
   const pName = (patientName || "Patient").trim();
-
-  if (activeUrl) {
-    return `Namaste *${pName} ji* \u{1F64F}
-
-Thank you for visiting *Vindhy Physiotherapy & Rehab Center* today! \u{1FA7A}\u{1F33F}
-Your quick review means a lot to us:
-\u{2B50} \u{1F449} ${activeUrl}
-
-Wishing you a speedy recovery! \u{1F4AA}\u{2728}
-*Dr. Satyam Vishwakarma (PT)*
-\u{1F4DE} +91 9793093316`;
-  }
 
   return `Namaste *${pName} ji* \u{1F64F}
 
-Thank you for visiting *Vindhy Physiotherapy & Rehab Center* today! \u{1FA7A}\u{1F33F}
-We hope you felt great relief after your session — please share your valuable feedback with us! \u{2B50}
+Thank you for visiting *Vindhy Physiotherapy & Rehab Center* for your physiotherapy care. \u{1FA7A}\u{1F33F}
 
-Wishing you a speedy recovery! \u{1F4AA}\u{2728}
+Kindly take 10 seconds to tap a star rating (feedback note optional):
+\u{2B50} \u{1F449} ${activeUrl}
+
+Wishing you a healthy & pain-free recovery! \u{1F4AA}\u{2728}
 *Dr. Satyam Vishwakarma (PT)*
 \u{1F4DE} +91 9793093316`;
 }

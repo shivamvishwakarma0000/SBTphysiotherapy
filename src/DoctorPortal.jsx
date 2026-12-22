@@ -6501,10 +6501,10 @@ _(Saved in patient clinic records)_`;
 
                 <form onSubmit={handleSaveReviewUrl}>
                   <label>
-                    Google Review Link / Feedback Form URL
+                    Google Review Link / App #reviews URL
                     <input
                       type="url"
-                      placeholder="https://g.page/r/your-google-review-link or https://forms.gle/..."
+                      placeholder="https://vindhyaphysio.netlify.app/#reviews"
                       value={reviewUrlInput}
                       onChange={(e) => setReviewUrlInput(e.target.value)}
                       style={{ fontSize: "13px" }}

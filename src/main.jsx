@@ -1267,12 +1267,31 @@ function Testimonials() {
       return [];
     }
   });
-  const [feedbackForm, setFeedbackForm] = useState({ name: "", condition: "", quote: "", rating: "5" });
+  const [feedbackForm, setFeedbackForm] = useState({ name: "", condition: "", quote: "", rating: 5 });
+  const [reviewSubmittedMsg, setReviewSubmittedMsg] = useState("");
+  const [isReviewHighlighted, setIsReviewHighlighted] = useState(() => {
+    if (typeof window === "undefined") return false;
+    const h = String(window.location.hash || "").toLowerCase();
+    return h === "#reviews" || h === "#review" || h === "#feedback" || String(window.location.search || "").toLowerCase().includes("review=1");
+  });
   const allTestimonials = [...testimonials, ...feedback.map((item) => [item.name, item.condition, item.quote, item.rating || "5"])];
 
   useEffect(() => {
     localStorage.setItem("patientFeedback", JSON.stringify(feedback));
   }, [feedback]);
+
+  useEffect(() => {
+    const checkReviewHighlight = () => {
+      const h = String(window.location.hash || "").toLowerCase();
+      if (h === "#reviews" || h === "#review" || h === "#feedback" || String(window.location.search || "").toLowerCase().includes("review=1")) {
+        setIsReviewHighlighted(true);
+        setTimeout(() => setIsReviewHighlighted(false), 4500);
+      }
+    };
+    checkReviewHighlight();
+    window.addEventListener("hashchange", checkReviewHighlight);
+    return () => window.removeEventListener("hashchange", checkReviewHighlight);
+  }, []);
 
   const updateFeedback = (event) => {
     const { name, value } = event.target;
@@ -1281,34 +1300,71 @@ function Testimonials() {
 
   const addFeedback = (event) => {
     event.preventDefault();
-    if (!feedbackForm.name.trim() || !feedbackForm.quote.trim()) return;
-    setFeedback((current) => [{ ...feedbackForm, condition: feedbackForm.condition || "Physiotherapy Rehabilitation" }, ...current]);
-    setFeedbackForm({ name: "", condition: "", quote: "", rating: "5" });
+    const numericRating = Math.min(5, Math.max(1, Number(feedbackForm.rating) || 5));
+    const finalName = feedbackForm.name.trim() || "Verified Patient";
+    const finalCondition = feedbackForm.condition.trim() || "Physiotherapy Care";
+    const finalQuote = feedbackForm.quote.trim() || `Rated ${numericRating}/5 ★ for Physiotherapy & Rehab Care.`;
+
+    setFeedback((current) => [
+      {
+        name: finalName,
+        condition: finalCondition,
+        quote: finalQuote,
+        rating: String(numericRating)
+      },
+      ...current
+    ]);
+    setReviewSubmittedMsg(`✅ Thank you${feedbackForm.name.trim() ? `, ${feedbackForm.name.trim()}` : ""}! Your ${numericRating}★ rating has been submitted.`);
+    setFeedbackForm({ name: "", condition: "", quote: "", rating: 5 });
+    setTimeout(() => setReviewSubmittedMsg(""), 5000);
+  };
+
+  const activeRatingNum = Math.min(5, Math.max(1, Number(feedbackForm.rating) || 5));
+  const ratingLabels = {
+    5: "5/5 • Excellent",
+    4: "4/5 • Very Good",
+    3: "3/5 • Good",
+    2: "2/5 • Fair",
+    1: "1/5 • Needs Care"
   };
 
   return (
-    <section className="section testimonials-section">
+    <section id="reviews" className="section testimonials-section">
       <div className="trust-head">
         <div className="section-heading">
-          <p className="eyebrow">PATIENT TESTIMONIALS & TRUST</p>
+          <p className="eyebrow">PATIENT TESTIMONIALS &amp; TRUST</p>
           <h2>Recovery stories from focused physiotherapy care.</h2>
         </div>
-        <form className="feedback-form" onSubmit={addFeedback}>
-          <input name="name" value={feedbackForm.name} onChange={updateFeedback} placeholder="Patient name" />
-          <input name="condition" value={feedbackForm.condition} onChange={updateFeedback} placeholder="Treated condition (e.g. Spine, Cupping, Knee)" />
-          <div className="star-rating">
-            {[1, 2, 3, 4, 5].map((star) => (
-              <span
-                key={star}
-                className={star <= feedbackForm.rating ? "star active" : "star"}
-                onClick={() => setFeedbackForm({ ...feedbackForm, rating: star })}
-              >
-                ★
-              </span>
-            ))}
+        <form className={`feedback-form ${isReviewHighlighted ? "review-focus-highlight" : ""}`} onSubmit={addFeedback}>
+          <div className="feedback-form-header">
+            <span className="feedback-form-badge">⭐ Share Your Rating &amp; Review</span>
+            <span className="feedback-form-sub">Feedback note is optional — just tap stars &amp; submit</span>
           </div>
-          <textarea name="quote" value={feedbackForm.quote} onChange={updateFeedback} placeholder="Write your recovery experience..." rows="2" />
-          <button type="submit">Submit Feedback</button>
+          <div className="star-rating" role="radiogroup" aria-label="Select Star Rating">
+            <div className="star-rating-stars">
+              {[1, 2, 3, 4, 5].map((star) => (
+                <button
+                  type="button"
+                  key={star}
+                  className={star <= activeRatingNum ? "star active" : "star"}
+                  onClick={() => setFeedbackForm({ ...feedbackForm, rating: star })}
+                  aria-label={`Rate ${star} out of 5 stars`}
+                >
+                  ★
+                </button>
+              ))}
+            </div>
+            <span className="star-rating-label">{ratingLabels[activeRatingNum]}</span>
+          </div>
+          <input name="name" value={feedbackForm.name} onChange={updateFeedback} placeholder="Patient name (Optional)" />
+          <input name="condition" value={feedbackForm.condition} onChange={updateFeedback} placeholder="Treated condition (Optional, e.g. Spine, Knee)" />
+          <textarea name="quote" value={feedbackForm.quote} onChange={updateFeedback} placeholder="Write feedback (Optional — or leave blank &amp; submit rating)" rows="2" />
+          <button type="submit">⭐ Submit Rating &amp; Review</button>
+          {reviewSubmittedMsg && (
+            <div className="feedback-submitted-banner" role="status">
+              {reviewSubmittedMsg}
+            </div>
+          )}
         </form>
       </div>
 
@@ -1857,9 +1913,17 @@ function AutoEnquiryModal({ isOpen, onClose }) {
   );
 }
 
+function isReviewDeepLinkUrl() {
+  if (typeof window === "undefined") return false;
+  const h = String(window.location.hash || "").toLowerCase();
+  const s = String(window.location.search || "").toLowerCase();
+  return h === "#reviews" || h === "#review" || h === "#feedback" || s.includes("review=1");
+}
+
 function App() {
   const [showDoctorPortal, setShowDoctorPortal] = useState(() => {
     if (typeof window === "undefined") return false;
+    if (isReviewDeepLinkUrl()) return false;
     const hash = window.location.hash;
     const path = window.location.pathname;
     const saved = localStorage.getItem("active_portal");
@@ -1873,6 +1937,7 @@ function App() {
   });
   const [showPatientPortal, setShowPatientPortal] = useState(() => {
     if (typeof window === "undefined") return false;
+    if (isReviewDeepLinkUrl()) return false;
     const hash = window.location.hash;
     const path = window.location.pathname;
     const saved = localStorage.getItem("active_portal");
@@ -1882,6 +1947,23 @@ function App() {
     return saved === "patient";
   });
   const [showAutoEnquiry, setShowAutoEnquiry] = useState(false);
+
+  // Direct #reviews deep link handler: opens directly on Reviews / Feedback section cleanly
+  useEffect(() => {
+    const focusReviewSectionIfLinked = () => {
+      if (!isReviewDeepLinkUrl()) return;
+      setShowDoctorPortal(false);
+      setShowPatientPortal(false);
+      setShowAutoEnquiry(false);
+      setTimeout(() => {
+        const el = document.getElementById("reviews");
+        if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 150);
+    };
+    focusReviewSectionIfLinked();
+    window.addEventListener("hashchange", focusReviewSectionIfLinked);
+    return () => window.removeEventListener("hashchange", focusReviewSectionIfLinked);
+  }, []);
   const [deferredPrompt, setDeferredPrompt] = useState(null);
   const [showDownloadModal, setShowDownloadModal] = useState(false);
   const [isAppInstalled, setIsAppInstalled] = useState(() => {

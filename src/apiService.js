@@ -3407,12 +3407,13 @@ export async function fetchGoogleDriveBackupStatus() {
 }
 
 export async function toggleNightlyDriveBackupIST(enabled) {
-  const saved = saveDriveBackupConfig({ enabled: Boolean(enabled) });
+  saveDriveBackupConfig({ enabled: Boolean(enabled) });
   const action = enabled ? "enable_nightly_drive_backup" : "disable_nightly_drive_backup";
   const res = await syncToGoogleSheets(action, { enabled: Boolean(enabled), timeIST: "23:40" });
   if (res && res.folderUrl) {
     saveDriveBackupConfig({ folderUrl: res.folderUrl });
   }
+  await fetchGoogleDriveBackupStatus().catch(() => {});
   return { ok: true, config: getDriveBackupConfig(), cloudResponse: res };
 }
 

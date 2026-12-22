@@ -913,6 +913,32 @@ function Assessment() {
   });
   const [lastSubmittedLead, setLastSubmittedLead] = useState(null);
   const [status, setStatus] = useState("idle");
+  const [showFeeModal, setShowFeeModal] = useState(false);
+
+  const clinicRateCard = [
+    { sr: 1, service: "FIRST CONSULTATION & ASSESSMENT", charges: "FREE", isFree: true },
+    { sr: 2, service: "PHYSIOTHERAPY SESSION (Per Sitting)", charges: "₹200" },
+    { sr: 3, service: "MANUAL THERAPY", charges: "₹200" },
+    { sr: 4, service: "CUPPING THERAPY", charges: "₹200" },
+    { sr: 5, service: "ELECTROTHERAPY (IFT / TENS / MS)", charges: "₹200" },
+    { sr: 6, service: "ULTRASOUND THERAPY", charges: "₹200" },
+    { sr: 7, service: "TRACTION THERAPY", charges: "₹200" },
+    { sr: 8, service: "EXERCISE THERAPY", charges: "₹200" },
+    { sr: 9, service: "KINESIO TAPING", charges: "₹200" },
+    { sr: 10, service: "POST SURGERY REHABILITATION (Per Session)", charges: "₹200" },
+    { sr: 11, service: "HOME VISIT (Per Visit)", charges: "₹500" }
+  ];
+
+  const treatedConditionsList = [
+    "गर्दन का दर्द (Cervical Spondylosis)",
+    "घुटने का दर्द (Osteoarthritis Knee)",
+    "कमर का दर्द (Lumbar Spondylosis)",
+    "बच्चों के पैर का पंजा टेढ़ा होना (C.P.)",
+    "एड़ी का दर्द (Plantar Fasciitis)",
+    "हड्डी टूटने के बाद जोड़ों का जाम होना (Post Operative)",
+    "कंधों का दर्द एवं जाम होना (Frozen Shoulder)",
+    "पैरालाइसिस (Paralysis), हाथ, पैर व शरीर के किसी भाग का कमजोर होना"
+  ];
 
   useEffect(() => {
     const handlePrefill = (e) => {
@@ -1015,9 +1041,19 @@ function Assessment() {
           </div>
         </div>
         <form className={`assessment-card ${highlightCard ? "highlight-focus" : ""}`} onSubmit={submit}>
-          <div className="form-heading-row">
+          <div className="form-heading-row" style={{ flexWrap: "wrap", gap: "8px" }}>
             <h3>Quick Consultation Booking</h3>
-            <span className="form-subnote">1-Step Booking</span>
+            <div className="form-heading-pills">
+              <button
+                type="button"
+                className="fee-rate-card-pill-btn"
+                onClick={() => setShowFeeModal(true)}
+                title="View Complete Clinic Treatment Fee Rate Card"
+              >
+                💳 Treatment Fees
+              </button>
+              <span className="form-subnote">1-Step Booking</span>
+            </div>
           </div>
           <div className="form-grid">
             <label>
@@ -1144,6 +1180,81 @@ function Assessment() {
           {status === "error" && <p className="form-status">Form could not be sent online. Please call +91 9793093316 directly.</p>}
         </form>
       </div>
+
+      {/* Official Clinic Treatment Fee Rate Card Modal */}
+      {showFeeModal && (
+        <div className="fee-rate-modal-overlay" onClick={() => setShowFeeModal(false)}>
+          <div className="fee-rate-modal-card" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-labelledby="clinic-rate-card-title">
+            <div className="fee-rate-modal-header">
+              <div>
+                <div className="fee-rate-badge">OFFICIAL CLINIC RATE CARD</div>
+                <h3 id="clinic-rate-card-title">Vindhy Physiotherapy &amp; Rehab Center</h3>
+                <p>Dr. Satyam Vishwakarma • DPT. BPT. (CCYP), (B.H.U.)</p>
+              </div>
+              <button
+                type="button"
+                className="fee-rate-close-btn"
+                onClick={() => setShowFeeModal(false)}
+                aria-label="Close Fee Structure"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="fee-rate-table-wrap">
+              <table className="fee-rate-table">
+                <thead>
+                  <tr>
+                    <th style={{ width: "44px", textAlign: "center" }}>SR.</th>
+                    <th>TREATMENT / SERVICE</th>
+                    <th style={{ width: "92px", textAlign: "right" }}>CHARGES</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {clinicRateCard.map((row) => (
+                    <tr key={row.sr} className={row.isFree ? "fee-row-free" : ""}>
+                      <td style={{ textAlign: "center" }}>
+                        <span className="fee-sr-pill">{row.sr}</span>
+                      </td>
+                      <td className="fee-service-cell">{row.service}</td>
+                      <td className={`fee-charge-cell ${row.isFree ? "is-free" : ""}`}>
+                        {row.charges}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="fee-conditions-box">
+              <div className="fee-conditions-title">हमारे उपचार (Conditions Treated)</div>
+              <div className="fee-conditions-grid">
+                {treatedConditionsList.map((cond, idx) => (
+                  <div key={idx} className="fee-condition-item">
+                    <span>•</span>
+                    <span>{cond}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="fee-rate-footer">
+              <div className="fee-rate-meta">
+                <div>🏠 <strong>Home Visit Facility Available</strong></div>
+                <div>📞 +91 9793093316, +91 8382024264</div>
+                <div>📍 अटल चौराहा (अमरावती), विन्ध्याचल मंदिर मार्ग, मीरजापुर</div>
+              </div>
+              <button
+                type="button"
+                className="fee-rate-done-btn"
+                onClick={() => setShowFeeModal(false)}
+              >
+                ✓ Back to Consultation Form
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

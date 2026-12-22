@@ -349,6 +349,7 @@ export default function DoctorPortal({ onClose, themeProps }) {
 
   // Modals & Consultation Flow
   const [showAddVisitModal, setShowAddVisitModal] = useState(false);
+  const [allowTwiceInDay, setAllowTwiceInDay] = useState(false);
   const [activeReceipt, setActiveReceipt] = useState(null);
   const [shareFeedback, setShareFeedback] = useState("");
   const [editingReceiptVisit, setEditingReceiptVisit] = useState(null);
@@ -1823,22 +1824,32 @@ export default function DoctorPortal({ onClose, themeProps }) {
   const openQuickDailyVisitModal = (patient) => {
     if (!patient) return;
     setSelectedPatient(patient);
+    setAllowTwiceInDay(false);
+
+    // Combine local patientVisits + allVisits + todayVisits so count and duplicate-date checks stay accurate even from Directory/Follow-Ups
+    const combinedVisits = [];
+    const seenIds = new Set();
+    [...(patientVisits || []), ...(allVisits || []), ...(todayVisits || [])].forEach((v) => {
+      if (!v || !doesVisitBelongToPatient(v, patient)) return;
+      const key = v.visitId || `${v.date}_${v.visitTime || v.time}_${v.visitNumber}`;
+      if (!seenIds.has(key)) {
+        seenIds.add(key);
+        combinedVisits.push(v);
+      }
+    });
 
     let maxVisitNum = 0;
-    if (Array.isArray(patientVisits) && patientVisits.length > 0) {
-      patientVisits.forEach(v => {
-        const vn = parseInt(String(v.visitNumber || 0).replace(/\D/g, ""), 10);
-        if (vn > maxVisitNum) maxVisitNum = vn;
-      });
-    }
+    combinedVisits.forEach(v => {
+      const vn = parseInt(String(v.visitNumber || 0).replace(/\D/g, ""), 10);
+      if (vn > maxVisitNum) maxVisitNum = vn;
+    });
     const existingCount = Math.max(maxVisitNum, parseInt(String(patient.totalVisits || 0).replace(/\D/g, ""), 10) || 0);
     const nextVisitNum = existingCount + 1;
     const initialConcern = patient.lastDiagnosis || patient.firstVisitReason || patient.reasonForVisit || "Physiotherapy Rehabilitation";
     const protocol = generateDailyPhysioProtocol(initialConcern, nextVisitNum);
 
-    const tomorrow = new Date();
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    const tomorrowStr = tomorrow.toISOString().slice(0, 10);
+    const todayIso = getTodayISTIso();
+    const tomorrowStr = getFutureInputStr(1);
 
     // Always default new receipts to ₹200 (unless daily course/package session fee is configured)
     let defaultFee = "200";
@@ -1851,7 +1862,7 @@ export default function DoctorPortal({ onClose, themeProps }) {
     }
 
     setNewVisitForm({
-      visitDate: new Date().toISOString().slice(0, 10),
+      visitDate: todayIso,
       visitTime: getNowTimeStr(),
       visitNumber: nextVisitNum,
       reasonForVisit: protocol.focus || "Daily Physiotherapy Session",
@@ -1922,7 +1933,7 @@ export default function DoctorPortal({ onClose, themeProps }) {
       : "200";
 
     setConsultForm({
-      visitDate: new Date().toISOString().slice(0, 10),
+      visitDate: getTodayISTIso(),
       visitTime: getNowTimeStr(),
       visitTimeSelect: "Custom",
       reason: patient.firstVisitReason || "Physiotherapy Rehabilitation",
@@ -2473,6 +2484,13 @@ export default function DoctorPortal({ onClose, themeProps }) {
       const parsedVisitNum = parseInt(String(newVisitForm.visitNumber || nextNum).replace(/\D/g, ""), 10) || nextNum;
       const visitDateVal = newVisitForm.visitDate || getTodayISTIso();
       const visitTimeVal = newVisitForm.visitTime || getNowTimeStr();
+
+      const hasSameDayVisit = [...(patientVisits || []), ...(allVisits || []), ...(todayVisits || [])].some(
+        (v) => v && doesVisitBelongToPatient(v, selectedPatient) && isSameDayIST(v.date || v.visitDate, visitDateVal)
+      );
+      if (hasSameDayVisit && !allowTwiceInDay) {
+        return;
+      }
 
       const payload = {
         ...newVisitForm,
@@ -3983,30 +4001,35 @@ _(Saved in patient clinic records)_`;
                     )}
                   </div>
 
-                  <div className="waiting-card-actions" style={{ display: "flex", gap: "10px", alignItems: "center", marginTop: "14px", flexWrap: "wrap" }}>
+                  <div className="waiting-card-actions" style={{ display: "flex", flexDirection: "column", gap: "10px", marginTop: "14px", width: "100%" }}>
                     <button
+                      type="button"
                       className="primary-btn consult-start-btn"
-                      style={{ flex: "1 1 180px", padding: "10px 16px", fontSize: "13.5px", fontWeight: "700", display: "flex", alignItems: "center", justifyContent: "center", gap: "8px" }}
+                      style={{ width: "100%", minHeight: "44px", height: "auto", padding: "11px 16px", fontSize: "13.5px", fontWeight: "800", display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", borderRadius: "10px" }}
                       onClick={() => handleOpenConsultationModal(p)}
                     >
                       🩺 Consult &amp; Issue Receipt
                     </button>
-                    <button
-                      className="secondary-btn"
-                      style={{ flex: "1 1 160px", background: "#ecfdf5", color: "#047857", borderColor: "#86efac", fontSize: "12.5px", fontWeight: "800", padding: "10px 12px", borderRadius: "8px", display: "flex", alignItems: "center", justifyContent: "center", gap: "4px" }}
-                      onClick={() => handleDirectEnrollFromQueue(p)}
-                      title="Directly mark enrolled & active"
-                    >
-                      ✅ Mark Enrolled &amp; Active
-                    </button>
-                    <button
-                      className="secondary-btn delete-action"
-                      style={{ background: "#dc2626", color: "#ffffff", borderColor: "#b91c1c", fontSize: "13px", fontWeight: "800", padding: "10px 14px", borderRadius: "8px" }}
-                      onClick={() => handleDeletePatient(p.patientId, p.name)}
-                      title="Cancel / Delete Intake"
-                    >
-                      ✕
-                    </button>
+                    <div className="waiting-secondary-row" style={{ display: "flex", gap: "8px", width: "100%", alignItems: "stretch" }}>
+                      <button
+                        type="button"
+                        className="secondary-btn"
+                        style={{ flex: "1 1 auto", minWidth: 0, minHeight: "42px", height: "auto", background: "#ecfdf5", color: "#047857", border: "1.5px solid #86efac", fontSize: "12.5px", fontWeight: "800", padding: "9px 12px", borderRadius: "10px", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "5px" }}
+                        onClick={() => handleDirectEnrollFromQueue(p)}
+                        title="Directly mark enrolled & active"
+                      >
+                        ✅ Mark Enrolled &amp; Active
+                      </button>
+                      <button
+                        type="button"
+                        className="secondary-btn delete-action"
+                        style={{ flex: "0 0 46px", width: "46px", minHeight: "42px", height: "auto", background: "#dc2626", color: "#ffffff", border: "1.5px solid #b91c1c", fontSize: "16px", fontWeight: "800", padding: "0", borderRadius: "10px", display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}
+                        onClick={() => handleDeletePatient(p.patientId, p.name)}
+                        title="Cancel / Delete Intake"
+                      >
+                        ✕
+                      </button>
+                    </div>
                   </div>
                 </div>
               ))}
@@ -4706,10 +4729,7 @@ _(Saved in patient clinic records)_`;
                               </button>
                               <button 
                                 className="table-action-btn btn-consult" 
-                                onClick={() => {
-                                  setSelectedPatient(p);
-                                  setShowAddVisitModal(true);
-                                }} 
+                                onClick={() => openQuickDailyVisitModal(p)} 
                                 title="Record Consultation / Visit"
                               >
                                 ➕ Consult
@@ -8223,6 +8243,22 @@ _(Saved in patient clinic records)_`;
       {showAddVisitModal && selectedPatient && (() => {
         const nextVisitNum = (selectedPatient.totalVisits || (patientVisits ? patientVisits.length : 0) || 0) + 1;
         const currentProblem = selectedPatient.lastDiagnosis || selectedPatient.firstVisitReason || selectedPatient.reasonForVisit || "Physiotherapy Rehabilitation";
+        const selectedDateIso = newVisitForm.visitDate || getTodayISTIso();
+        const combinedPtVisits = [];
+        const seenVid = new Set();
+        [...(patientVisits || []), ...(allVisits || []), ...(todayVisits || [])].forEach((v) => {
+          if (!v || !doesVisitBelongToPatient(v, selectedPatient)) return;
+          const k = v.visitId || `${v.date}_${v.visitTime || v.time}_${v.visitNumber}`;
+          if (!seenVid.has(k)) {
+            seenVid.add(k);
+            combinedPtVisits.push(v);
+          }
+        });
+        const visitsOnSelectedDate = combinedPtVisits.filter((v) =>
+          isSameDayIST(v.date || v.visitDate, selectedDateIso)
+        );
+        const hasVisitOnSelectedDate = visitsOnSelectedDate.length > 0;
+        const canSubmitVisit = !hasVisitOnSelectedDate || allowTwiceInDay;
 
         return (
           <div className="add-visit-modal-overlay">
@@ -8315,7 +8351,71 @@ _(Saved in patient clinic records)_`;
               </div>
 
               <form onSubmit={handleAddVisit}>
-                {/* 0. Visit Date & Attendance Day (Allows backdating missed visits!) */}
+                {/* 0. Same-Day Critical Twice-a-Day Guard (Shown at top whenever selected date already has a visit) */}
+                {hasVisitOnSelectedDate && (
+                  <div
+                    style={{
+                      marginBottom: "14px",
+                      background: allowTwiceInDay ? "#ecfdf5" : "#fff7ed",
+                      border: allowTwiceInDay ? "2px solid #10b981" : "2px solid #f97316",
+                      borderRadius: "12px",
+                      padding: "12px 14px",
+                      boxShadow: "0 4px 12px rgba(249, 115, 22, 0.12)"
+                    }}
+                  >
+                    <div style={{ fontSize: "13px", fontWeight: "800", color: allowTwiceInDay ? "#065f46" : "#9a3412", marginBottom: "4px" }}>
+                      {allowTwiceInDay
+                        ? `✅ Critical 2nd Session Approved (${cleanDateOnly(selectedDateIso)})`
+                        : `⚠️ Visit Already Recorded on ${cleanDateOnly(selectedDateIso)} (${visitsOnSelectedDate.length} session)`}
+                    </div>
+                    <div style={{ fontSize: "12.5px", fontWeight: "700", color: "#0f172a", marginBottom: "10px" }}>
+                      Critical situation — conduct session twice in a day?
+                    </div>
+                    <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                      <button
+                        type="button"
+                        onClick={() => setAllowTwiceInDay(false)}
+                        style={{
+                          flex: "1 1 130px",
+                          padding: "9px 12px",
+                          borderRadius: "8px",
+                          fontSize: "12.5px",
+                          fontWeight: "800",
+                          cursor: "pointer",
+                          border: !allowTwiceInDay ? "2px solid #dc2626" : "1.5px solid #cbd5e1",
+                          background: !allowTwiceInDay ? "#dc2626" : "#ffffff",
+                          color: !allowTwiceInDay ? "#ffffff" : "#334155"
+                        }}
+                      >
+                        🚫 No (Lock Confirm)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setAllowTwiceInDay(true)}
+                        style={{
+                          flex: "1 1 160px",
+                          padding: "9px 12px",
+                          borderRadius: "8px",
+                          fontSize: "12.5px",
+                          fontWeight: "800",
+                          cursor: "pointer",
+                          border: allowTwiceInDay ? "2px solid #059669" : "1.5px solid #10b981",
+                          background: allowTwiceInDay ? "#059669" : "#ffffff",
+                          color: allowTwiceInDay ? "#ffffff" : "#047857"
+                        }}
+                      >
+                        ✅ Yes — Critical Situation
+                      </button>
+                    </div>
+                    {!allowTwiceInDay && (
+                      <div style={{ marginTop: "8px", fontSize: "11.5px", fontWeight: "700", color: "#c2410c", lineHeight: 1.4 }}>
+                        🔒 Confirm button is locked so no duplicate receipt is generated for today. Choose <strong>Yes</strong> above if critical, or pick an older date below.
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* 0B. Visit Date & Old-Date Receipt Selector (Top of Form) */}
                 <div
                   style={{
                     marginBottom: "14px",
@@ -8327,20 +8427,20 @@ _(Saved in patient clinic records)_`;
                 >
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px", flexWrap: "wrap", gap: "6px" }}>
                     <label style={{ margin: 0, color: "#0369a1", fontWeight: "800", fontSize: "13px" }}>
-                      📅 Visit Date & Attendance Day
+                      📅 Visit / Receipt Date (Today or Old Date)
                     </label>
                     <span style={{ fontSize: "11.5px", color: "#0284c7", fontWeight: "700" }}>
-                      Missed past days? 1-Tap to backdate:
+                      Pick any past date to issue an old receipt
                     </span>
                   </div>
 
                   {/* Quick Past Date Presets */}
                   <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginBottom: "8px" }}>
                     {(() => {
-                      const today = new Date();
+                      const todayIsoStr = getTodayISTIso();
+                      const [iy, im, id] = todayIsoStr.split("-").map(Number);
                       const getOffsetDate = (offset) => {
-                        const d = new Date();
-                        d.setDate(today.getDate() + offset);
+                        const d = new Date(Date.UTC(iy, im - 1, id + offset));
                         return d.toISOString().slice(0, 10);
                       };
                       const todayStr = getOffsetDate(0);
@@ -8359,7 +8459,10 @@ _(Saved in patient clinic records)_`;
                           <button
                             key={p.label}
                             type="button"
-                            onClick={() => setNewVisitForm({ ...newVisitForm, visitDate: p.date })}
+                            onClick={() => {
+                              setNewVisitForm({ ...newVisitForm, visitDate: p.date });
+                              setAllowTwiceInDay(false);
+                            }}
                             style={{
                               padding: "5px 10px",
                               borderRadius: "6px",
@@ -8378,16 +8481,19 @@ _(Saved in patient clinic records)_`;
                     })()}
                   </div>
 
-                  <div style={{ display: "grid", gridTemplateColumns: "1.2fr 1fr", gap: "10px" }}>
+                  <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.2fr) minmax(0, 1fr)", gap: "10px" }}>
                     <div>
                       <label style={{ display: "block", fontSize: "11.5px", fontWeight: "700", color: "#475569", marginBottom: "4px" }}>
-                        Selected Date
+                        Selected Date (Any Old / Current)
                       </label>
                       <input
                         type="date"
                         required
-                        value={newVisitForm.visitDate || new Date().toISOString().slice(0, 10)}
-                        onChange={(e) => setNewVisitForm({ ...newVisitForm, visitDate: e.target.value })}
+                        value={newVisitForm.visitDate || getTodayISTIso()}
+                        onChange={(e) => {
+                          setNewVisitForm({ ...newVisitForm, visitDate: e.target.value });
+                          setAllowTwiceInDay(false);
+                        }}
                         style={{
                           width: "100%",
                           padding: "8px 10px",
@@ -8728,22 +8834,29 @@ _(Saved in patient clinic records)_`;
                   <button
                     type="submit"
                     className="primary-btn"
+                    disabled={!canSubmitVisit}
                     style={{
                       flex: 1,
                       minHeight: "48px",
-                      fontSize: "15px",
+                      fontSize: "14px",
                       fontWeight: "800",
-                      background: "linear-gradient(135deg, #10b981, #059669)",
-                      borderColor: "#059669",
-                      boxShadow: "0 4px 14px rgba(16, 185, 129, 0.4)",
+                      background: canSubmitVisit ? "linear-gradient(135deg, #10b981, #059669)" : "#cbd5e1",
+                      color: canSubmitVisit ? "#ffffff" : "#475569",
+                      borderColor: canSubmitVisit ? "#059669" : "#94a3b8",
+                      boxShadow: canSubmitVisit ? "0 4px 14px rgba(16, 185, 129, 0.4)" : "none",
+                      opacity: canSubmitVisit ? 1 : 0.78,
                       display: "inline-flex",
                       alignItems: "center",
                       justifyContent: "center",
                       gap: "8px",
-                      cursor: "pointer"
+                      cursor: canSubmitVisit ? "pointer" : "not-allowed"
                     }}
                   >
-                    <span>✅ Confirm &amp; Log Visit #{newVisitForm.visitNumber || nextVisitNum} (Generate Receipt)</span>
+                    <span>
+                      {canSubmitVisit
+                        ? `✅ Confirm & Log Visit #${newVisitForm.visitNumber || nextVisitNum} (Generate Receipt)`
+                        : "🔒 Confirm Locked (Visit Already Exists Today)"}
+                    </span>
                   </button>
                   <button
                     type="button"
@@ -9862,19 +9975,21 @@ _(Saved in patient clinic records)_`;
           <div className="add-visit-card consultation-premium-card" style={{ maxWidth: "680px", width: "100%", background: "#ffffff", borderRadius: "18px", border: "1.5px solid #cbd5e1", boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.25)", padding: "22px 24px", boxSizing: "border-box", color: "#0f172a" }}>
             
             {/* Modal Header */}
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px", paddingBottom: "14px", borderBottom: "1.5px solid #f1f5f9", gap: "12px" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
-                <PatientAvatar patient={activeConsultPatient} size={52} />
-                <div>
-                  <div style={{ display: "flex", alignItems: "center", gap: "6px", marginBottom: "4px" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "16px", paddingBottom: "14px", borderBottom: "1.5px solid #f1f5f9", gap: "10px" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "12px", flex: 1, minWidth: 0 }}>
+                <div style={{ flexShrink: 0 }}>
+                  <PatientAvatar patient={activeConsultPatient} size={48} />
+                </div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: "6px", marginBottom: "4px", flexWrap: "wrap" }}>
                     <span style={{ fontSize: "11px", fontWeight: "800", background: "#fef3c7", color: "#92400e", padding: "3px 9px", borderRadius: "6px", letterSpacing: "0.3px", textTransform: "uppercase" }}>
-                      🩺 Doctor Consultation & Slip
+                      🩺 Doctor Consultation &amp; Slip
                     </span>
                   </div>
-                  <h3 style={{ margin: "2px 0", color: "#0f172a", fontSize: "19px", fontWeight: "800", letterSpacing: "-0.3px" }}>
+                  <h3 style={{ margin: "2px 0", color: "#0f172a", fontSize: "18px", fontWeight: "800", letterSpacing: "-0.3px", wordBreak: "break-word" }}>
                     {activeConsultPatient.name}
                   </h3>
-                  <p style={{ margin: 0, color: "#475569", fontSize: "13px", fontWeight: "500" }}>
+                  <p style={{ margin: 0, color: "#475569", fontSize: "12.5px", fontWeight: "500", wordBreak: "break-word", lineHeight: 1.4 }}>
                     ID: <strong style={{ color: "#0284c7" }}>{activeConsultPatient.patientId}</strong> • {activeConsultPatient.age}y/{activeConsultPatient.gender} • <strong style={{ color: "#0f172a" }}>+91 {activeConsultPatient.phone}</strong>
                   </p>
                 </div>
@@ -9883,7 +9998,7 @@ _(Saved in patient clinic records)_`;
                 type="button"
                 className="secondary-btn close-btn" 
                 onClick={() => setActiveConsultPatient(null)} 
-                style={{ fontSize: "16px", padding: "6px 12px", borderRadius: "8px", background: "#f1f5f9", color: "#475569", border: "1px solid #cbd5e1", cursor: "pointer" }}
+                style={{ fontSize: "16px", padding: "6px 11px", borderRadius: "8px", background: "#f1f5f9", color: "#475569", border: "1px solid #cbd5e1", cursor: "pointer", flexShrink: 0 }}
                 title="Close"
               >
                 ✕
@@ -9891,8 +10006,8 @@ _(Saved in patient clinic records)_`;
             </div>
 
             {/* Quick Patient Intake Problem Banner */}
-            <div style={{ background: "#f0fdfa", border: "1.5px solid #99f6e4", borderRadius: "12px", padding: "12px 16px", marginBottom: "16px" }}>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px", fontSize: "13px" }}>
+            <div style={{ background: "#f0fdfa", border: "1.5px solid #99f6e4", borderRadius: "12px", padding: "12px 14px", marginBottom: "16px" }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(135px, 1fr))", gap: "8px 12px", fontSize: "13px" }}>
                 <div><span style={{ color: "#0f766e", fontWeight: "700" }}>Chief Concern:</span> <strong style={{ color: "#134e4a", marginLeft: "4px" }}>{activeConsultPatient.firstVisitReason || "General Rehabilitation"}</strong></div>
                 <div><span style={{ color: "#0f766e", fontWeight: "700" }}>Duration:</span> <strong style={{ color: "#b45309", marginLeft: "4px" }}>{activeConsultPatient.duration || "1 to 2 Weeks"}</strong></div>
               </div>
@@ -9974,8 +10089,8 @@ _(Saved in patient clinic records)_`;
               {/* Diagnosis Field */}
               <div>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px", flexWrap: "wrap", gap: "6px" }}>
-                  <label style={{ margin: 0, fontWeight: "800", color: "#0f172a", fontSize: "13px" }}>
-                    🩺 Final Clinical Diagnosis & Assessment <span style={{ color: "#e11d48" }}>*</span>
+                  <label style={{ margin: 0, fontWeight: "800", color: "#0f172a", fontSize: "13px", display: "block" }}>
+                    <span>🩺 Final Clinical Diagnosis &amp; Assessment <span style={{ color: "#e11d48" }}>*</span></span>
                   </label>
                   <button
                     type="button"

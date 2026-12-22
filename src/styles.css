@@ -4595,28 +4595,60 @@ textarea:focus {
   .doctor-link-overlay,
   .doctor-inner-modal-overlay,
   .auto-enquiry-overlay {
-    padding: 14px 12px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    padding: max(14px, env(safe-area-inset-top, 12px)) 12px calc(18px + env(safe-area-inset-bottom, 0px)) 12px !important;
     align-items: center !important;
-    justify-content: center !important;
+    justify-content: flex-start !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
     background: rgba(3, 15, 26, 0.58) !important;
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
+    box-sizing: border-box !important;
   }
 
   .patient-profile-card,
   .receipt-modal-card,
-  .add-visit-card {
+  .add-visit-card,
+  .consultation-premium-card {
     width: 100% !important;
-    max-width: 100% !important;
-    max-height: 86dvh !important;
+    max-width: calc(100vw - 24px) !important;
+    min-width: 0 !important;
+    max-height: 88dvh !important;
     overflow-y: auto !important;
+    overflow-x: hidden !important;
     -webkit-overflow-scrolling: touch !important;
     border-radius: 20px !important;
-    margin: 0 auto !important;
+    margin: auto !important;
     padding: 16px 14px !important;
     box-sizing: border-box !important;
     background: #ffffff !important;
     box-shadow: 0 18px 44px rgba(3, 15, 26, 0.32) !important;
+  }
+
+  .add-visit-card form,
+  .add-visit-card .form-row-2,
+  .add-visit-card .form-row-1,
+  .add-visit-card label,
+  .consultation-premium-card form,
+  .consultation-premium-card .form-row-2,
+  .consultation-premium-card .form-row-1,
+  .consultation-premium-card label {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+    box-sizing: border-box !important;
+  }
+
+  .add-visit-card input[type="date"],
+  .consultation-premium-card input[type="date"] {
+    min-width: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    text-align: left !important;
   }
 
   .profile-header {
@@ -4853,15 +4885,21 @@ textarea:focus {
 
 .waiting-patients-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
-  gap: 18px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: 16px;
+  width: 100%;
+  box-sizing: border-box;
 }
 
 .waiting-patient-card {
   background: var(--bg-card);
   border: 1px solid var(--badge-gold-border);
-  border-radius: 12px;
-  padding: 18px;
+  border-radius: 14px;
+  padding: 16px;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -4936,19 +4974,31 @@ textarea:focus {
 .waiting-card-actions {
   display: flex;
   flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.waiting-secondary-row {
+  display: flex;
   gap: 8px;
+  width: 100%;
+  align-items: stretch;
+  box-sizing: border-box;
 }
 
 .consult-start-btn {
   width: 100%;
   font-size: 13.5px;
   font-weight: 800;
-  padding: 12px 14px;
+  padding: 11px 16px;
   min-height: 44px;
+  height: auto !important;
+  flex: none !important;
   background: linear-gradient(135deg, #10b981, #059669);
   color: #fff;
   border: none;
-  border-radius: 8px;
+  border-radius: 10px;
   justify-content: center;
   box-shadow: 0 4px 14px rgba(16, 185, 129, 0.35);
 }

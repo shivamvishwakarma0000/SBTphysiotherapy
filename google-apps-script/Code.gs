@@ -348,7 +348,8 @@ function doPost(e) {
     }
 
     if (action === "sync_patient") return handleDoctorSyncPatient(ss, data);
-    if (action === "sync_visit") return handleDoctorSyncVisit(ss, data);
+    if (action === "sync_visit" || action === "update_visit") return handleDoctorSyncVisit(ss, data);
+    if (action === "sync_review_status") return successResponse(data, "Review status recorded.");
     if (action === "sync_patient_auth") return handleDoctorSyncPatientAuth(ss, data);
     if (action === "delete_patient") return handleDoctorDeletePatient(ss, data);
     if (action === "delete_visit") return handleDoctorDeleteVisit(ss, data);
@@ -666,7 +667,7 @@ function handlePatientVisits(ss, patientId) {
             followUpDate: String(r[11]),
             status: String(r[12]) || "Completed",
             doctor: String(r[13]) || "Dr. Satyam Vishwakarma",
-            amount: r[15] || 500
+            amount: r[15] || 200
           });
         }
       }
@@ -709,7 +710,7 @@ function handlePatientReceipts(ss, patientId) {
           patientId: String(r[1]),
           visitId: String(r[2]),
           date: String(r[3]),
-          amount: Number(r[4]) || 500,
+          amount: Number(r[4]) || 200,
           paymentMethod: String(r[5]) || "Cash",
           paymentStatus: String(r[6]) || "Paid",
           receiptUrl: String(r[7])
@@ -935,7 +936,7 @@ function handleDoctorGetPatientDetails(ss, patientId) {
           diagnosis: String(r[9]),
           treatmentNotes: String(r[10]),
           status: String(r[12]),
-          amount: r[15] || 500,
+          amount: r[15] || 200,
           patientVisible: (r[16] === "" || r[16] === true || String(r[16]).toLowerCase() === "true")
         });
       }
@@ -1116,7 +1117,7 @@ function handleDoctorSyncReceipt(ss, data) {
     data.patientId || "",
     data.visitId || "",
     data.date || new Date().toISOString().slice(0, 10),
-    data.amount || 500,
+    data.amount || 200,
     data.paymentMethod || "Cash",
     data.paymentStatus || "Paid",
     data.receiptUrl || "",

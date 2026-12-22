@@ -2008,6 +2008,14 @@ function App() {
       const splashEl = document.getElementById("vindhy-boot-splash");
       if (splashEl) {
         splashEl.classList.add("is-fading");
+        // Restore theme-color from launch #000000 to active portal color cleanly
+        try {
+          const metaColor = document.querySelector('meta[name="theme-color"]');
+          if (metaColor) {
+            const isDarkResolved = document.documentElement.getAttribute("data-theme") === "dark";
+            metaColor.setAttribute("content", isDarkResolved ? "#0B1F2A" : "#0878C9");
+          }
+        } catch (_) {}
         removeTimer = setTimeout(() => {
           if (splashEl.parentNode) splashEl.parentNode.removeChild(splashEl);
         }, 400);

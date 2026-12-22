@@ -875,7 +875,7 @@ export default function DoctorPortal({ onClose, themeProps }) {
     duration: "",
     diagnosis: "Lumbar Spondylosis (L4-L5 Disc Bulge) with Muscle Spasm",
     treatmentNotes: "IFT + Ultrasonic therapy applied for 15 mins. Core isometric exercises taught.",
-    fee: "500",
+    fee: "200",
     followUpDate: "",
     followUpTime: ""
   });
@@ -1840,16 +1840,14 @@ export default function DoctorPortal({ onClose, themeProps }) {
     tomorrow.setDate(tomorrow.getDate() + 1);
     const tomorrowStr = tomorrow.toISOString().slice(0, 10);
 
-    // Auto-calculate fee based on package if active:
+    // Always default new receipts to ₹200 (unless daily course/package session fee is configured)
     let defaultFee = "200";
     if (patient.packagePerSessionFee) {
       defaultFee = String(patient.packagePerSessionFee);
     } else if (patient.isDailyCourse && patient.packageTotalPrice && patient.dailyCourseTotalDays) {
       defaultFee = String(Math.round(patient.packageTotalPrice / patient.dailyCourseTotalDays));
     } else if (patient.isDailyCourse) {
-      defaultFee = "200"; // default daily session rate under daily rehab course
-    } else if (patient.lastFee) {
-      defaultFee = String(patient.lastFee).replace(/[^0-9]/g, "") || "200";
+      defaultFee = "200";
     }
 
     setNewVisitForm({
@@ -1919,9 +1917,9 @@ export default function DoctorPortal({ onClose, themeProps }) {
 
   const handleOpenConsultationModal = (patient) => {
     setActiveConsultPatient(patient);
-    const initialFee = patient.lastFee
-      ? String(patient.lastFee).replace(/[^0-9]/g, "")
-      : (patient.packagePerSessionFee ? String(patient.packagePerSessionFee) : (patient.fee ? String(patient.fee).replace(/[^0-9]/g, "") : "200"));
+    const initialFee = patient.packagePerSessionFee
+      ? String(patient.packagePerSessionFee)
+      : "200";
 
     setConsultForm({
       visitDate: new Date().toISOString().slice(0, 10),
@@ -2012,7 +2010,7 @@ export default function DoctorPortal({ onClose, themeProps }) {
         dailyCourseTotalDays: enable ? totalDays : 0,
         packageTotalPrice: enable ? finalPkgPrice : 0,
         packagePerSessionFee: enable ? perSessionRate : 0,
-        lastFee: enable ? String(perSessionRate) : (selectedPatient.lastFee || "500"),
+        lastFee: enable ? String(perSessionRate) : (selectedPatient.lastFee || "200"),
         followUpDate: enable ? tomorrowStr : selectedPatient.followUpDate,
         follow_up_date: enable ? tomorrowStr : (selectedPatient.follow_up_date || selectedPatient.followUpDate)
       };
@@ -3812,7 +3810,7 @@ _(Saved in patient clinic records)_`;
                 </div>
                 <div style={{ display: "flex", gap: "8px", marginBottom: "10px", flexWrap: "wrap" }}>
                   {[
-                    { val: "200", label: "₹200" },
+                    { val: "200", label: "₹200 (Default)" },
                     { val: "300", label: "₹300" },
                     { val: "500", label: "₹500" },
                     { val: "700", label: "₹700" },
@@ -4002,23 +4000,35 @@ _(Saved in patient clinic records)_`;
         {/* ================= 2.5. POST-CONSULTATION REVIEWS ================= */}
         {activeTab === "reviews" && (
           <div className="reviews-view">
-            <div className="section-header-row" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px", marginBottom: "16px" }}>
+            <div className="section-header-row" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px", marginBottom: "16px" }}>
               <div>
                 <h2 style={{ color: "#ffffff", fontWeight: "800", fontSize: "20px", margin: 0, textShadow: "0 2px 8px rgba(0,0,0,0.5)" }}>
                   ⭐ Post-Consultation Reviews
-                  {pendingReviews.length > 0 && (
-                    <span className="enq-badge" style={{ background: readyReviews.length > 0 ? "#10b981" : "#0284c7", fontSize: "11px", padding: "2px 8px", marginLeft: "8px" }}>
-                      {readyReviews.length > 0 ? `${readyReviews.length} Ready` : `${pendingReviews.length} Scheduled`}
-                    </span>
-                  )}
                 </h2>
               </div>
               <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
+                {pendingReviews.length > 0 && (
+                  <span style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "5px",
+                    background: readyReviews.length > 0 ? "#10b981" : "#0284c7",
+                    color: "#ffffff",
+                    fontSize: "12px",
+                    fontWeight: "800",
+                    padding: "6px 12px",
+                    borderRadius: "999px",
+                    whiteSpace: "nowrap",
+                    boxShadow: "0 2px 8px rgba(0, 0, 0, 0.25)"
+                  }}>
+                    {readyReviews.length > 0 ? `✅ ${readyReviews.length} Ready` : `⏰ ${pendingReviews.length} Scheduled`}
+                  </span>
+                )}
                 <button
                   type="button"
                   className="secondary-btn"
                   onClick={() => selectDoctorTab("dashboard")}
-                  style={{ background: "rgba(255,255,255,0.12)", color: "#ffffff", border: "1px solid rgba(255,255,255,0.25)", borderRadius: "8px", padding: "8px 16px", fontWeight: "700", fontSize: "13px" }}
+                  style={{ background: "rgba(255,255,255,0.14)", color: "#ffffff", border: "1px solid rgba(255,255,255,0.28)", borderRadius: "8px", padding: "7px 14px", fontWeight: "700", fontSize: "13px", whiteSpace: "nowrap" }}
                 >
                   ← Back to Dashboard
                 </button>
@@ -9995,7 +10005,7 @@ _(Saved in patient clinic records)_`;
                 </div>
                 <div style={{ display: "flex", gap: "8px", marginBottom: "10px", flexWrap: "wrap" }}>
                   {[
-                    { val: "200", label: "₹200" },
+                    { val: "200", label: "₹200 (Default)" },
                     { val: "300", label: "₹300" },
                     { val: "500", label: "₹500" },
                     { val: "700", label: "₹700" },

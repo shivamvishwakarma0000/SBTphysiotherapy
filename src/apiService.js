@@ -146,12 +146,14 @@ export function setWebhookUrl(url) {
 }
 
 // Helper: Get configured Google Review / Feedback URL
+const DEFAULT_REVIEW_URL = "https://share.google/zvf8bGCAbsoiHA60S";
+
 export function getReviewUrl() {
   const custom = localStorage.getItem(KEYS.REVIEW_URL);
   if (custom && custom.trim() !== "") return custom.trim();
   const envUrl = import.meta.env.VITE_GOOGLE_REVIEW_URL;
   if (envUrl && envUrl.trim() !== "") return envUrl.trim();
-  return "";
+  return DEFAULT_REVIEW_URL;
 }
 
 export function setReviewUrl(url) {
@@ -162,21 +164,26 @@ export function setReviewUrl(url) {
   }
 }
 
-// Helper: Generate structured, short & sweet WhatsApp review message (100% UTF-8 & Emoji Safe)
+// Helper: Generate warm, polished & clinical WhatsApp review message (100% UTF-8 & Emoji Safe)
 export function generateReviewWhatsAppMessage(patientName, customReviewUrl = "") {
-  const activeUrl = (customReviewUrl || getReviewUrl() || "").trim();
-  const linkText = activeUrl ? activeUrl : "[Review Link: Configure in Doctor Portal Settings]";
+  const activeUrl = (customReviewUrl || getReviewUrl() || DEFAULT_REVIEW_URL).trim();
   const pName = (patientName || "Patient").trim();
 
-  return `Namaste ${pName} ji \u{1F64F},
+  return `Namaste *${pName} ji* \u{1F64F}
 
-Thank you for visiting Vindhy Physiotherapy & Rehab Center today for your consultation with Dr. Satyam Vishwakarma (PT).
+Thank you for visiting *Vindhy Physiotherapy & Rehab Center* today for your physiotherapy session. \u{1FA7A}\u{2728}
 
-\u{2B50} Please take 30 seconds to share your valuable review & feedback:
-\u{1F449} ${linkText}
+Your feedback means a lot and helps other patients find trusted care in Vindhyachal & Mirzapur. Please take *30 seconds* to share your valuable Google review:
 
-Wishing you a speedy recovery! \u{1F33F}
-Dr. Satyam Vishwakarma (PT) \u{2022} \u{1F4DE} +91 9793093316`;
+\u{2B50} *Share Your Review Here:*
+\u{1F449} ${activeUrl}
+
+Wishing you a speedy & complete recovery! \u{1F4AA}\u{1F33F}
+
+*Warm regards,*
+*Dr. Satyam Vishwakarma (PT)*
+Chief Physiotherapist \u{2022} Reg: PHY/11123
+\u{1F4DE} +91 9793093316`;
 }
 
 export function getReviewWhatsAppUrl(phone, patientName, customReviewUrl = "") {
@@ -2067,13 +2074,23 @@ export const api = {
         );
         patient.totalVisits = Math.max(uniqueNums.size, 1);
 
-        if (updates.fee) patient.lastFee = updates.fee;
-        if (updates.diagnosis) patient.lastDiagnosis = updates.diagnosis;
-        if (updates.reason) patient.firstVisitReason = updates.reason;
-
-        // Pick latest chronological visit date
-        const sortedDates = patientVisits.map(v => v.date).filter(Boolean).sort().reverse();
-        patient.lastVisitDate = sortedDates[0] || updates.date || patient.lastVisitDate;
+        // Pick latest chronological visit date & apply patient summary only from latest visit
+        const sortedChrono = patientVisits
+          .filter(v => v && v.visitId)
+          .slice()
+          .sort((a, b) => {
+            const dtDiff = parseDateToTimestampIST(b.date) - parseDateToTimestampIST(a.date);
+            if (dtDiff !== 0) return dtDiff;
+            return (parseInt(String(b.visitNumber || 0).replace(/\D/g, ""), 10) || 0) - (parseInt(String(a.visitNumber || 0).replace(/\D/g, ""), 10) || 0);
+          });
+        const latestVisit = sortedChrono[0];
+        const isEditedLatest = latestVisit && latestVisit.visitId === updatedVisit.visitId;
+        if (latestVisit && latestVisit.date) {
+          patient.lastVisitDate = latestVisit.date;
+        }
+        if (updates.fee && isEditedLatest) patient.lastFee = updates.fee;
+        if (updates.diagnosis && isEditedLatest) patient.lastDiagnosis = updates.diagnosis;
+        if (updates.reason && isEditedLatest) patient.firstVisitReason = updates.reason;
 
         if (updates.followUpDate !== undefined) {
           patient.followUpDate = updates.followUpDate;
@@ -2094,26 +2111,12 @@ export const api = {
           }
         } catch (_) {}
 
-        if (isSupabaseConnected()) {
-          try {
-            await supabaseUpsertPatient(patient);
-          } catch (_) {}
-        }
         syncToGoogleSheets("sync_patient", patient);
       }
     }
 
-    // 4. Update Supabase if connected
-    if (isSupabaseConnected()) {
-      try {
-        await supabaseUpsertVisit(updatedVisit);
-      } catch (err) {
-        console.warn("Supabase visit update notice:", err);
-      }
-    }
-
-    // 5. Sync to Google Sheets (Non-blocking)
-    syncToGoogleSheets("update_visit", updatedVisit);
+    // 4. Sync edited visit cleanly to Google Sheets via sync_visit
+    syncToGoogleSheets("sync_visit", updatedVisit);
 
     // Broadcast live event for PatientPortal and other tabs
     try {

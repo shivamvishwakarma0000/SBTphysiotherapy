@@ -919,7 +919,7 @@ function Assessment() {
     { sr: 1, service: "FIRST CONSULTATION & ASSESSMENT", charges: "FREE", isFree: true },
     { sr: 2, service: "PHYSIOTHERAPY SESSION (Per Sitting)", charges: "₹200" },
     { sr: 3, service: "MANUAL THERAPY", charges: "₹200" },
-    { sr: 4, service: "CUPPING THERAPY", charges: "₹200" },
+    { sr: 4, service: "CUPPING THERAPY", charges: "₹400" },
     { sr: 5, service: "ELECTROTHERAPY (IFT / TENS / MS)", charges: "₹200" },
     { sr: 6, service: "ULTRASOUND THERAPY", charges: "₹200" },
     { sr: 7, service: "TRACTION THERAPY", charges: "₹200" },

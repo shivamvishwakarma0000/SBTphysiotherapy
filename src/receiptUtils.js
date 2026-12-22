@@ -1,14 +1,46 @@
 import { jsPDF } from "jspdf";
 import { CLINIC_LOGO_B64, DOCTOR_SIGNATURE_B64 } from "./pdfAssets.js";
 
-export const getTodayISTString = () => {
+export const getTodayISTDateObj = () => {
   const now = new Date();
   const istOffset = 5.5 * 60 * 60 * 1000;
-  const istDate = new Date(now.getTime() + (now.getTimezoneOffset() * 60000) + istOffset);
+  return new Date(now.getTime() + (now.getTimezoneOffset() * 60000) + istOffset);
+};
+
+export const getTodayISTString = () => {
+  const istDate = getTodayISTDateObj();
   const y = istDate.getFullYear();
   const m = String(istDate.getMonth() + 1).padStart(2, '0');
   const d = String(istDate.getDate()).padStart(2, '0');
   return `${d}/${m}/${y}`;
+};
+
+export const getTodayISTIso = () => {
+  const istDate = getTodayISTDateObj();
+  const y = istDate.getFullYear();
+  const m = String(istDate.getMonth() + 1).padStart(2, '0');
+  const d = String(istDate.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+};
+
+export const parseDateToTimestampIST = (d) => {
+  if (!d) return 0;
+  const cleaned = cleanDateOnly(d);
+  const m = cleaned.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if (m) {
+    return Date.UTC(parseInt(m[3], 10), parseInt(m[2], 10) - 1, parseInt(m[1], 10));
+  }
+  const parsed = Date.parse(String(d));
+  return isNaN(parsed) ? 0 : parsed;
+};
+
+export const isSameDayIST = (dateVal, targetDate = null) => {
+  if (!dateVal) return false;
+  const raw = String(dateVal).trim();
+  if (!raw || raw.includes("1899") || raw.includes("0000")) return false;
+  const left = cleanDateOnly(raw);
+  const right = targetDate ? cleanDateOnly(targetDate) : getTodayISTString();
+  return Boolean(left && right && left === right);
 };
 
 export const cleanDateOnly = (d) => {

@@ -25,7 +25,7 @@ import {
 } from "./supabaseClient";
 import defaultSeedPatients from "../data/patients.json";
 import defaultSeedVisits from "../data/visits.json";
-import { cleanDateOnly, cleanTimeOnly } from "./receiptUtils";
+import { cleanDateOnly, cleanTimeOnly, getTodayISTString, getTodayISTIso, parseDateToTimestampIST, isSameDayIST } from "./receiptUtils";
 
 export {
   getSupabaseConfig,
@@ -57,8 +57,32 @@ const KEYS = {
   DELETED_ENQUIRY_IDS: "vindhy_deleted_enquiry_ids",
   SHEETS_ONLY_MODE: "vindhy_sheets_only_mode",
   DRIVE_BACKUP_CONFIG: "vindhy_drive_backup_config",
-  RECENT_SHEET_OPS: "vindhy_recent_sheet_ops"
+  RECENT_SHEET_OPS: "vindhy_recent_sheet_ops",
+  CONFIRMED_SHEET_IDS: "vindhy_confirmed_sheet_ids"
 };
+
+function getConfirmedSheetIds() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEYS.CONFIRMED_SHEET_IDS) || "{}");
+    return {
+      patients: new Set(Array.isArray(raw.patients) ? raw.patients.map(x => String(x).trim()).filter(Boolean) : []),
+      visits: new Set(Array.isArray(raw.visits) ? raw.visits.map(x => String(x).trim()).filter(Boolean) : []),
+      enquiries: new Set(Array.isArray(raw.enquiries) ? raw.enquiries.map(x => String(x).trim()).filter(Boolean) : [])
+    };
+  } catch {
+    return { patients: new Set(), visits: new Set(), enquiries: new Set() };
+  }
+}
+
+function saveConfirmedSheetIds(confirmed) {
+  try {
+    localStorage.setItem(KEYS.CONFIRMED_SHEET_IDS, JSON.stringify({
+      patients: Array.from(confirmed.patients || []),
+      visits: Array.from(confirmed.visits || []),
+      enquiries: Array.from(confirmed.enquiries || [])
+    }));
+  } catch (_) {}
+}
 
 export function isGoogleSheetsPrimaryMode() {
   try {
@@ -740,10 +764,13 @@ export function deduplicatePatientsAndMergeVisits(rawPatients = [], rawVisits = 
     const pVisits = repointedVisits.filter(v => doesVisitBelongToPatient(v, cp));
     if (pVisits.length > 0) {
       cp.totalVisits = pVisits.length;
-      const dates = pVisits.map(v => v.date).filter(Boolean).sort();
-      if (dates.length > 0) {
-        cp.firstVisitDate = dates[0];
-        cp.lastVisitDate = dates[dates.length - 1];
+      const sortedDates = pVisits
+        .filter(v => v && v.date)
+        .slice()
+        .sort((a, b) => parseDateToTimestampIST(a.date) - parseDateToTimestampIST(b.date));
+      if (sortedDates.length > 0) {
+        cp.firstVisitDate = sortedDates[0].date;
+        cp.lastVisitDate = sortedDates[sortedDates.length - 1].date;
       }
       if (cp.status === "Waiting for Doctor") cp.status = "Active";
     } else {
@@ -980,6 +1007,7 @@ export function clearLocalPatientsCache() {
   localStorage.removeItem(KEYS.DELETED_VISIT_IDS);
   localStorage.removeItem(KEYS.DELETED_ENQUIRY_IDS);
   localStorage.removeItem(KEYS.RECENT_SHEET_OPS);
+  localStorage.removeItem(KEYS.CONFIRMED_SHEET_IDS);
   setLocal(KEYS.PATIENTS, []);
   setLocal(KEYS.VISITS, []);
   setLocal(KEYS.ENQUIRIES, []);
@@ -1004,7 +1032,7 @@ export async function syncToGoogleSheets(action, data) {
     const payload = JSON.stringify({ action, data });
     try {
       const controller = new AbortController();
-      const tId = setTimeout(() => controller.abort(), 3200);
+      const tId = setTimeout(() => controller.abort(), 8500);
       const res = await fetch(webhookUrl, {
         method: "POST",
         headers: { "Content-Type": "text/plain;charset=utf-8" },
@@ -1111,6 +1139,7 @@ export async function restoreFromGoogleSheets() {
 
       if (data && (Array.isArray(data.patients) || Array.isArray(data.visits) || Array.isArray(data.enquiries))) {
         const recentOps = getRecentSheetOps();
+        const prevConfirmed = getConfirmedSheetIds();
         const deletedPatientIds = new Set(getLocal(KEYS.DELETED_PATIENT_IDS, []).map(id => String(id).trim()));
         const deletedVisitIds = new Set(getLocal(KEYS.DELETED_VISIT_IDS, []).map(id => String(id).trim()));
         const deletedEnquiryIds = new Set(getLocal(KEYS.DELETED_ENQUIRY_IDS, []).map(id => String(id).trim()));
@@ -1122,11 +1151,12 @@ export async function restoreFromGoogleSheets() {
           deletedEnquiryIds.add(did);
         });
 
-        const normPhone = (ph) => String(ph || "").replace(/\D/g, "").slice(-10);
         const pMap = new Map();
+        const nextConfirmedPatients = new Set();
+        const sheetReturnedPatients = Array.isArray(data.patients) ? data.patients : [];
 
         // 1. Authoritative Google Sheets Patients
-        (data.patients || []).forEach(rp => {
+        sheetReturnedPatients.forEach(rp => {
           if (rp && (rp.patientId || rp.phone)) {
             const cleanId = String(rp.patientId || "").trim();
             if (cleanId && deletedPatientIds.has(cleanId)) return;
@@ -1147,24 +1177,36 @@ export async function restoreFromGoogleSheets() {
               firstVisitReason: rp.firstVisitReason || "Physiotherapy Consultation",
               status: patientStatus,
               totalVisits: Number(rp.totalVisits) || 0,
-              registrationDate: rp.registrationDate ? String(rp.registrationDate).replace(/2000/g, "2026").slice(0, 10) : new Date().toISOString().slice(0, 10),
-              lastVisitDate: rp.lastVisitDate ? String(rp.lastVisitDate).replace(/2000/g, "2026").slice(0, 10) : (rp.registrationDate ? String(rp.registrationDate).replace(/2000/g, "2026").slice(0, 10) : new Date().toISOString().slice(0, 10))
+              registrationDate: rp.registrationDate ? String(rp.registrationDate).replace(/2000/g, "2026").slice(0, 10) : getTodayISTIso(),
+              lastVisitDate: rp.lastVisitDate ? String(rp.lastVisitDate).replace(/2000/g, "2026").slice(0, 10) : (rp.registrationDate ? String(rp.registrationDate).replace(/2000/g, "2026").slice(0, 10) : getTodayISTIso())
             };
 
-            if (cleanId) pMap.set(cleanId, patientObj);
+            if (cleanId) {
+              pMap.set(cleanId, patientObj);
+              nextConfirmedPatients.add(cleanId);
+            }
           }
         });
 
-        // Only keep brand-new (<12s) local writes that might still be in flight via doPost; NEVER resurrect old Sheet-deleted data!
-        getLocal(KEYS.PATIENTS, []).forEach(lp => {
-          if (!lp || !lp.patientId || deletedPatientIds.has(lp.patientId)) return;
-          if (recentOps.upserts[lp.patientId]) {
-            pMap.set(lp.patientId, { ...(pMap.get(lp.patientId) || {}), ...lp });
+        // Keep local/Supabase patients that haven't been confirmed in Sheets yet (e.g. cold-start POST, offline create, or pre-redeploy Sheet)
+        // Only remove local rows not in Sheet if they WERE previously confirmed in Sheets (meaning user deleted them inside the Sheet)
+        const pendingPushPatients = [];
+        const localPatientsBeforeMerge = getLocal(KEYS.PATIENTS, []);
+        localPatientsBeforeMerge.forEach(lp => {
+          if (!lp || !lp.patientId || deletedPatientIds.has(String(lp.patientId).trim())) return;
+          const pid = String(lp.patientId).trim();
+          if (recentOps.upserts[pid]) {
+            pMap.set(pid, { ...(pMap.get(pid) || {}), ...lp });
+          } else if (!pMap.has(pid) && !prevConfirmed.patients.has(pid)) {
+            // Never yet confirmed in Google Sheets -> keep safe & re-sync to Sheets!
+            pMap.set(pid, lp);
+            pendingPushPatients.push(lp);
           }
         });
 
         // 2. Authoritative Google Sheets Visits
         const vMap = new Map();
+        const nextConfirmedVisits = new Set();
         (data.visits || []).forEach(rv => {
           if (rv && (rv.visitId || rv.patientId)) {
             const pSuffix = getCleanPatientIdSuffix(rv.patientId) || rv.patientId || "PT";
@@ -1176,14 +1218,20 @@ export async function restoreFromGoogleSheets() {
               visitId: cleanVId,
               date: rv.date ? String(rv.date).replace(/2000/g, "2026") : rv.date
             });
+            nextConfirmedVisits.add(cleanVId);
           }
         });
 
+        const pendingPushVisits = [];
         getLocal(KEYS.VISITS, []).forEach(lv => {
-          if (!lv || !lv.visitId || deletedVisitIds.has(lv.visitId)) return;
+          if (!lv || !lv.visitId || deletedVisitIds.has(String(lv.visitId).trim())) return;
           if (lv.patientId && deletedPatientIds.has(String(lv.patientId).trim())) return;
-          if (recentOps.upserts[lv.visitId]) {
-            vMap.set(lv.visitId, { ...(vMap.get(lv.visitId) || {}), ...lv });
+          const vid = String(lv.visitId).trim();
+          if (recentOps.upserts[vid]) {
+            vMap.set(vid, { ...(vMap.get(vid) || {}), ...lv });
+          } else if (!vMap.has(vid) && !prevConfirmed.visits.has(vid)) {
+            vMap.set(vid, lv);
+            pendingPushVisits.push(lv);
           }
         });
 
@@ -1195,20 +1243,43 @@ export async function restoreFromGoogleSheets() {
 
         // 3. Authoritative Google Sheets Enquiries (strictly honoring tombstones)
         const eMap = new Map();
+        const nextConfirmedEnquiries = new Set();
         (data.enquiries || []).forEach(re => {
           const eid = re ? String(re.id || re.enquiryId || "").trim() : "";
           const altId = re ? String(re.enquiryId || re.id || "").trim() : "";
           if (eid && !deletedEnquiryIds.has(eid) && (!altId || !deletedEnquiryIds.has(altId))) {
             eMap.set(eid, { ...re, id: eid });
+            nextConfirmedEnquiries.add(eid);
           }
         });
         getLocal(KEYS.ENQUIRIES, []).forEach(le => {
           const eid = le ? String(le.id || le.enquiryId || "").trim() : "";
           const altId = le ? String(le.enquiryId || le.id || "").trim() : "";
-          if (eid && !deletedEnquiryIds.has(eid) && (!altId || !deletedEnquiryIds.has(altId)) && recentOps.upserts[eid]) {
-            eMap.set(eid, { ...(eMap.get(eid) || {}), ...le, id: eid });
+          if (eid && !deletedEnquiryIds.has(eid) && (!altId || !deletedEnquiryIds.has(altId))) {
+            if (recentOps.upserts[eid]) {
+              eMap.set(eid, { ...(eMap.get(eid) || {}), ...le, id: eid });
+            } else if (!eMap.has(eid) && !prevConfirmed.enquiries.has(eid)) {
+              eMap.set(eid, { ...le, id: eid });
+            }
           }
         });
+
+        // Update persisted confirmed Google Sheet IDs (if a previously-confirmed record vanished from Sheets, omit it so deletions stay deleted)
+        saveConfirmedSheetIds({
+          patients: nextConfirmedPatients,
+          visits: nextConfirmedVisits,
+          enquiries: nextConfirmedEnquiries
+        });
+
+        // Catch-up background push for any unconfirmed local records that never landed in Google Sheets
+        if (pendingPushPatients.length > 0 || pendingPushVisits.length > 0) {
+          pendingPushPatients.slice(0, 10).forEach(pp => {
+            syncToGoogleSheets("sync_patient", pp).catch(() => {});
+          });
+          pendingPushVisits.slice(0, 15).forEach(pv => {
+            syncToGoogleSheets("sync_visit", pv).catch(() => {});
+          });
+        }
         const mergedEnquiries = Array.from(eMap.values());
 
         // 4. Deduplicate any duplicate patients, normalize legacy VPR IDs & merge visits cleanly
@@ -1370,9 +1441,14 @@ export const api = {
     const visits = getLocal(KEYS.VISITS, []);
     const enquiries = getLocal(KEYS.ENQUIRIES, []);
 
-    const todayStr = new Date().toISOString().split("T")[0];
-    const todayVisits = visits.filter(v => v.date === todayStr).length;
+    const todayClean = getTodayISTString();
+    const todayIso = getTodayISTIso();
+    const todayVisitsList = visits.filter(v => v && (v.date === todayIso || isSameDayIST(v.date, todayClean)));
     const activeTreatments = patients.filter(p => p.status === "Active" || (p.status !== "Waiting for Doctor" && p.status !== "Completed" && (p.totalVisits || 0) > 0)).length;
+
+    // Count enrolled/active + waiting cleanly (never diverging from directory)
+    const enrolledPatientsCount = patients.filter(p => p.status !== "Waiting for Doctor" && (p.totalVisits || 0) > 0).length;
+    const totalPatientsCount = enrolledPatientsCount > 0 ? enrolledPatientsCount : patients.filter(p => p.status !== "Waiting for Doctor" || (p.totalVisits || 0) > 0).length;
 
     // Filter genuinely active leads (exclude converted, linked, or already enrolled phone numbers)
     const enrolledPhones = new Set(
@@ -1391,9 +1467,11 @@ export const api = {
     return {
       ok: true,
       stats: {
-        totalPatients: patients.filter(p => p.status !== "Waiting for Doctor" || (p.totalVisits || 0) > 0).length,
+        totalPatients: totalPatientsCount,
+        enrolledPatientsCount,
         totalVisits: visits.length,
-        todayVisits,
+        todayVisits: todayVisitsList.length,
+        todayVisitsCount: todayVisitsList.length,
         activeTreatments,
         pendingEnquiries: activeLeads.length,
         newEnquiriesCount: activeLeads.length,
@@ -1609,7 +1687,7 @@ export const api = {
 
     // 2. Generate uniform AI sequential Clinic ID: VPR-0001, VPR-0002, ...
     const newId = generateNextPatientId(patients, visits);
-    const todayStr = new Date().toISOString().split("T")[0];
+    const todayStr = getTodayISTIso();
     const intakeTimeStr = payload.visitTime || payload.intakeTime || new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
 
     const newPatient = {
@@ -1681,7 +1759,7 @@ export const api = {
   async finalizeConsultation(patientId, consultData) {
     const patients = getLocal(KEYS.PATIENTS, []);
     const visits = getLocal(KEYS.VISITS, []);
-    const todayStr = new Date().toISOString().split("T")[0];
+    const todayStr = getTodayISTIso();
 
     const pIndex = patients.findIndex(p => p.patientId === patientId);
     if (pIndex === -1) throw new Error("Patient not found");
@@ -2202,7 +2280,7 @@ export const api = {
     });
     const maxVisitNum = existingVisits.reduce((mx, v) => Math.max(mx, parseInt(String(v.visitNumber || 0).replace(/\D/g, ""), 10) || 0), 0);
     const visitNumber = payload.visitNumber || (Math.max(existingVisits.length, maxVisitNum) + 1);
-    const todayStr = payload.visitDate || payload.date || new Date().toISOString().split("T")[0];
+    const todayStr = payload.visitDate || payload.date || getTodayISTIso();
     const visitTimeStr = payload.visitTime || payload.time || new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
     const cleanFeeRaw = payload.fee !== undefined && payload.fee !== null ? String(payload.fee).trim() : "";
     const feeStr = cleanFeeRaw !== ""
@@ -2263,12 +2341,15 @@ export const api = {
     const updatedVisits = visits.filter(v => v.visitId !== newVisit.visitId);
     updatedVisits.unshift(newVisit);
 
-    const patientVisits = updatedVisits.filter(v => v.patientId === patientId);
+    const patientVisits = updatedVisits.filter(v => doesVisitBelongToPatient(v, patient));
     patient.totalVisits = Math.max(visitNumber, patientVisits.length);
 
-    // Keep most recent visit date
-    const sortedDates = patientVisits.map(v => v.date).filter(Boolean).sort().reverse();
-    patient.lastVisitDate = sortedDates[0] || todayStr;
+    // Keep most recent visit date sorted chronologically (not lexicographically)
+    const sortedDates = patientVisits
+      .filter(v => v && v.date)
+      .slice()
+      .sort((a, b) => parseDateToTimestampIST(b.date) - parseDateToTimestampIST(a.date));
+    patient.lastVisitDate = (sortedDates[0] && sortedDates[0].date) || todayStr;
     patient.lastDiagnosis = newVisit.diagnosis;
     patient.lastFee = feeStr;
     if (newVisit.followUpDate) {
@@ -2354,9 +2435,50 @@ export const api = {
       }
     }
     const visits = getLocal(KEYS.VISITS, []);
-    const todayStr = new Date().toISOString().split("T")[0];
-    const todayClean = cleanDateOnly(new Date());
-    const todayList = visits.filter(v => v.date === todayStr || cleanDateOnly(v.date) === todayClean);
+    const patients = getLocal(KEYS.PATIENTS, []);
+    const deletedVisitIds = new Set(getLocal(KEYS.DELETED_VISIT_IDS, []).map(id => String(id).trim()));
+    const deletedPatientIds = new Set(getLocal(KEYS.DELETED_PATIENT_IDS, []).map(id => String(id).trim()));
+    const todayClean = getTodayISTString();
+    const todayIso = getTodayISTIso();
+
+    const todayList = visits.filter(v => {
+      if (!v || !v.visitId || deletedVisitIds.has(String(v.visitId).trim())) return false;
+      if (v.patientId && deletedPatientIds.has(String(v.patientId).trim())) return false;
+      return v.date === todayIso || isSameDayIST(v.date, todayClean);
+    });
+
+    // Safety fallback: if a patient was consulted today (lastVisitDate is today & totalVisits > 0) without a matching visit row in todayList, include their latest visit or synthesized entry
+    patients.forEach(p => {
+      if (!p || !p.patientId || deletedPatientIds.has(String(p.patientId).trim())) return;
+      if (p.status === "Waiting for Doctor" || (Number(p.totalVisits) || 0) <= 0) return;
+      const visitedToday = p.lastVisitDate === todayIso || isSameDayIST(p.lastVisitDate, todayClean);
+      if (!visitedToday) return;
+      const alreadyListed = todayList.some(v => doesVisitBelongToPatient(v, p));
+      if (!alreadyListed) {
+        const pVisits = visits
+          .filter(v => v && doesVisitBelongToPatient(v, p) && !deletedVisitIds.has(String(v.visitId || "").trim()))
+          .sort((a, b) => (parseInt(String(b.visitNumber || 0).replace(/\D/g, ""), 10) || 0) - (parseInt(String(a.visitNumber || 0).replace(/\D/g, ""), 10) || 0));
+        if (pVisits.length > 0 && isSameDayIST(pVisits[0].date, todayClean)) {
+          todayList.push(pVisits[0]);
+        } else {
+          const suffix = getCleanPatientIdSuffix(p.patientId) || p.patientId;
+          todayList.push({
+            visitId: `VST-${suffix}-${p.totalVisits || 1}`,
+            patientId: p.patientId,
+            patientName: p.name,
+            phone: p.phone,
+            visitNumber: p.totalVisits || 1,
+            date: p.lastVisitDate || todayIso,
+            time: p.intakeTime || new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true }),
+            reason: p.firstVisitReason || "Physiotherapy Consultation",
+            diagnosis: p.lastDiagnosis || "Active Rehabilitation",
+            fee: p.lastFee || "₹200",
+            status: "Completed"
+          });
+        }
+      }
+    });
+
     return { ok: true, visits: todayList };
   },
 

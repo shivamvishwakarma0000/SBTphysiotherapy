@@ -1997,6 +1997,16 @@ function App() {
   const canShowDownloadBtn = isTabletOrPhone && !isAppInstalled && !showDoctorPortal && !showPatientPortal;
 
   // Lock background body scroll when doctor or patient portal is active
+  const [splashStage, setSplashStage] = useState("visible"); // "visible" -> "fading" -> "hidden"
+  useEffect(() => {
+    const fadeTimer = setTimeout(() => setSplashStage("fading"), 460);
+    const hideTimer = setTimeout(() => setSplashStage("hidden"), 720);
+    return () => {
+      clearTimeout(fadeTimer);
+      clearTimeout(hideTimer);
+    };
+  }, []);
+
   useEffect(() => {
     const isPortalActive = showDoctorPortal || showPatientPortal;
     if (isPortalActive) {
@@ -2020,6 +2030,22 @@ function App() {
 
   return (
     <div className={`app-root ${themeProps.resolvedTheme}`}>
+      {splashStage !== "hidden" && (
+        <div className={`app-splash-overlay ${splashStage === "fading" ? "is-fading" : ""}`} aria-hidden="true">
+          <div className="app-splash-center">
+            <div className="app-splash-logo-ring">
+              <img
+                src="/vindhy-symbol.png"
+                alt="Vindhy Physio & Rehab Center"
+                className="app-splash-logo-img"
+                decoding="sync"
+              />
+            </div>
+            <div className="app-splash-brand-title">VINDHY PHYSIO</div>
+            <div className="app-splash-brand-sub">Physiotherapy &amp; Rehab Center</div>
+          </div>
+        </div>
+      )}
       <AppUpdateNotifier />
       <Header
         onOpenDoctorPortal={openDoctorPortal}

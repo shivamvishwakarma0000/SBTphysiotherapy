@@ -44,7 +44,7 @@ import {
   maybeRunScheduled1140PMBackup
 } from "./apiService";
 
-import { buildReceiptPDF, downloadReceiptPDF, cleanDateOnly, cleanTimeOnly, formatVisitDateTimeDisplay, cleanFeeAmount } from "./receiptUtils";
+import { buildReceiptPDF, downloadReceiptPDF, cleanDateOnly, cleanTimeOnly, formatVisitDateTimeDisplay, cleanFeeAmount, getTodayISTString, getTodayISTIso, isSameDayIST, parseDateToTimestampIST } from "./receiptUtils";
 import ThemeToggle from "./ThemeToggle";
 import { useTheme } from "./useTheme";
 import { PatientAvatar } from "./PatientAvatar";
@@ -444,11 +444,11 @@ export default function DoctorPortal({ onClose, themeProps }) {
   };
 
   // Manual Date Range Treatment Plan States
-  const getTodayInputStr = () => new Date().toISOString().split("T")[0];
+  const getTodayInputStr = () => getTodayISTIso();
   const getFutureInputStr = (days = 30) => {
-    const d = new Date();
-    d.setDate(d.getDate() + days);
-    return d.toISOString().split("T")[0];
+    const [y, m, d] = getTodayISTIso().split("-").map(Number);
+    const dt = new Date(Date.UTC(y, m - 1, d + days));
+    return dt.toISOString().split("T")[0];
   };
   const [manualPlanStart, setManualPlanStart] = useState(getTodayInputStr());
   const [manualPlanEnd, setManualPlanEnd] = useState(getFutureInputStr(30));
@@ -695,9 +695,16 @@ export default function DoctorPortal({ onClose, themeProps }) {
     return false;
   };
 
+  const isPatientVisitedToday = (p) => {
+    if (!p || p.status === "Waiting for Doctor" || (p.totalVisits || 0) <= 0) return false;
+    const todayClean = getTodayISTString();
+    if (isSameDayIST(p.lastVisitDate, todayClean) || isSameDayIST(p.registrationDate, todayClean)) return true;
+    return (todayVisits || []).some(v => doesVisitBelongToPatient(v, p)) ||
+      (allVisits || []).some(v => isSameDayIST(v.date, todayClean) && doesVisitBelongToPatient(v, p));
+  };
+
   const filteredPatients = useMemo(() => {
     let list = [...patients];
-    const todayStr = cleanDateOnly(new Date());
 
     // If searching, search across all enrolled & completed patients
     if (searchQuery && searchQuery.trim().length > 0) {
@@ -716,7 +723,7 @@ export default function DoctorPortal({ onClose, themeProps }) {
       // Show all enrolled patients (both active & completed, excluding waiting queue)
       list = list.filter(p => p.status !== "Waiting for Doctor" && (p.totalVisits || 0) > 0);
     } else if (patientFilter === "today") {
-      list = list.filter(p => cleanDateOnly(p.lastVisitDate || p.registrationDate) === todayStr && p.status !== "Waiting for Doctor" && (p.totalVisits || 0) > 0);
+      list = list.filter(p => isPatientVisitedToday(p));
     } else if (patientFilter === "active") {
       list = list.filter(p => (p.status || "Active").toLowerCase() === "active" && p.status !== "Waiting for Doctor" && (p.totalVisits || 0) > 0 && !(p.status || "").toLowerCase().includes("complete"));
     } else if (patientFilter === "waiting") {
@@ -730,10 +737,14 @@ export default function DoctorPortal({ onClose, themeProps }) {
     } else if (patientSort === "visits") {
       list.sort((a, b) => (b.totalVisits || 0) - (a.totalVisits || 0));
     } else {
-      list.sort((a, b) => (b.registrationDate || b.patientId || "").localeCompare(a.registrationDate || a.patientId || ""));
+      list.sort((a, b) => {
+        const dtDiff = parseDateToTimestampIST(b.lastVisitDate || b.registrationDate) - parseDateToTimestampIST(a.lastVisitDate || a.registrationDate);
+        if (dtDiff !== 0) return dtDiff;
+        return (b.patientId || "").localeCompare(a.patientId || "");
+      });
     }
     return list;
-  }, [patients, patientFilter, patientSort, searchQuery]);
+  }, [patients, todayVisits, allVisits, patientFilter, patientSort, searchQuery]);
 
   // Standalone Comprehensive Clinical Hindi / Hinglish / Raw English Translator
   const translateSymptomsToEnglish = (rawText) => {
@@ -960,28 +971,29 @@ export default function DoctorPortal({ onClose, themeProps }) {
         return;
       }
       api.verifyMe(token)
-        .then(async (data) => {
+        .then((data) => {
           if (data.ok) {
             setDoctorInfo(data.doctor);
-            // Fast initial load from Supabase, then background Google Sheets reconcile
-            setSyncLoading(true);
-            await fastCloudSync().catch(() => {});
-            setSyncLoading(false);
-            if (getWebhookUrl()) {
-              restoreFromGoogleSheets().then(() => {
-                fetchStats();
-                fetchPatients();
-                fetchTodayVisits();
-                fetchAllVisits();
-                fetchEnquiries();
-              }).catch(() => {});
-            }
+            // 1. Instant zero-latency paint from local cache first so UI opens right away
             fetchStats();
             fetchPatients();
             fetchTodayVisits();
             fetchAllVisits();
             fetchEnquiries();
             fetchReviewQueue();
+
+            // 2. Non-blocking cloud sync & Sheet reconcile in parallel
+            Promise.all([
+              fastCloudSync().catch(() => {}),
+              getWebhookUrl() ? restoreFromGoogleSheets().catch(() => {}) : Promise.resolve()
+            ]).then(() => {
+              fetchStats();
+              fetchPatients();
+              fetchTodayVisits();
+              fetchAllVisits();
+              fetchEnquiries();
+              fetchReviewQueue();
+            }).catch(() => {});
           }
         })
         .catch(() => {
@@ -1219,13 +1231,7 @@ export default function DoctorPortal({ onClose, themeProps }) {
   }, [reviewFilterTab, haveToSendList, twoHourAndNewList, alreadySentList, reviewSearchQuery]);
 
   // Live Today's Expected Follow-Up & Self-Booked Patient Roster
-  const todayKey = useMemo(() => {
-    const now = new Date();
-    const d = String(now.getDate()).padStart(2, "0");
-    const m = String(now.getMonth() + 1).padStart(2, "0");
-    const y = now.getFullYear();
-    return `${d}/${m}/${y}`;
-  }, []);
+  const todayKey = useMemo(() => getTodayISTString(), []);
 
   const todayExpectedList = useMemo(() => {
     const map = new Map();
@@ -2473,7 +2479,7 @@ export default function DoctorPortal({ onClose, themeProps }) {
     try {
       const nextNum = (selectedPatient.totalVisits || (patientVisits ? patientVisits.length : 0) || 0) + 1;
       const parsedVisitNum = parseInt(String(newVisitForm.visitNumber || nextNum).replace(/\D/g, ""), 10) || nextNum;
-      const visitDateVal = newVisitForm.visitDate || new Date().toISOString().slice(0, 10);
+      const visitDateVal = newVisitForm.visitDate || getTodayISTIso();
       const visitTimeVal = newVisitForm.visitTime || getNowTimeStr();
 
       const payload = {
@@ -2544,7 +2550,7 @@ export default function DoctorPortal({ onClose, themeProps }) {
     const updatedPatient = {
       ...selectedPatient,
       status: "Completed",
-      treatmentCompletedDate: new Date().toISOString().slice(0, 10),
+      treatmentCompletedDate: getTodayISTIso(),
       recoveredCondition: problem,
       recoveryMessage: `Your treatment is over and you are recovered from ${problem}!`
     };
@@ -3391,17 +3397,6 @@ _(Saved in patient clinic records)_`;
                 <h1 className="greeting-title" style={{ color: "#ffffff", fontWeight: 900, marginTop: "2px" }}>
                   👋 Hello, Dr. Satyam!
                 </h1>
-                <span style={{
-                  fontSize: "11px",
-                  fontWeight: "700",
-                  color: "#67e8f9",
-                  background: "rgba(255, 255, 255, 0.1)",
-                  padding: "2px 10px",
-                  borderRadius: "999px",
-                  marginTop: "2px"
-                }}>
-                  🟢 Google Sheets Live • Vindhy Physio
-                </span>
               </div>
               <button 
                 className="doctor-intake-primary-action desktop-only-widget" 
@@ -3439,7 +3434,7 @@ _(Saved in patient clinic records)_`;
               <div className="mobile-app-card" onClick={() => { selectDoctorTab("today"); fetchTodayVisits(); }}>
                 <div className="card-icon-bubble green">📅</div>
                 <strong className="card-title">Today's Visits</strong>
-                <span className="card-count-badge green">{stats.todayVisitsCount || todayVisits.length} Today</span>
+                <span className="card-count-badge green">{todayVisits.length} Today</span>
               </div>
 
               <div className="mobile-app-card" onClick={() => { selectDoctorTab("enquiries"); fetchEnquiries(); }}>
@@ -4543,7 +4538,7 @@ _(Saved in patient clinic records)_`;
                   className={`filter-pill ${patientFilter === "today" ? "active" : ""}`}
                   onClick={() => setPatientFilter("today")}
                 >
-                  📅 Today ({patients.filter(p => cleanDateOnly(p.lastVisitDate || p.registrationDate) === new Date().toISOString().slice(0, 10) && p.status !== "Waiting for Doctor" && (p.totalVisits || 0) > 0).length})
+                  📅 Today ({patients.filter(p => isPatientVisitedToday(p)).length})
                 </button>
                 <button
                   className={`filter-pill ${patientFilter === "active" ? "active" : ""}`}
@@ -10424,7 +10419,12 @@ _(Saved in patient clinic records)_`;
         >
           <span className="nav-icon-4">👥</span>
           <span className="nav-label-4">Patients</span>
-          {stats.totalPatients > 0 && <span className="bottom-nav-badge">{stats.totalPatients}</span>}
+          {(() => {
+            const livePatientsBadge = patients.length > 0
+              ? patients.filter(p => p.status !== "Waiting for Doctor" && (p.totalVisits || 0) > 0).length
+              : (stats.totalPatients || 0);
+            return livePatientsBadge > 0 ? <span className="bottom-nav-badge">{livePatientsBadge}</span> : null;
+          })()}
         </button>
 
         <button 
@@ -10538,7 +10538,7 @@ _(Saved in patient clinic records)_`;
 
               <button
                 type="button"
-                className="more-sheet-item"
+                className="more-sheet-item exit-clinic-highlight-btn"
                 onClick={(e) => {
                   e.stopPropagation();
                   setShowDoctorMore(false);
@@ -10552,13 +10552,13 @@ _(Saved in patient clinic records)_`;
                   } catch (err) {}
                   if (onClose) onClose();
                 }}
-                style={{ padding: "12px 14px" }}
               >
-                <span className="sheet-icon indigo">🌐</span>
+                <span className="exit-clinic-symbol">🌐</span>
                 <div className="sheet-info">
-                  <strong style={{ fontSize: "14px" }}>Exit to Clinic Website</strong>
+                  <strong style={{ fontSize: "14.5px", color: "#9a3412", fontWeight: "800" }}>Exit to Clinic Website</strong>
+                  <small style={{ display: "block", fontSize: "11px", color: "#c2410c", fontWeight: "600" }}>Return to public Vindhy Physio homepage</small>
                 </div>
-                <span className="more-arrow">›</span>
+                <span className="exit-clinic-arrow">↗</span>
               </button>
 
               {/* Vivid Red Lock Portal Button */}

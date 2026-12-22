@@ -14107,5 +14107,155 @@ img, video, canvas, svg {
   }
 }
 
+/* ================= FAST BRANDED STARTUP SPLASH SCREEN ================= */
+.app-splash-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 999999;
+  background: radial-gradient(circle at 50% 38%, #0a3c58 0%, #06283d 48%, #031521 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  opacity: 1;
+  transition: opacity 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity;
+}
+
+.app-splash-overlay.is-fading {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.app-splash-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  animation: splashLogoPop 380ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes splashLogoPop {
+  0% {
+    opacity: 0.25;
+    transform: scale(0.84);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.app-splash-logo-ring {
+  width: min(56vw, 220px);
+  height: min(56vw, 220px);
+  border-radius: 50%;
+  padding: 10px;
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.22) 0%, rgba(16, 185, 129, 0.14) 70%, transparent 100%);
+  border: 2.5px solid rgba(103, 232, 249, 0.45);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55), 0 0 36px rgba(56, 189, 248, 0.28);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 18px;
+}
+
+.app-splash-logo-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 50%;
+  display: block;
+}
+
+.app-splash-brand-title {
+  color: #ffffff;
+  font-size: 24px;
+  font-weight: 900;
+  letter-spacing: 2px;
+  line-height: 1.2;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.4);
+}
+
+.app-splash-brand-sub {
+  color: #7dd3fc;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  margin-top: 4px;
+}
+
+/* ================= DASHBOARD 6-BOX MATCHING BORDERS ================= */
+.mobile-app-grid-6 .mobile-app-card {
+  border: 1.5px solid #b6d4f0 !important;
+  box-shadow: 0 6px 18px rgba(8, 120, 201, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+}
+
+[data-theme="dark"] .mobile-app-grid-6 .mobile-app-card {
+  border: 1.5px solid rgba(56, 189, 248, 0.34) !important;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3) !important;
+}
+
+/* ================= HIGHLIGHTED EXIT TO CLINIC WEBSITE ================= */
+.more-sheet-item.exit-clinic-highlight-btn {
+  background: linear-gradient(135deg, #fff7ed 0%, #fef3c7 100%) !important;
+  border: 1.5px solid #f59e0b !important;
+  border-radius: 14px !important;
+  padding: 12px 14px !important;
+  box-shadow: 0 4px 12px rgba(245, 158, 11, 0.14) !important;
+}
+
+.exit-clinic-symbol {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: linear-gradient(135deg, #f97316, #ea580c);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 19px;
+  flex-shrink: 0;
+  box-shadow: 0 2px 8px rgba(234, 88, 12, 0.28);
+}
+
+.exit-clinic-arrow {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: #ea580c;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  font-weight: 900;
+  flex-shrink: 0;
+}
+
+[data-theme="dark"] .more-sheet-item.exit-clinic-highlight-btn {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.18), rgba(234, 88, 12, 0.14)) !important;
+  border-color: #f59e0b !important;
+}
+
+[data-theme="dark"] .more-sheet-item.exit-clinic-highlight-btn strong {
+  color: #fde68a !important;
+}
+
+[data-theme="dark"] .more-sheet-item.exit-clinic-highlight-btn small {
+  color: #fdba74 !important;
+}
+
+/* Smooth Mobile Responsiveness & Scroll Performance */
+.doctor-main-content,
+.patient-main-container,
+.modal-body-scroll,
+.patient-profile-card,
+.app-more-sheet {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+}
+
+
 
 

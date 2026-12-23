@@ -549,8 +549,30 @@ export function generateNextPatientId(patients = [], visits = []) {
       if (!isNaN(n) && n > maxSeq && n < 1000) maxSeq = n;
     }
   };
+  const trackVisitRef = (rawVid) => {
+    const s = String(rawVid || "").trim().toUpperCase();
+    if (!s) return;
+    // Extract patient sequence from VST-0001-1 or VST-VPR-0001-2 or VST-2026-0001-1
+    const m = s.match(/^VST-(?:VPR-)?(?:20\d{2}-)?0*(\d{1,4})-/);
+    if (m) {
+      track(`VPR-${String(parseInt(m[1], 10)).padStart(4, "0")}`);
+    }
+  };
+
   (Array.isArray(patients) ? patients : []).forEach(p => track(p?.patientId));
-  (Array.isArray(visits) ? visits : []).forEach(v => track(v?.patientId));
+  (Array.isArray(visits) ? visits : []).forEach(v => {
+    track(v?.patientId);
+    trackVisitRef(v?.visitId);
+  });
+
+  // Never reuse IDs of deleted patients or confirmed historical patients/visits
+  try {
+    getLocal(KEYS.DELETED_PATIENT_IDS, []).forEach(id => track(id));
+    getLocal(KEYS.DELETED_VISIT_IDS, []).forEach(vid => trackVisitRef(vid));
+    const confirmed = getConfirmedSheetIds();
+    confirmed.patients.forEach(id => track(id));
+    confirmed.visits.forEach(vid => trackVisitRef(vid));
+  } catch (_) {}
 
   let nextNum = maxSeq + 1;
   let candidate = `VPR-${String(nextNum).padStart(4, "0")}`;
@@ -1048,8 +1070,9 @@ export async function restoreFromGoogleSheets() {
         sheetReturnedPatients.forEach(rp => {
           if (rp && (rp.patientId || rp.phone)) {
             const cleanId = String(rp.patientId || "").trim();
-            // Only skip if recently deleted locally (45s window) OR explicitly deleted via deletePatient
-            if (cleanId && (recentOps.deletes[cleanId] || deletedPatientIds.has(cleanId))) return;
+            // Skip if deleted locally AND not freshly upserted in this browser
+            const isFreshUpsert = Boolean(cleanId && recentOps.upserts[cleanId]);
+            if (cleanId && !isFreshUpsert && (recentOps.deletes[cleanId] || deletedPatientIds.has(cleanId))) return;
             const cleanPhone = rp.phone ? String(rp.phone).trim() : "";
             const cleanPhone10 = cleanPhone.replace(/\D/g, "").slice(-10);
             const hasSheetVisit = (cleanId && sheetVisitPids.has(cleanId.toUpperCase())) || (cleanPhone10.length === 10 && sheetVisitPhones.has(cleanPhone10));
@@ -1631,6 +1654,12 @@ export const api = {
 
     // 2. Generate uniform AI sequential Clinic ID: VPR-0001, VPR-0002, ...
     const newId = generateNextPatientId(patients, visits);
+    // Clear any stale delete guard/tombstone for this fresh ID and register fresh upsert protection
+    try {
+      const delIds = getLocal(KEYS.DELETED_PATIENT_IDS, []).filter(id => String(id).trim() !== newId);
+      setLocal(KEYS.DELETED_PATIENT_IDS, delIds);
+      markRecentSheetOp("upsert", newId);
+    } catch (_) {}
     const todayStr = getTodayISTIso();
     const intakeTimeStr = payload.visitTime || payload.intakeTime || new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
 
@@ -1688,14 +1717,14 @@ export const api = {
       console.warn("Auto-linking lead notice:", e);
     }
 
-    // Real-time Push to Supabase PostgreSQL + Google Sheets (awaited briefly so new patient is ready on all devices)
+    // Real-time Push to Supabase PostgreSQL + Google Sheets (non-blocking fast save; awaits max 80ms so UI responds immediately)
     try {
       supabaseUpsertPatient(newPatient).catch(err => console.warn("Supabase patient create notice:", err));
     } catch (_) {}
 
     await Promise.race([
-      syncToGoogleSheets("sync_patient", newPatient),
-      new Promise(r => setTimeout(r, 4500))
+      syncToGoogleSheets("sync_patient", newPatient).catch(() => {}),
+      new Promise(r => setTimeout(r, 80))
     ]);
 
     return { ok: true, patient: newPatient };
@@ -1912,22 +1941,7 @@ export const api = {
     deletedVisitIds.forEach(vid => prevConfirmed.visits.delete(vid));
     saveConfirmedSheetIds(prevConfirmed);
 
-    // 2. Send DELETE request to server if running
-    try {
-      const token = localStorage.getItem("doctor_token") || localStorage.getItem(KEYS.DOCTOR_TOKEN);
-      if (token) {
-        await fetch(`${API_BASE}/doctor/patients/${encodeURIComponent(cleanTargetId)}`, {
-          method: "DELETE",
-          headers: {
-            "Authorization": `Bearer ${token}`
-          }
-        });
-      }
-    } catch (e) {
-      console.warn("Backend patient delete sync failed, proceeding with full local purge:", e);
-    }
-
-    // 3. Remove permanently from local storage collections & review queue
+    // 2. Remove permanently from local storage collections & review queue FIRST (instant UI response)
     const updatedPatients = patients.filter(p => String(p?.patientId || "").trim() !== cleanTargetId);
     const updatedAuth = authList.filter(a => String(a?.patientId || "").trim() !== cleanTargetId);
     setLocal(KEYS.PATIENTS, updatedPatients);
@@ -1938,24 +1952,42 @@ export const api = {
       setLocal(KEYS.REVIEW_QUEUE, q);
     } catch (_) {}
 
-    // 4. Delete from Supabase PostgreSQL if connected
-    if (isSupabaseConnected()) {
-      try {
-        await supabaseDeletePatient(cleanTargetId);
-        await pushDeletedTombstonesToCloud(true);
-      } catch (err) {
-        console.warn("Supabase patient delete notice:", err);
+    // 3. Fire server, Supabase & Google Sheets deletions in background (await max 80ms so delete finishes immediately)
+    const remoteDeleteJobs = [];
+    try {
+      const token = localStorage.getItem("doctor_token") || localStorage.getItem(KEYS.DOCTOR_TOKEN);
+      if (token) {
+        remoteDeleteJobs.push(
+          fetch(`${API_BASE}/doctor/patients/${encodeURIComponent(cleanTargetId)}`, {
+            method: "DELETE",
+            headers: {
+              "Authorization": `Bearer ${token}`
+            }
+          }).catch(() => {})
+        );
       }
+    } catch (_) {}
+
+    if (isSupabaseConnected()) {
+      remoteDeleteJobs.push(
+        Promise.all([
+          supabaseDeletePatient(cleanTargetId),
+          pushDeletedTombstonesToCloud(true)
+        ]).catch(err => console.warn("Supabase patient delete notice:", err))
+      );
     }
 
-    // 5. Sync deletion to Google Sheets Webhook & wait up to 6.5s so sheet deletes complete cleanly
-    await Promise.race([
+    remoteDeleteJobs.push(
       syncToGoogleSheets("delete_patient", {
         patientId: cleanTargetId,
         phone: patientToDelete?.phone || "",
         name: patientToDelete?.name || ""
-      }),
-      new Promise(r => setTimeout(r, 6500))
+      }).catch(() => {})
+    );
+
+    await Promise.race([
+      Promise.allSettled(remoteDeleteJobs),
+      new Promise(r => setTimeout(r, 80))
     ]);
 
     return { ok: true, message: `Patient ${cleanTargetId} permanently deleted.` };

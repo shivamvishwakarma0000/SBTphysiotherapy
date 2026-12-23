@@ -1831,7 +1831,18 @@ export default function DoctorPortal({ onClose, themeProps }) {
     setEnrollLoading(true);
     try {
       const data = await api.createPatient(newPatientForm);
-      
+
+      // Immediately reflect newly enrolled patient in UI & Waiting Queue before background refresh
+      if (data && data.patient) {
+        setPatients((prev) => [
+          data.patient,
+          ...prev.filter((p) => String(p.patientId || "").trim() !== String(data.patient.patientId || "").trim())
+        ]);
+      }
+      setWaitingSearchQuery("");
+      setActiveTab("waiting");
+
+      // Refresh summaries cleanly in background
       fetchStats();
       fetchPatients();
       fetchTodayVisits();
@@ -1857,8 +1868,6 @@ export default function DoctorPortal({ onClose, themeProps }) {
         fee: "200"
       });
 
-      // Switch to Waiting Queue
-      setActiveTab("waiting");
       setShareFeedback(`✅ Patient ${data.patient.name} (${data.patient.patientId}) enrolled and added to Waiting Queue!`);
       setTimeout(() => setShareFeedback(""), 4000);
     } catch (err) {
@@ -3041,7 +3050,11 @@ _(Saved in patient clinic records)_`;
 
       await api.deletePatient(patientId);
 
-      await Promise.all([fetchStats(), fetchPatients(), fetchTodayVisits(), fetchAllVisits()]);
+      // Refresh counts cleanly in background (UI collections above were already purged instantly)
+      fetchStats();
+      fetchPatients();
+      fetchTodayVisits();
+      fetchAllVisits();
       setLeadActionToast(`🗑️ Patient "${patientName}" (${patientId}) permanently deleted from app & Google Sheet.`);
       setShareFeedback(`🗑️ Patient "${patientName}" (${patientId}) permanently deleted.`);
       setTimeout(() => { setShareFeedback(""); setLeadActionToast(""); }, 4500);

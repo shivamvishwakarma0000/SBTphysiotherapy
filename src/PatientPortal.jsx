@@ -1320,7 +1320,7 @@ export default function PatientPortal({ onClose, themeProps }) {
                   </div>
                   <div className="status-highlight-content">
                     <h4>{latestVisit.diagnosis || "Active Clinical Rehabilitation"}</h4>
-                    <p>✓ {latestVisit.status || "Completed"} • Follow-up: {latestVisit.followUpDate || "As advised"}</p>
+                    <p>✓ {latestVisit.status || "Completed"}</p>
                   </div>
                   <button className="status-action-btn" onClick={() => selectTab("visits")}>
                     View Visit Details →
@@ -1343,53 +1343,7 @@ export default function PatientPortal({ onClose, themeProps }) {
               )}
             </div>
 
-            {/* Clean Follow-Up & Latest Receipt Summary Strip (Visible on Mobile & Desktop right below hero) */}
-            {!isPatientCompleted && (latestVisit || patientProfile?.followUpDate) && (
-              <div style={{
-                margin: "10px 12px 2px 12px",
-                background: "#ffffff",
-                border: "1.5px solid #cbd5e1",
-                borderLeft: "4px solid #0284c7",
-                borderRadius: "12px",
-                padding: "10px 12px",
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                gap: "10px",
-                flexWrap: "wrap",
-                boxShadow: "0 2px 8px rgba(15, 23, 42, 0.05)"
-              }}>
-                <div style={{ minWidth: 0, flex: "1 1 180px" }}>
-                  <div style={{ fontSize: "11px", fontWeight: "800", color: "#0369a1", textTransform: "uppercase" }}>
-                    📅 Follow-Up: {patientProfile?.followUpDate || latestVisit?.followUpDate ? cleanDateOnly(patientProfile?.followUpDate || latestVisit?.followUpDate) : "As advised"}
-                  </div>
-                  <div style={{ fontSize: "12.5px", fontWeight: "700", color: "#0f172a", marginTop: "2px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                    🩺 {latestVisit?.diagnosis || patientProfile?.lastDiagnosis || patientProfile?.firstVisitReason || "Active Rehabilitation"}
-                  </div>
-                </div>
-                {latestVisit && (
-                  <button
-                    type="button"
-                    onClick={() => setPreviewReceipt(makeReceiptObj(latestVisit))}
-                    style={{
-                      background: "linear-gradient(135deg, #1D56E0, #2E6CF6)",
-                      color: "#ffffff",
-                      border: "none",
-                      borderRadius: "8px",
-                      padding: "7px 12px",
-                      fontSize: "12px",
-                      fontWeight: "800",
-                      cursor: "pointer",
-                      whiteSpace: "nowrap"
-                    }}
-                  >
-                    🧾 Receipt (₹{cleanFeeAmount(latestVisit.fee, "200")})
-                  </button>
-                )}
-              </div>
-            )}
-
-            {/* 3. EXACTLY SIX PROMINENT FEATURE BOXES (2x3 Touch Grid Matching Image 3) */}
+            {/* 3. EXACTLY SIX PROMINENT FEATURE BOXES (2x3 Touch Grid) */}
             <div className="mobile-app-grid-6">
               <button className="mobile-app-card" onClick={() => selectTab("appointments")}>
                 <div className="card-icon-bubble blue">
@@ -2354,59 +2308,23 @@ export default function PatientPortal({ onClose, themeProps }) {
         {/* ================================================================= */}
         {activeTab === "receipts" && (
           <div className="tab-pane receipts-pane">
-            <div className="section-title-box" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
-              <h2 style={{ color: "#ffffff", fontWeight: "800", fontSize: "20px", margin: 0, textShadow: "0 2px 8px rgba(0,0,0,0.5)" }}>Official Consultation &amp; Fee Receipts</h2>
-              <button
-                type="button"
-                onClick={handlePatientRefresh}
-                disabled={isManualRefreshing}
-                style={{
-                  background: patientRefreshDone ? "#10b981" : "rgba(255, 255, 255, 0.16)",
-                  color: "#ffffff",
-                  border: "1px solid rgba(255,255,255,0.4)",
-                  borderRadius: "8px",
-                  padding: "7px 14px",
-                  fontSize: "12.5px",
-                  fontWeight: "800",
-                  cursor: isManualRefreshing ? "wait" : "pointer",
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "6px"
-                }}
-              >
-                <span>{patientRefreshDone ? "✅" : isManualRefreshing ? <span className="spinning-hourglass">⏳</span> : "🔄"}</span>
-                <span>{isManualRefreshing ? "Syncing..." : (patientRefreshDone ? "Synced!" : "Refresh Receipts")}</span>
-              </button>
+            <div className="section-title-box receipts-hero-banner">
+              <h2>Official Consultation &amp; Fee Receipts</h2>
             </div>
 
             {/* Official Billing Portfolio Summary Banner */}
             {sortedVisits.length > 0 && (
-              <div
-                className="patient-billing-summary-banner"
-                style={{
-                  background: "linear-gradient(135deg, #09202c 0%, #16364a 100%)",
-                  border: "1.5px solid #0284c7",
-                  borderRadius: "16px",
-                  padding: "18px 22px",
-                  marginBottom: "20px",
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  flexWrap: "wrap",
-                  gap: "14px",
-                  boxShadow: "0 6px 18px rgba(0,0,0,0.2)"
-                }}
-              >
-                <div>
-                  <span style={{ fontSize: "11px", fontWeight: "800", color: "#34d399", textTransform: "uppercase", letterSpacing: "0.5px" }}>
-                    ⭐ Official Billing & Treatment Portfolio
+              <div className="patient-billing-summary-banner">
+                <div className="pbs-left">
+                  <span className="pbs-eyebrow">
+                    ⭐ OFFICIAL BILLING &amp; TREATMENT PORTFOLIO
                   </span>
-                  <h3 style={{ margin: "2px 0 4px 0", fontSize: "17.5px", fontWeight: "800", color: "#f8fafc" }}>
+                  <div role="heading" aria-level="3" className="pbs-title">
                     {patientProfile?.name || "Patient"} • {sortedVisits.length} Official Session Receipt(s)
-                  </h3>
-                  <p style={{ margin: 0, fontSize: "12.5px", color: "#cbd5e1" }}>
-                    Active Plan: <strong style={{ color: "#38bdf8" }}>{patientProfile?.isDailyCourse ? (patientProfile?.dailyCourseDuration || "Daily Rehabilitation Course") : "Per-Day Pay-As-You-Go"}</strong>
-                  </p>
+                  </div>
+                  <div className="pbs-plan">
+                    Active Plan: <strong>{patientProfile?.isDailyCourse ? (patientProfile?.dailyCourseDuration || "Daily Rehabilitation Course") : "Per-Day Pay-As-You-Go"}</strong>
+                  </div>
                 </div>
                 {(() => {
                   let totalSettledAmount = sortedVisits.reduce((acc, v) => {
@@ -2431,21 +2349,9 @@ export default function PatientPortal({ onClose, themeProps }) {
                   }
 
                   return (
-                    <div
-                      style={{
-                        background: "#ffffff",
-                        padding: "10px 18px",
-                        borderRadius: "12px",
-                        border: "2.5px solid #10b981",
-                        textAlign: "right",
-                        boxShadow: "0 4px 14px rgba(16, 185, 129, 0.25)",
-                        minWidth: "140px"
-                      }}
-                    >
-                      <span style={{ fontSize: "11px", fontWeight: "900", color: "#047857", display: "block", textTransform: "uppercase", letterSpacing: "0.5px" }}>
-                        Total Settled
-                      </span>
-                      <strong style={{ fontSize: "22px", fontWeight: "900", color: "#065f46" }}>
+                    <div className="pbs-total-card">
+                      <span className="pbs-total-lbl">TOTAL SETTLED</span>
+                      <strong className="pbs-total-val">
                         ₹{totalSettledAmount.toLocaleString("en-IN")}
                       </strong>
                     </div>
@@ -2468,42 +2374,21 @@ export default function PatientPortal({ onClose, themeProps }) {
                   const isPrepaid = cleanFeeNum === "0" || String(rawFee).toLowerCase().includes("pkg") || String(rawFee).toLowerCase().includes("package");
 
                   return (
-                    <div
-                      className="receipt-summary-card"
-                      key={v.visitId}
-                      style={{
-                        background: "linear-gradient(135deg, #ffffff 0%, #f0fdf4 100%)",
-                        border: "2px solid #10b981",
-                        borderRadius: "16px",
-                        padding: "20px",
-                        boxShadow: "0 4px 16px rgba(16, 185, 129, 0.1)"
-                      }}
-                    >
+                    <div className="receipt-summary-card receipt-card-vibrant" key={v.visitId}>
                       <div className="receipt-card-top">
-                        <span className="receipt-badge" style={{ background: isPrepaid ? "#e0f2fe" : "#dcfce7", color: isPrepaid ? "#0284c7" : "#15803d", border: isPrepaid ? "1px solid #bae6fd" : "1px solid #86efac" }}>
+                        <span className={`receipt-badge ${isPrepaid ? "is-package" : "is-official"}`}>
                           {isPrepaid ? "PACKAGE SESSION SLIP" : "OFFICIAL CLINIC SLIP"}
                         </span>
-                        <span className="receipt-no" style={{ fontWeight: "800", color: "#0f172a" }}>{receiptObj.receiptNumber}</span>
+                        <span className="receipt-no">{receiptObj.receiptNumber}</span>
                       </div>
 
-                      <div
-                        className="receipt-card-center"
-                        style={{
-                          background: "#ffffff",
-                          border: "1.5px solid #a7f3d0",
-                          borderRadius: "12px",
-                          padding: "14px",
-                          textAlign: "center",
-                          marginBottom: "14px",
-                          boxShadow: "0 1px 3px rgba(0,0,0,0.02)"
-                        }}
-                      >
+                      <div className="receipt-card-center receipt-price-box">
                         <div className="amount-display">
                           <span className="currency">₹</span>
                           <strong className="amount">{cleanFeeNum}</strong>
                         </div>
-                        <span className="payment-mode" style={{ color: isPrepaid ? "#0284c7" : "#059669", fontWeight: "700" }}>
-                          {isPrepaid ? "Covered under Active Rehabilitation Package" : `Paid via ${receiptObj.paymentMode || "Cash / UPI"} • Status: Verified`}
+                        <span className={`payment-mode ${isPrepaid ? "is-package" : "is-verified"}`}>
+                          {isPrepaid ? "Covered under Active Rehabilitation Package" : `✓ Paid via ${receiptObj.paymentMode || "Cash / UPI"} • Verified`}
                         </span>
                       </div>
 
@@ -3178,12 +3063,12 @@ export default function PatientPortal({ onClose, themeProps }) {
       {/* ================================================================= */}
       {showMoreSheet && (
         <div className="app-more-sheet-overlay" onClick={() => setShowMoreSheet(false)}>
-          <div className="app-more-sheet" onClick={(e) => e.stopPropagation()}>
+          <div className="app-more-sheet app-more-sheet-clean" onClick={(e) => e.stopPropagation()}>
             <div className="more-sheet-handle"></div>
-            <div className="more-sheet-head">
+            <div className="more-sheet-head more-sheet-head-clean">
               <div>
-                <h3>More Features & Settings</h3>
-                <p className="more-sheet-sub">Essential recovery tools & security</p>
+                <h3>Clinic Tools &amp; Account</h3>
+                <p className="more-sheet-sub">Vindhy Physiotherapy &amp; Rehab Center</p>
               </div>
               <button className="more-sheet-close" onClick={() => setShowMoreSheet(false)}>✕</button>
             </div>
@@ -3192,35 +3077,10 @@ export default function PatientPortal({ onClose, themeProps }) {
               <button
                 className="more-sheet-item"
                 onClick={() => selectTab("treatment")}
-                style={{ padding: "12px 14px" }}
               >
                 <span className="more-item-icon blue">📋</span>
                 <div className="more-item-text">
-                  <strong style={{ fontSize: "14px" }}>Treatment Plan &amp; Clinical Diagnosis</strong>
-                </div>
-                <span className="more-arrow">›</span>
-              </button>
-
-              <button
-                className="more-sheet-item"
-                onClick={() => selectTab("exercises")}
-                style={{ padding: "12px 14px" }}
-              >
-                <span className="more-item-icon cyan">🏃</span>
-                <div className="more-item-text">
-                  <strong style={{ fontSize: "14px" }}>My Exercises &amp; Rehabilitation Guide</strong>
-                </div>
-                <span className="more-arrow">›</span>
-              </button>
-
-              <button
-                className="more-sheet-item"
-                onClick={() => selectTab("receipts")}
-                style={{ padding: "12px 14px" }}
-              >
-                <span className="more-item-icon emerald">🧾</span>
-                <div className="more-item-text">
-                  <strong style={{ fontSize: "14px" }}>Official Receipts &amp; Billing Slips</strong>
+                  <strong>Treatment Plan &amp; Clinical Diagnosis</strong>
                 </div>
                 <span className="more-arrow">›</span>
               </button>
@@ -3228,11 +3088,10 @@ export default function PatientPortal({ onClose, themeProps }) {
               <button
                 className="more-sheet-item"
                 onClick={() => selectTab("security")}
-                style={{ padding: "12px 14px" }}
               >
                 <span className="more-item-icon purple">🔐</span>
                 <div className="more-item-text">
-                  <strong style={{ fontSize: "14px" }}>Recovery PIN &amp; Password Settings</strong>
+                  <strong>Recovery PIN &amp; Password Settings</strong>
                 </div>
                 <span className="more-arrow">›</span>
               </button>
@@ -3240,34 +3099,17 @@ export default function PatientPortal({ onClose, themeProps }) {
               <button
                 className="more-sheet-item"
                 onClick={() => { setShowMoreSheet(false); openContact(); }}
-                style={{ padding: "12px 14px" }}
               >
                 <span className="more-item-icon green-phone">📞</span>
                 <div className="more-item-text">
-                  <strong style={{ fontSize: "14px" }}>Contact Clinic &amp; Doctor</strong>
+                  <strong>Contact Clinic &amp; Doctor</strong>
                 </div>
                 <span className="more-arrow">›</span>
               </button>
 
               <button
                 type="button"
-                className="more-sheet-item"
-                onClick={() => {
-                  setShowMoreSheet(false);
-                  handlePatientRefresh();
-                }}
-                style={{ padding: "12px 14px" }}
-              >
-                <span className="more-item-icon teal">🔄</span>
-                <div className="more-item-text">
-                  <strong style={{ fontSize: "14px", color: "#0284c7" }}>Fast Refresh Data &amp; Check Updates</strong>
-                </div>
-                <span className="more-arrow">›</span>
-              </button>
-
-              <button
-                type="button"
-                className="more-sheet-item"
+                className="more-sheet-item exit-clinic-highlight-btn"
                 onClick={(e) => {
                   e.stopPropagation();
                   setShowMoreSheet(false);
@@ -3280,11 +3122,10 @@ export default function PatientPortal({ onClose, themeProps }) {
                   } catch (err) {}
                   if (onClose) onClose();
                 }}
-                style={{ padding: "12px 14px" }}
               >
                 <span className="more-item-icon indigo">🌐</span>
                 <div className="more-item-text">
-                  <strong style={{ fontSize: "14px" }}>Exit to Clinic Website</strong>
+                  <strong>Exit to Clinic Website</strong>
                 </div>
                 <span className="more-arrow">›</span>
               </button>
@@ -3298,7 +3139,6 @@ export default function PatientPortal({ onClose, themeProps }) {
                   setShowMoreSheet(false);
                   handleLogout();
                 }}
-                style={{ marginTop: "4px" }}
               >
                 <span className="logout-icon">🔒</span>
                 <span>Logout Patient Session</span>

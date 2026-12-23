@@ -17005,6 +17005,215 @@ body {
   }
 }
 
+/* ==========================================================================
+   V4 PATIENT PORTAL: RECEIPTS COLOUR/CONTRAST, CLEAN HOME 6-GRID & CLEAN MORE SHEET
+   ========================================================================== */
+.patient-portal-root .section-title-box,
+.patient-main-container .section-title-box,
+.section-title-box.receipts-hero-banner {
+  background: linear-gradient(145deg, #073B63 0%, #0B66A8 54%, #0D9488 100%) !important;
+  border-bottom: none !important;
+  justify-content: center !important;
+  text-align: center !important;
+}
+
+.section-title-box.receipts-hero-banner h2 {
+  color: #FFFFFF !important;
+  font-size: 20px !important;
+  font-weight: 800 !important;
+  margin: 0 !important;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.25) !important;
+}
+
+.patient-billing-summary-banner {
+  background: linear-gradient(145deg, #073B63 0%, #0B66A8 54%, #0D9488 100%) !important;
+  border: 2px solid #5EEAD4 !important;
+  border-radius: 20px !important;
+  padding: 18px 20px !important;
+  margin-bottom: 18px !important;
+  display: flex !important;
+  justify-content: space-between !important;
+  align-items: center !important;
+  flex-wrap: wrap !important;
+  gap: 14px !important;
+  box-shadow: 0 10px 26px rgba(7, 59, 99, 0.22) !important;
+}
+
+.pbs-eyebrow {
+  display: block;
+  font-size: 11px !important;
+  font-weight: 900 !important;
+  color: #A7F3D0 !important;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+}
+
+[data-theme="light"] .patient-main-container .patient-billing-summary-banner .pbs-title,
+[data-theme="dark"] .patient-main-container .patient-billing-summary-banner .pbs-title,
+.patient-portal-root .patient-main-container .patient-billing-summary-banner .pbs-title,
+.patient-billing-summary-banner .pbs-title {
+  margin: 4px 0 !important;
+  font-size: 18px !important;
+  font-weight: 900 !important;
+  color: #FFFFFF !important;
+}
+
+[data-theme="light"] .patient-main-container .patient-billing-summary-banner .pbs-plan,
+[data-theme="dark"] .patient-main-container .patient-billing-summary-banner .pbs-plan,
+.patient-portal-root .patient-main-container .patient-billing-summary-banner .pbs-plan,
+.patient-billing-summary-banner .pbs-plan {
+  margin: 0 !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  color: #E0F2FE !important;
+}
+
+.patient-billing-summary-banner .pbs-plan strong {
+  color: #FEF08A !important;
+  font-weight: 800 !important;
+}
+
+.pbs-total-card {
+  background: linear-gradient(135deg, #FFFFFF 0%, #ECFDF5 100%) !important;
+  border: 2px solid #5EEAD4 !important;
+  border-radius: 16px !important;
+  padding: 10px 18px !important;
+  min-width: 145px;
+  text-align: center !important;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.16) !important;
+}
+
+.pbs-total-lbl {
+  display: block;
+  font-size: 10.5px !important;
+  font-weight: 900 !important;
+  color: #0B66A8 !important;
+  letter-spacing: 0.6px;
+}
+
+.pbs-total-val {
+  display: block;
+  font-size: 24px !important;
+  font-weight: 900 !important;
+  color: #047857 !important;
+  margin-top: 2px;
+}
+
+.receipt-summary-card.receipt-card-vibrant {
+  background: linear-gradient(160deg, #FFFFFF 0%, #F0F9FF 52%, #ECFDF5 100%) !important;
+  border: 2px solid #0D9488 !important;
+  border-radius: 20px !important;
+  padding: 18px !important;
+  box-shadow: 0 8px 24px rgba(11, 102, 168, 0.12) !important;
+}
+
+.receipt-card-vibrant .receipt-badge {
+  font-weight: 800 !important;
+  padding: 5px 11px !important;
+  border-radius: 999px !important;
+}
+
+.receipt-card-vibrant .receipt-badge.is-official {
+  background: linear-gradient(135deg, #0B5D9E 0%, #0D9488 100%) !important;
+  color: #FFFFFF !important;
+  border: none !important;
+}
+
+.receipt-card-vibrant .receipt-badge.is-package {
+  background: #E0F2FE !important;
+  color: #075985 !important;
+  border: 1px solid #7DD3FC !important;
+}
+
+.receipt-card-vibrant .receipt-no {
+  font-weight: 900 !important;
+  color: #073B63 !important;
+}
+
+.receipt-price-box {
+  background: linear-gradient(135deg, #F0F9FF 0%, #ECFDF5 100%) !important;
+  border: 1.5px solid #99F6E4 !important;
+  border-radius: 14px !important;
+  padding: 14px !important;
+  text-align: center !important;
+  margin-bottom: 14px !important;
+}
+
+.receipt-price-box .currency {
+  color: #0B66A8 !important;
+  font-size: 24px !important;
+  font-weight: 800 !important;
+}
+
+.receipt-price-box .amount {
+  color: #065F46 !important;
+  font-size: 34px !important;
+  font-weight: 900 !important;
+}
+
+.receipt-price-box .payment-mode.is-verified {
+  color: #0F766E !important;
+  font-weight: 800 !important;
+}
+
+.receipt-price-box .payment-mode.is-package {
+  color: #0369A1 !important;
+  font-weight: 800 !important;
+}
+
+.receipt-card-vibrant .patient-primary-btn {
+  background: linear-gradient(135deg, #0B5D9E 0%, #0D9488 100%) !important;
+  color: #FFFFFF !important;
+  border: none !important;
+}
+
+/* Crisp Patient More Sheet Styling */
+.app-more-sheet.app-more-sheet-clean {
+  background: #FFFFFF !important;
+  border-top: 3px solid #0D9488 !important;
+  border-radius: 26px 26px 0 0 !important;
+  padding: 12px 16px 24px 16px !important;
+}
+
+[data-theme="dark"] .app-more-sheet.app-more-sheet-clean {
+  background: #0B1928 !important;
+}
+
+.more-sheet-head-clean h3 {
+  color: #073B63 !important;
+  font-weight: 900 !important;
+}
+
+[data-theme="dark"] .more-sheet-head-clean h3 {
+  color: #FFFFFF !important;
+}
+
+.app-more-sheet-clean .more-sheet-item {
+  border: 1.5px solid #DCEAF6 !important;
+  border-radius: 14px !important;
+  padding: 13px 14px !important;
+  margin-bottom: 8px !important;
+  background: linear-gradient(135deg, #FFFFFF 0%, #F8FBFF 100%) !important;
+}
+
+[data-theme="dark"] .app-more-sheet-clean .more-sheet-item {
+  background: #11253B !important;
+  border-color: #1E3A5F !important;
+}
+
+.app-more-sheet-clean .more-sheet-item strong {
+  font-size: 14.5px !important;
+  font-weight: 800 !important;
+}
+
+.app-more-sheet-clean .more-sheet-logout-btn {
+  background: linear-gradient(135deg, #DC2626 0%, #B91C1C 100%) !important;
+  color: #FFFFFF !important;
+  border-radius: 14px !important;
+  font-weight: 800 !important;
+  margin-top: 6px !important;
+}
+
 
 
 

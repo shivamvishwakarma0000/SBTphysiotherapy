@@ -441,6 +441,46 @@ function getUpcomingClinicDays(count = 6) {
 }
 
 function Hero() {
+  return (
+    <section id="home" className="hero hero-2026 hero-clean-surface hero-cutout-fullpage">
+      <div className="hero-inner hero-inner-2026 hero-inner-showcase-only">
+        <div className="hero-copy hero-copy-2026 hero-showcase-minimal hero-showcase-full">
+          <div className="hero-text-top-zone">
+            <h1 className="hero-headline hero-headline-2026">
+              Manage Your<br />
+              Pain &amp; Recovery<br />
+              with <span className="hero-headline-blue">Ease</span>
+              <svg className="hero-ecg-pulse" viewBox="0 0 88 28" aria-hidden="true">
+                <path d="M2 15h18l5-9 6 19 6-22 6 17 5-5h38" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </h1>
+            <p className="hero-cutout-subline">
+              Dr. Satyam Vishwakarma • DPT, BPT, CCYP (BHU)
+            </p>
+          </div>
+
+          <div className="hero-clean-photo-stage hero-cutout-doctor-stage">
+            <img
+              src="/doctor_cutout_hero.png"
+              alt="Dr. Satyam Vishwakarma - Chief Physiotherapist"
+              className="hero-cutout-doctor-img"
+            />
+            <a
+              className="hero-get-started-pill hero-overlay-cta"
+              href="#consultation"
+              onClick={() => window.dispatchEvent(new CustomEvent("highlight-assessment"))}
+            >
+              <span>Book Free Consultation</span>
+              <span className="hero-pill-arrow-circle" aria-hidden="true">↗</span>
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function ClinicBookingSection() {
   const clinicDays = useMemo(() => getUpcomingClinicDays(6), []);
   const heroSlots = ["10:00 AM", "12:00 PM", "05:00 PM", "06:30 PM", "07:30 PM"];
   const durations = ["Less than 1 Week", "1 to 2 Weeks", "1 to 3 Months", "Chronic (3+ Months)"];
@@ -464,8 +504,17 @@ function Hero() {
     painArea: painOptions[0],
     duration: "1 to 2 Weeks"
   });
-  const [quickStatus, setQuickStatus] = useState("idle"); // idle | invalid | loading | success | error
-  const [submittedBooking, setSubmittedBooking] = useState(null);
+  const [submittedBooking, setSubmittedBooking] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("vindhy_active_booking") || "null");
+      if (saved && saved.createdAt && Date.now() - saved.createdAt < 2 * 60 * 60 * 1000) {
+        return saved;
+      }
+      localStorage.removeItem("vindhy_active_booking");
+    } catch {}
+    return null;
+  });
+  const [quickStatus, setQuickStatus] = useState(() => (submittedBooking ? "success" : "idle"));
   const [showRateModal, setShowRateModal] = useState(false);
   const [highlightBookingCard, setHighlightBookingCard] = useState(false);
 
@@ -525,7 +574,9 @@ function Hero() {
     };
     try {
       await api.createEnquiry(payload);
-      setSubmittedBooking({ ...payload, slot: selectedHeroSlot });
+      const record = { ...payload, slot: selectedHeroSlot, waSent: false, createdAt: Date.now() };
+      try { localStorage.setItem("vindhy_active_booking", JSON.stringify(record)); } catch {}
+      setSubmittedBooking(record);
       setQuickStatus("success");
       setQuickBookForm({ name: "", phone: "", painArea: painOptions[0], duration: "1 to 2 Weeks" });
     } catch {
@@ -533,171 +584,167 @@ function Hero() {
     }
   };
 
-  return (
-    <section id="home" className="hero hero-2026 hero-clean-surface">
-      <div className="hero-inner hero-inner-2026">
-        {/* Left Clean Hero With Uploaded Clinic Photo of Dr. Satyam (Zero Blur, No Extra Boxes) */}
-        <div className="hero-copy hero-copy-2026 hero-showcase-minimal">
-          <h1 className="hero-headline hero-headline-2026">
-            Manage Your<br />
-            Pain &amp; Recovery<br />
-            with <span className="hero-headline-blue">Ease</span>
-            <svg className="hero-ecg-pulse" viewBox="0 0 88 28" aria-hidden="true">
-              <path d="M2 15h18l5-9 6 19 6-22 6 17 5-5h38" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </h1>
+  const handleWhatsAppRemindClick = () => {
+    setSubmittedBooking((cur) => {
+      if (!cur) return cur;
+      const updated = { ...cur, waSent: true };
+      try { localStorage.setItem("vindhy_active_booking", JSON.stringify(updated)); } catch {}
+      return updated;
+    });
+  };
 
-          <div className="hero-clean-photo-stage">
-            <img
-              src="/doctor_hero_clean.jpg"
-              alt="Dr. Satyam Vishwakarma - Chief Physiotherapist"
-              className="hero-clean-photo-img"
-            />
-            <a
-              className="hero-get-started-pill hero-overlay-cta"
-              href="#consultation"
-              onClick={() => window.dispatchEvent(new CustomEvent("highlight-assessment"))}
-            >
-              <span>Book Free Consultation</span>
-              <span className="hero-pill-arrow-circle" aria-hidden="true">↗</span>
+  const handleResetBooking = () => {
+    try { localStorage.removeItem("vindhy_active_booking"); } catch {}
+    setSubmittedBooking(null);
+    setQuickStatus("idle");
+  };
+
+  return (
+    <section id="consultation" className="section consultation-own-section">
+      <div className="section-heading center">
+        <p className="eyebrow">APPOINTMENT SLOT &amp; TRIAGE</p>
+        <h2>Book Your Clinic Consultation</h2>
+      </div>
+
+      <div className="consultation-own-card-wrap">
+        <div className={`hero-doctor-cobalt-card ${highlightBookingCard ? "review-focus-highlight" : ""}`}>
+          <div className="hdc-top-bar">
+            <span className="hdc-rating-pill">
+              <SvgIcon name="star" size={13} /> Dr. Satyam Vishwakarma • DPT, BPT, CCYP (BHU)
+            </span>
+            <a href="#contact" className="hdc-map-circle" title="Clinic Location & Map">
+              <SvgIcon name="pin" size={15} />
             </a>
           </div>
-        </div>
 
-        {/* Right SINGLE Cobalt Interactive In-Place Booking Card (No Duplicate Second Form) */}
-        <div id="consultation" className="hero-visual-frame hero-visual-2026">
-          <div className={`hero-doctor-cobalt-card ${highlightBookingCard ? "review-focus-highlight" : ""}`}>
-            <div className="hdc-top-bar">
-              <span className="hdc-rating-pill">
-                <SvgIcon name="star" size={13} /> Dr. Satyam Vishwakarma • DPT, BPT, CCYP (BHU)
-              </span>
-              <a href="#contact" className="hdc-map-circle" title="Clinic Location & Map">
-                <SvgIcon name="pin" size={15} />
-              </a>
+          <div className="hdc-availability-sheet">
+            <div className="hdc-avail-head">
+              <strong>Book Consultation (1st Visit FREE)</strong>
+              <button
+                type="button"
+                className="hdc-fees-pill-btn"
+                onClick={() => setShowRateModal(true)}
+              >
+                <SvgIcon name="card" size={13} />
+                <span>Treatment Fees</span>
+              </button>
             </div>
 
-            <div className="hdc-availability-sheet">
-              <div className="hdc-avail-head">
-                <strong>Book Consultation (1st Visit FREE)</strong>
-                <button
-                  type="button"
-                  className="hdc-fees-pill-btn"
-                  onClick={() => setShowRateModal(true)}
-                >
-                  <SvgIcon name="card" size={13} />
-                  <span>Fees (₹200)</span>
-                </button>
-              </div>
-
-              {quickStatus === "success" && submittedBooking ? (
-                <div className="hdc-booked-success-box">
-                  <div className="hdc-success-badge">
-                    <SvgIcon name="check" size={18} />
-                    <span>Consultation Request Submitted!</span>
-                  </div>
-                  <p className="hdc-success-meta">
-                    <strong>{submittedBooking.name}</strong> • {submittedBooking.appointmentDate} ({submittedBooking.slot})<br />
-                    {submittedBooking.painArea} • {submittedBooking.duration}
-                  </p>
+            {quickStatus === "success" && submittedBooking ? (
+              <div className="hdc-booked-success-box">
+                <div className="hdc-success-badge">
+                  <SvgIcon name="check" size={18} />
+                  <span>Consultation Request Submitted!</span>
+                </div>
+                <p className="hdc-success-meta">
+                  <strong>{submittedBooking.name}</strong> • {submittedBooking.appointmentDate} ({submittedBooking.slot})<br />
+                  {submittedBooking.painArea} • {submittedBooking.duration}
+                </p>
+                {!submittedBooking.waSent ? (
                   <a
                     href={`https://api.whatsapp.com/send?phone=91${phoneWhatsApp}&text=${encodeURIComponent(`Hello Dr. Satyam Vishwakarma, reminder for my consultation booking:\n\n👤 Name: ${submittedBooking.name}\n📞 Phone: +91 ${submittedBooking.phone}\n📅 Date: ${submittedBooking.appointmentDate}\n⏰ Time: ${submittedBooking.slot}\n🩺 Pain Area: ${submittedBooking.painArea}\n⏱️ How Long: ${submittedBooking.duration}`)}`}
                     target="_blank"
                     rel="noreferrer"
                     className="hdc-wa-remind-btn"
+                    onClick={handleWhatsAppRemindClick}
                   >
                     <WhatsAppIcon /> Remind on WhatsApp ➔
                   </a>
-                  <button
-                    type="button"
-                    className="hdc-book-another-link"
-                    onClick={() => { setQuickStatus("idle"); setSubmittedBooking(null); }}
-                  >
-                    Book Another Appointment
-                  </button>
+                ) : (
+                  <div className="hdc-wa-sent-done">
+                    ✓ WhatsApp reminder completed
+                  </div>
+                )}
+                <button
+                  type="button"
+                  className="hdc-book-another-link"
+                  onClick={handleResetBooking}
+                >
+                  Book Another Appointment
+                </button>
+              </div>
+            ) : (
+              <form onSubmit={handleQuickHeroSubmit} className="hdc-inline-booking-form">
+                <div className="hdc-date-capsules">
+                  {clinicDays.map((day) => (
+                    <button
+                      type="button"
+                      key={day.iso}
+                      className={`hdc-date-cap ${selectedHeroDay === day.iso ? "active" : ""}`}
+                      onClick={() => setSelectedHeroDay(day.iso)}
+                    >
+                      <small>{day.isToday ? "Today" : day.shortDay}</small>
+                      <strong>{day.dayNum}</strong>
+                    </button>
+                  ))}
                 </div>
-              ) : (
-                <form onSubmit={handleQuickHeroSubmit} className="hdc-inline-booking-form">
-                  <div className="hdc-date-capsules">
-                    {clinicDays.map((day) => (
-                      <button
-                        type="button"
-                        key={day.iso}
-                        className={`hdc-date-cap ${selectedHeroDay === day.iso ? "active" : ""}`}
-                        onClick={() => setSelectedHeroDay(day.iso)}
-                      >
-                        <small>{day.isToday ? "Today" : day.shortDay}</small>
-                        <strong>{day.dayNum}</strong>
-                      </button>
-                    ))}
-                  </div>
 
-                  <div className="hdc-time-chips">
-                    {heroSlots.map((slot) => (
-                      <button
-                        type="button"
-                        key={slot}
-                        className={`hdc-time-chip ${selectedHeroSlot === slot ? "active" : ""}`}
-                        onClick={() => setSelectedHeroSlot(slot)}
-                      >
-                        {slot}
-                      </button>
-                    ))}
-                  </div>
-
-                  <div className="hdc-mini-fields-grid">
-                    <input
-                      type="text"
-                      required
-                      placeholder="Patient Name *"
-                      value={quickBookForm.name}
-                      onChange={(e) => { setQuickStatus("idle"); setQuickBookForm({ ...quickBookForm, name: e.target.value }); }}
-                    />
-                    <input
-                      type="tel"
-                      required
-                      maxLength="10"
-                      inputMode="numeric"
-                      placeholder="10-Digit Mobile *"
-                      value={quickBookForm.phone}
-                      onChange={(e) => { setQuickStatus("idle"); setQuickBookForm({ ...quickBookForm, phone: e.target.value }); }}
-                    />
-                    <select
-                      value={quickBookForm.painArea}
-                      onChange={(e) => setQuickBookForm({ ...quickBookForm, painArea: e.target.value })}
-                      aria-label="Select Pain Area"
+                <div className="hdc-time-chips">
+                  {heroSlots.map((slot) => (
+                    <button
+                      type="button"
+                      key={slot}
+                      className={`hdc-time-chip ${selectedHeroSlot === slot ? "active" : ""}`}
+                      onClick={() => setSelectedHeroSlot(slot)}
                     >
-                      {painOptions.map((opt) => (
-                        <option key={opt} value={opt}>{opt}</option>
-                      ))}
-                    </select>
-                    <select
-                      value={quickBookForm.duration}
-                      onChange={(e) => setQuickBookForm({ ...quickBookForm, duration: e.target.value })}
-                      aria-label="How long have you had this pain"
-                    >
-                      {durations.map((dur) => (
-                        <option key={dur} value={dur}>Duration: {dur}</option>
-                      ))}
-                    </select>
-                  </div>
+                      {slot}
+                    </button>
+                  ))}
+                </div>
 
-                  {quickStatus === "invalid" && (
-                    <div className="hdc-inline-err">Please enter valid name and 10-digit mobile number.</div>
-                  )}
-                  {quickStatus === "error" && (
-                    <div className="hdc-inline-err">Could not send right now. Call +91 9793093316.</div>
-                  )}
-
-                  <button
-                    type="submit"
-                    disabled={quickStatus === "loading"}
-                    className="hdc-book-slot-btn"
+                <div className="hdc-mini-fields-grid">
+                  <input
+                    type="text"
+                    required
+                    placeholder="Patient Name *"
+                    value={quickBookForm.name}
+                    onChange={(e) => { setQuickStatus("idle"); setQuickBookForm({ ...quickBookForm, name: e.target.value }); }}
+                  />
+                  <input
+                    type="tel"
+                    required
+                    maxLength="10"
+                    inputMode="numeric"
+                    placeholder="10-Digit Mobile *"
+                    value={quickBookForm.phone}
+                    onChange={(e) => { setQuickStatus("idle"); setQuickBookForm({ ...quickBookForm, phone: e.target.value }); }}
+                  />
+                  <select
+                    value={quickBookForm.painArea}
+                    onChange={(e) => setQuickBookForm({ ...quickBookForm, painArea: e.target.value })}
+                    aria-label="Select Pain Area"
                   >
-                    {quickStatus === "loading" ? "Submitting..." : `Confirm Free Consultation (${selectedHeroSlot}) →`}
-                  </button>
-                </form>
-              )}
-            </div>
+                    {painOptions.map((opt) => (
+                      <option key={opt} value={opt}>{opt}</option>
+                    ))}
+                  </select>
+                  <select
+                    value={quickBookForm.duration}
+                    onChange={(e) => setQuickBookForm({ ...quickBookForm, duration: e.target.value })}
+                    aria-label="How long have you had this pain"
+                  >
+                    {durations.map((dur) => (
+                      <option key={dur} value={dur}>Duration: {dur}</option>
+                    ))}
+                  </select>
+                </div>
+
+                {quickStatus === "invalid" && (
+                  <div className="hdc-inline-err">Please enter valid name and 10-digit mobile number.</div>
+                )}
+                {quickStatus === "error" && (
+                  <div className="hdc-inline-err">Could not send right now. Call +91 9793093316.</div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={quickStatus === "loading"}
+                  className="hdc-book-slot-btn"
+                >
+                  {quickStatus === "loading" ? "Submitting..." : `Confirm Free Consultation (${selectedHeroSlot}) →`}
+                </button>
+              </form>
+            )}
           </div>
         </div>
       </div>
@@ -937,7 +984,7 @@ function BodyMap() {
     };
     try {
       await api.createEnquiry(payload);
-      setModalSubmitted({ ...payload, slot: modalTime });
+      setModalSubmitted({ ...payload, slot: modalTime, waSent: false });
       setModalState("success");
     } catch {
       setModalState("error");
@@ -993,14 +1040,21 @@ function BodyMap() {
                 <p className="hdc-success-meta">
                   <strong>{modalSubmitted.painArea}</strong> • {modalSubmitted.appointmentDate} ({modalSubmitted.slot})
                 </p>
-                <a
-                  href={`https://api.whatsapp.com/send?phone=91${phoneWhatsApp}&text=${encodeURIComponent(`Hello Dr. Satyam Vishwakarma, reminder for my consultation:\n\n👤 Name: ${modalSubmitted.name}\n📞 Phone: +91 ${modalSubmitted.phone}\n🩺 Pain Area: ${modalSubmitted.painArea}\n📅 Date: ${modalSubmitted.appointmentDate}\n⏰ Time: ${modalSubmitted.slot}`)}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="hdc-wa-remind-btn"
-                >
-                  <WhatsAppIcon /> Remind on WhatsApp ➔
-                </a>
+                {!modalSubmitted.waSent ? (
+                  <a
+                    href={`https://api.whatsapp.com/send?phone=91${phoneWhatsApp}&text=${encodeURIComponent(`Hello Dr. Satyam Vishwakarma, reminder for my consultation:\n\n👤 Name: ${modalSubmitted.name}\n📞 Phone: +91 ${modalSubmitted.phone}\n🩺 Pain Area: ${modalSubmitted.painArea}\n📅 Date: ${modalSubmitted.appointmentDate}\n⏰ Time: ${modalSubmitted.slot}`)}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="hdc-wa-remind-btn"
+                    onClick={() => setModalSubmitted((cur) => (cur ? { ...cur, waSent: true } : cur))}
+                  >
+                    <WhatsAppIcon /> Remind on WhatsApp ➔
+                  </a>
+                ) : (
+                  <div className="hdc-wa-sent-done">
+                    ✓ WhatsApp reminder completed
+                  </div>
+                )}
               </div>
             ) : (
               <form onSubmit={submitQuickRegion} className="bm-modal-form">
@@ -1824,12 +1878,8 @@ function Testimonials() {
           </div>
         </div>
 
-        {/* Right: Clear Write Review & Rating Composer (Zero Name/Email Inputs) */}
+        {/* Right: Clear Review & Star Rating Composer (Silent Auto-Detect, Zero Name/Email Inputs) */}
         <form className="gr-unified-composer" onSubmit={addFeedback}>
-          <div className="gr-composer-head">
-            <span className="gr-auto-pill">✍️ Write Your Review &amp; Rating • ✓ {autoIdentity.label}</span>
-          </div>
-
           {deviceLock && deviceLock.contactKey ? (
             <div className="feedback-already-reviewed-card" role="status">
               <div className="far-title">✅ Your Review is Recorded</div>
@@ -1904,17 +1954,17 @@ function Testimonials() {
           </button>
           <button
             type="button"
-            className={`review-filter-pill ${reviewFilter === "written" ? "active" : ""}`}
-            onClick={() => setReviewFilter("written")}
-          >
-            💬 Written Feedback ({writtenFeedbackCount})
-          </button>
-          <button
-            type="button"
             className={`review-filter-pill ${reviewFilter === "stars" ? "active" : ""}`}
             onClick={() => setReviewFilter("stars")}
           >
-            ⭐ Star Ratings ({starOnlyCount})
+            ⭐ Ratings ({starOnlyCount})
+          </button>
+          <button
+            type="button"
+            className={`review-filter-pill ${reviewFilter === "written" ? "active" : ""}`}
+            onClick={() => setReviewFilter("written")}
+          >
+            💬 Feedback ({writtenFeedbackCount})
           </button>
         </div>
 
@@ -2840,6 +2890,7 @@ function App() {
         <Hero />
         <Treatments />
         <BodyMap />
+        <ClinicBookingSection />
         <Testimonials />
       </main>
       <Footer

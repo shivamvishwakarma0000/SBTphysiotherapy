@@ -16729,12 +16729,280 @@ body {
   font-size: 15px !important;
 }
 
-/* 6. Consistent Cobalt Blue Palette on Footer (Map, Instagram, Facebook, WhatsApp Kept Intact) */
+/* 6. V4: Balanced Blue-Green Shade Theme, Full Front Cutout Hero, Dedicated Consultation Section, 1-Col Pain Cards & 1-Row Review Filters */
+:root {
+  --primary: #0B66A8 !important;
+  --primary-hover: #084E82 !important;
+}
+
+.site-header {
+  background: linear-gradient(135deg, #073B63 0%, #0B66A8 54%, #0D9488 100%) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.22) !important;
+  box-shadow: 0 4px 16px rgba(7, 59, 99, 0.24) !important;
+}
+
+.clinic-logo-img {
+  height: clamp(38px, 4vw, 48px) !important;
+  width: auto !important;
+  max-width: 195px !important;
+  object-fit: contain !important;
+}
+
+.doctor-nav-logo-desktop {
+  width: auto !important;
+  height: 42px !important;
+  max-width: 185px !important;
+  object-fit: contain !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+}
+
+.mobile-hero-logo,
+.portal-nav-logo {
+  height: 40px !important;
+  width: auto !important;
+  max-width: 190px !important;
+  object-fit: contain !important;
+}
+
+.header-refresh-pill,
+.header-more-pill {
+  background: rgba(255, 255, 255, 0.22) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.58) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14) !important;
+}
+
+.eyebrow,
+.hero-headline-blue,
+.hero-ecg-pulse,
+.tc-compact-tap,
+.hdc-book-another-link,
+.bm-region-badge {
+  color: #0B66A8 !important;
+}
+
+.card-number-inline {
+  background: linear-gradient(135deg, #0B5D9E 0%, #0D9488 100%) !important;
+}
+
+.primary-btn,
+.treatment-action-btn,
+.assessment-card .form-submit,
+.hdc-book-slot-btn,
+.gr-post-btn,
+.drawer-mgmt-btn,
+.hdc-date-cap.active,
+.hdc-time-chip.active {
+  background: linear-gradient(135deg, #0B5D9E 0%, #0D9488 100%) !important;
+  color: #FFFFFF !important;
+  border-color: transparent !important;
+}
+
+.hero-doctor-cobalt-card,
+.mobile-app-greeting-card,
+.mobile-app-greeting-card.doctor-greeting,
+.patient-header,
 .site-footer {
-  background: linear-gradient(155deg, #0E296B 0%, #1648C7 55%, #1D56E0 100%) !important;
+  background: linear-gradient(145deg, #073B63 0%, #0B66A8 54%, #0D9488 100%) !important;
+}
+
+.site-footer {
   border-top: 2px solid rgba(255, 255, 255, 0.2) !important;
   padding-top: 32px !important;
   padding-bottom: 24px !important;
+}
+
+.hdc-fees-pill-btn {
+  border-color: #0D9488 !important;
+  background: #ECFEFF !important;
+  color: #0F766E !important;
+}
+
+.gr-unified-composer textarea {
+  border: 2px solid #0D9488 !important;
+}
+
+/* Full Front-Page Transparent Doctor Cutout Hero (Zero Blur, Zero Card Frame) */
+.hero.hero-cutout-fullpage {
+  background: linear-gradient(165deg, #FFFFFF 0%, #EFF8FB 52%, #E6F6F4 100%) !important;
+  min-height: calc(100svh - 68px);
+  display: flex;
+  align-items: stretch;
+  padding: clamp(16px, 2.8vw, 32px) clamp(14px, 3vw, 28px) 0 !important;
+  overflow: hidden;
+}
+
+[data-theme="dark"] .hero.hero-cutout-fullpage {
+  background: linear-gradient(165deg, #071625 0%, #0A253A 56%, #092E36 100%) !important;
+}
+
+.hero-inner.hero-inner-showcase-only {
+  width: 100% !important;
+  max-width: 1180px !important;
+  margin: 0 auto !important;
+  display: block !important;
+}
+
+.hero-showcase-full {
+  display: grid !important;
+  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+  align-items: center;
+  min-height: calc(100svh - 92px);
+  gap: 16px;
+}
+
+.hero-text-top-zone {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  z-index: 3;
+}
+
+.hero-cutout-subline {
+  margin: 6px 0 0 0;
+  font-size: clamp(13px, 1.25vw, 16px);
+  font-weight: 700;
+  color: #0F766E;
+}
+
+[data-theme="dark"] .hero-cutout-subline {
+  color: #5EEAD4;
+}
+
+.hero-cutout-doctor-stage {
+  position: relative;
+  width: 100%;
+  max-width: 540px;
+  height: 100%;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.hero-cutout-doctor-img {
+  width: auto !important;
+  max-width: 100% !important;
+  height: clamp(380px, 68vh, 660px) !important;
+  max-height: none !important;
+  object-fit: contain !important;
+  object-position: bottom center !important;
+  mask-image: none !important;
+  -webkit-mask-image: none !important;
+  filter: drop-shadow(0 18px 34px rgba(7, 59, 99, 0.18));
+}
+
+.hero-overlay-cta {
+  position: relative;
+  margin-top: -36px !important;
+  margin-bottom: 18px !important;
+  z-index: 5;
+  box-shadow: 0 12px 28px rgba(7, 59, 99, 0.3) !important;
+}
+
+.hero-pill-arrow-circle {
+  background: linear-gradient(135deg, #0B5D9E 0%, #0D9488 100%) !important;
+}
+
+/* Dedicated Own Consultation Section Card */
+.consultation-own-section {
+  background: #F4F9FC;
+  padding-left: clamp(14px, 3vw, 28px);
+  padding-right: clamp(14px, 3vw, 28px);
+}
+
+[data-theme="dark"] .consultation-own-section {
+  background: #081826;
+}
+
+.consultation-own-card-wrap {
+  max-width: 520px;
+  margin: 0 auto;
+}
+
+.hdc-wa-sent-done {
+  font-size: 13px;
+  font-weight: 800;
+  color: #065F46;
+  background: #D1FAE5;
+  border-radius: 999px;
+  padding: 9px 14px;
+}
+
+/* 3 Review Filter Pills Strictly on ONE Single Horizontal Row */
+.review-filter-pills {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 6px !important;
+  width: 100% !important;
+  max-width: 540px !important;
+  margin: 0 auto 14px auto !important;
+}
+
+.review-filter-pill {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  white-space: nowrap !important;
+  padding: 8px 6px !important;
+  font-size: 12px !important;
+  font-weight: 800 !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+@media (max-width: 768px) {
+  .header-refresh-pill {
+    padding: 0 12px !important;
+    height: 36px !important;
+    font-size: 12.5px !important;
+  }
+
+  .header-refresh-pill .rect-btn-text {
+    display: inline !important;
+  }
+
+  .hero.hero-cutout-fullpage {
+    min-height: calc(100svh - 62px);
+    padding: 14px 14px 0 14px !important;
+  }
+
+  .hero-showcase-full {
+    grid-template-columns: 1fr !important;
+    min-height: calc(100svh - 76px);
+    justify-items: center;
+    text-align: center;
+    gap: 4px;
+  }
+
+  .hero-cutout-doctor-img {
+    height: clamp(340px, 56svh, 520px) !important;
+  }
+
+  /* Pain Region (12 Boxes): Strictly 1 Box Per Row on Mobile */
+  .body-grid.body-grid-clean {
+    grid-template-columns: 1fr !important;
+    gap: 12px !important;
+  }
+
+  .new-body-card.body-card-visual-only,
+  .new-body-card.body-card-visual-only .card-image-box.card-image-box-full {
+    height: 196px !important;
+  }
+
+  .body-card-inline-overlay {
+    padding: 24px 14px 12px 14px !important;
+    gap: 10px !important;
+  }
+
+  .body-card-inline-overlay h3 {
+    font-size: 16px !important;
+  }
 }
 
 

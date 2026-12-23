@@ -152,7 +152,7 @@ export const buildReceiptPDF = (receipt) => {
   // Clinic Official Receipt Logo
   try {
     if (CLINIC_LOGO_B64) {
-      doc.addImage(CLINIC_LOGO_B64, "PNG", 14, 6, 58, 18.91);
+      doc.addImage(CLINIC_LOGO_B64, "PNG", 14, 5.5, 58, 20.0);
     }
   } catch (err) {
     console.log("Could not render logo in PDF:", err);

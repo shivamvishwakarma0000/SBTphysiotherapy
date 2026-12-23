@@ -3224,7 +3224,7 @@ _(Saved in patient clinic records)_`;
         <div className="doctor-nav-top-row">
           <div className="doctor-nav-brand">
             <img
-              src="/icon-192.png?v=6"
+              src={CLINIC_LOGO_B64 || "/vindhy-logo.png"}
               alt="Vindhy Physiotherapy & Rehab Center"
               className="doctor-nav-logo doctor-nav-logo-desktop"
             />

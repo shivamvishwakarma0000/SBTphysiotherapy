@@ -16729,16 +16729,16 @@ body {
   font-size: 15px !important;
 }
 
-/* 6. V4: Balanced Blue-Green Shade Theme, Full Front Cutout Hero, Dedicated Consultation Section, 1-Col Pain Cards & 1-Row Review Filters */
+/* 6. V5: Unified Royal Sapphire Clinical Palette, Top-Aligned Wider Doctor Hero, 4-Step Care Process, 1-Col Treatments & Pain Grids, High-Contrast Footer & Noticeable Card Borders */
 :root {
-  --primary: #0B66A8 !important;
-  --primary-hover: #084E82 !important;
+  --primary: #2563EB !important;
+  --primary-hover: #1D4ED8 !important;
 }
 
 .site-header {
-  background: linear-gradient(135deg, #073B63 0%, #0B66A8 54%, #0D9488 100%) !important;
+  background: linear-gradient(135deg, #1E3A8A 0%, #2563EB 100%) !important;
   border-bottom: 1px solid rgba(255, 255, 255, 0.22) !important;
-  box-shadow: 0 4px 16px rgba(7, 59, 99, 0.24) !important;
+  box-shadow: 0 4px 16px rgba(30, 58, 138, 0.26) !important;
 }
 
 .clinic-logo-img {
@@ -16769,7 +16769,7 @@ body {
 .header-refresh-pill,
 .header-more-pill {
   background: rgba(255, 255, 255, 0.22) !important;
-  border: 1.5px solid rgba(255, 255, 255, 0.58) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.65) !important;
   color: #FFFFFF !important;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14) !important;
 }
@@ -16780,11 +16780,13 @@ body {
 .tc-compact-tap,
 .hdc-book-another-link,
 .bm-region-badge {
-  color: #0B66A8 !important;
+  color: #1D4ED8 !important;
 }
 
-.card-number-inline {
-  background: linear-gradient(135deg, #0B5D9E 0%, #0D9488 100%) !important;
+.card-number-inline,
+.cp-step-pill {
+  background: linear-gradient(135deg, #1E3A8A 0%, #2563EB 100%) !important;
+  color: #FFFFFF !important;
 }
 
 .primary-btn,
@@ -16794,8 +16796,9 @@ body {
 .gr-post-btn,
 .drawer-mgmt-btn,
 .hdc-date-cap.active,
-.hdc-time-chip.active {
-  background: linear-gradient(135deg, #0B5D9E 0%, #0D9488 100%) !important;
+.hdc-time-chip.active,
+.auto-enquiry-submit-btn {
+  background: linear-gradient(135deg, #1E3A8A 0%, #2563EB 100%) !important;
   color: #FFFFFF !important;
   border-color: transparent !important;
 }
@@ -16804,38 +16807,70 @@ body {
 .mobile-app-greeting-card,
 .mobile-app-greeting-card.doctor-greeting,
 .patient-header,
-.site-footer {
-  background: linear-gradient(145deg, #073B63 0%, #0B66A8 54%, #0D9488 100%) !important;
+.patient-portal-root .section-title-box,
+.patient-main-container .section-title-box,
+.section-title-box.receipts-hero-banner,
+.patient-billing-summary-banner {
+  background: linear-gradient(135deg, #1E3A8A 0%, #2563EB 100%) !important;
 }
 
+/* High-Contrast Crisp Royal Navy Footer (All Text Clearly Readable) */
 .site-footer {
-  border-top: 2px solid rgba(255, 255, 255, 0.2) !important;
+  background: linear-gradient(155deg, #0B1B3B 0%, #152E63 58%, #1E3A8A 100%) !important;
+  border-top: 2px solid rgba(147, 197, 253, 0.35) !important;
   padding-top: 32px !important;
-  padding-bottom: 24px !important;
+  padding-bottom: 26px !important;
+  color: #FFFFFF !important;
+}
+
+.site-footer h2,
+.site-footer h3,
+.site-footer h4,
+.site-footer strong {
+  color: #FFFFFF !important;
+}
+
+.site-footer p,
+.site-footer a,
+.site-footer .footer-link,
+.site-footer .footer-address,
+.site-footer .footer-credentials,
+.site-footer .services-col a,
+.site-footer .footer-map-link,
+.site-footer .footer-hours,
+.site-footer .footer-bottom-bar,
+.site-footer .footer-bottom-bar p {
+  color: #E2E8F0 !important;
+}
+
+.site-footer a:hover,
+.site-footer .footer-link:hover,
+.site-footer .services-col a:hover {
+  color: #93C5FD !important;
 }
 
 .hdc-fees-pill-btn {
-  border-color: #0D9488 !important;
-  background: #ECFEFF !important;
-  color: #0F766E !important;
+  border-color: #2563EB !important;
+  background: #EFF6FF !important;
+  color: #1D4ED8 !important;
 }
 
 .gr-unified-composer textarea {
-  border: 2px solid #0D9488 !important;
+  border: 2px solid #2563EB !important;
 }
 
-/* Full Front-Page Transparent Doctor Cutout Hero (Large & Top-Aligned, Zero Blur) */
+/* Full Front-Page Slogan + Wider Top-Aligned Doctor Cutout + Bottom Rest Space */
 .hero.hero-cutout-fullpage {
-  background: linear-gradient(155deg, #E8F4FA 0%, #FFFFFF 46%, #DCF7F2 100%) !important;
-  min-height: calc(100svh - 68px);
+  background: linear-gradient(160deg, #EFF6FF 0%, #FFFFFF 52%, #DBEAFE 100%) !important;
+  min-height: auto !important;
   display: flex;
   align-items: flex-start;
-  padding: clamp(10px, 2vw, 22px) clamp(14px, 3vw, 28px) 0 !important;
+  padding: clamp(8px, 1.8vw, 18px) clamp(14px, 3vw, 28px) 26px !important;
   overflow: hidden;
 }
 
 [data-theme="dark"] .hero.hero-cutout-fullpage {
-  background: linear-gradient(165deg, #071625 0%, #0A253A 56%, #092E36 100%) !important;
+  background: linear-gradient(165deg, #091326 0%, #102145 58%, #0F172A 100%) !important;
 }
 
 .hero-inner.hero-inner-showcase-only {
@@ -16847,9 +16882,8 @@ body {
 
 .hero-showcase-full {
   display: grid !important;
-  grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.12fr);
-  align-items: start;
-  min-height: calc(100svh - 82px);
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  align-items: center;
   gap: 12px;
 }
 
@@ -16857,26 +16891,32 @@ body {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  padding-top: clamp(6px, 2vw, 28px);
+  padding-top: clamp(4px, 1.2vw, 16px);
   z-index: 3;
 }
 
+.hero-slogan-title {
+  font-size: clamp(32px, 4.4vw, 52px) !important;
+  line-height: 1.08 !important;
+  margin-bottom: 6px !important;
+}
+
 .hero-cutout-subline {
-  margin: 6px 0 0 0;
-  font-size: clamp(13px, 1.25vw, 16px);
+  margin: 4px 0 0 0;
+  font-size: clamp(13px, 1.25vw, 15.5px);
   font-weight: 700;
-  color: #0F766E;
+  color: #1E40AF;
 }
 
 [data-theme="dark"] .hero-cutout-subline {
-  color: #5EEAD4;
+  color: #93C5FD;
 }
 
 .hero-cutout-doctor-stage {
   position: relative;
   width: 100%;
-  max-width: 600px;
-  margin: 0 auto;
+  max-width: 640px;
+  margin: -6px auto 0 auto;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -16885,37 +16925,120 @@ body {
 
 .hero-cutout-doctor-img {
   width: 100% !important;
-  max-width: 580px !important;
-  height: clamp(460px, 76vh, 720px) !important;
+  max-width: 560px !important;
+  height: clamp(420px, 60vh, 560px) !important;
   max-height: none !important;
-  object-fit: contain !important;
-  object-position: top center !important;
+  object-fit: cover !important;
+  object-position: center 8% !important;
   mask-image: none !important;
   -webkit-mask-image: none !important;
-  filter: drop-shadow(0 18px 34px rgba(7, 59, 99, 0.18));
+  filter: drop-shadow(0 18px 34px rgba(30, 58, 138, 0.2));
 }
 
 .hero-overlay-cta {
   position: relative;
-  margin-top: -36px !important;
-  margin-bottom: 18px !important;
+  margin-top: -32px !important;
+  margin-bottom: 10px !important;
   z-index: 5;
-  box-shadow: 0 12px 28px rgba(7, 59, 99, 0.3) !important;
+  box-shadow: 0 12px 28px rgba(30, 58, 138, 0.28) !important;
 }
 
 .hero-pill-arrow-circle {
-  background: linear-gradient(135deg, #0B5D9E 0%, #0D9488 100%) !important;
+  background: linear-gradient(135deg, #1E3A8A 0%, #2563EB 100%) !important;
+}
+
+/* 4-Step Care Process Section */
+.care-process-section {
+  background: #F8FAFC;
+  padding-left: clamp(14px, 3vw, 28px);
+  padding-right: clamp(14px, 3vw, 28px);
+}
+
+[data-theme="dark"] .care-process-section {
+  background: #0B1528;
+}
+
+.care-process-grid {
+  max-width: 1180px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.care-process-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  border-radius: 18px;
+  text-decoration: none;
+  border: 2px solid #93C5FD;
+  background: linear-gradient(155deg, #FFFFFF 0%, #EFF6FF 100%);
+  box-shadow: 0 6px 18px rgba(30, 58, 138, 0.08);
+  transition: transform 150ms ease, box-shadow 150ms ease;
+}
+
+.care-process-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 24px rgba(37, 99, 235, 0.16);
+}
+
+.care-process-card.cp-tone-1 {
+  border-color: #818CF8;
+  background: linear-gradient(155deg, #FFFFFF 0%, #EEF2FF 100%);
+}
+
+.care-process-card.cp-tone-2 {
+  border-color: #38BDF8;
+  background: linear-gradient(155deg, #FFFFFF 0%, #F0F9FF 100%);
+}
+
+.care-process-card.cp-tone-3 {
+  border-color: #60A5FA;
+  background: linear-gradient(155deg, #FFFFFF 0%, #DBEAFE 100%);
+}
+
+.cp-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.cp-step-pill {
+  font-size: 11px;
+  font-weight: 900;
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+.cp-icon {
+  font-size: 20px;
+}
+
+.care-process-card h3 {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 900;
+  color: #0F172A;
+}
+
+.care-process-card p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #334155;
 }
 
 /* Dedicated Own Consultation Section Card */
 .consultation-own-section {
-  background: #F4F9FC;
+  background: #EFF6FF;
   padding-left: clamp(14px, 3vw, 28px);
   padding-right: clamp(14px, 3vw, 28px);
 }
 
 [data-theme="dark"] .consultation-own-section {
-  background: #081826;
+  background: #091529;
 }
 
 .consultation-own-card-wrap {
@@ -16926,10 +17049,52 @@ body {
 .hdc-wa-sent-done {
   font-size: 13px;
   font-weight: 800;
-  color: #065F46;
-  background: #D1FAE5;
+  color: #1E40AF;
+  background: #DBEAFE;
   border-radius: 999px;
   padding: 9px 14px;
+}
+
+/* Treatments Bento Cards (Distinct Borders + 3-Col Desktop, 1-Col Mobile) */
+.treatment-grid.treatment-grid-compact {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 14px !important;
+}
+
+.treatment-card.treatment-card-compact {
+  border: 2px solid #93C5FD !important;
+  box-shadow: 0 6px 18px rgba(30, 58, 138, 0.08) !important;
+}
+
+.treatment-card.treatment-card-compact.tc-tone-1 {
+  background: linear-gradient(155deg, #F0F9FF 0%, #FFFFFF 100%) !important;
+  border-color: #38BDF8 !important;
+}
+
+.treatment-card.treatment-card-compact.tc-tone-2 {
+  background: linear-gradient(155deg, #EEF2FF 0%, #FFFFFF 100%) !important;
+  border-color: #818CF8 !important;
+}
+
+/* Distinct Noticeable Borders & Color Accents on Doctor & Patient Portal Boxes */
+.mobile-app-grid-6 .mobile-app-card,
+.mobile-patient-card,
+.waiting-card,
+.overview-grid .grid-box,
+.stat-card {
+  border: 2px solid #93C5FD !important;
+  background: linear-gradient(160deg, #FFFFFF 0%, #EFF6FF 100%) !important;
+  box-shadow: 0 4px 14px rgba(30, 58, 138, 0.08) !important;
+}
+
+[data-theme="dark"] .mobile-app-grid-6 .mobile-app-card,
+[data-theme="dark"] .mobile-patient-card,
+[data-theme="dark"] .waiting-card,
+[data-theme="dark"] .overview-grid .grid-box,
+[data-theme="dark"] .stat-card {
+  border-color: #3B82F6 !important;
+  background: linear-gradient(160deg, #0F1E3A 0%, #162B52 100%) !important;
 }
 
 /* 3 Review Filter Pills Strictly on ONE Single Horizontal Row */
@@ -16968,28 +17133,57 @@ body {
   }
 
   .hero.hero-cutout-fullpage {
-    min-height: calc(100svh - 62px);
-    padding: 8px 10px 0 10px !important;
+    padding: 4px 8px 28px 8px !important;
   }
 
   .hero-showcase-full {
     grid-template-columns: 1fr !important;
-    min-height: auto;
-    align-content: start;
     justify-items: center;
     text-align: center;
     gap: 2px;
   }
 
   .hero-text-top-zone {
-    padding-top: 0 !important;
+    padding-top: 2px !important;
+  }
+
+  .hero-cutout-doctor-stage {
+    width: 100% !important;
+    max-width: 440px !important;
+    margin-top: -4px !important;
   }
 
   .hero-cutout-doctor-img {
-    height: clamp(410px, 64svh, 580px) !important;
+    width: 100% !important;
+    max-width: 420px !important;
+    height: 410px !important;
+    object-fit: cover !important;
+    object-position: center 8% !important;
   }
 
-  /* Fix Screenshot 1: Full-Screen Smooth-Scrolling Patient Profile Modal (Zero Bottom Bleed/Blur/Scroll Lock) */
+  /* Care Process (4 Steps) & Treatments (6 Boxes) & Pain Region (12 Boxes): Strictly 1 Box Per Row on Mobile */
+  .care-process-grid,
+  .treatment-grid.treatment-grid-compact,
+  .body-grid.body-grid-clean {
+    grid-template-columns: 1fr !important;
+    gap: 12px !important;
+  }
+
+  .new-body-card.body-card-visual-only,
+  .new-body-card.body-card-visual-only .card-image-box.card-image-box-full {
+    height: 196px !important;
+  }
+
+  .body-card-inline-overlay {
+    padding: 24px 14px 12px 14px !important;
+    gap: 10px !important;
+  }
+
+  .body-card-inline-overlay h3 {
+    font-size: 16px !important;
+  }
+
+  /* Fix Screenshot 1: Full-Screen Smooth-Scrolling Patient Profile Modal */
   .patient-profile-modal-overlay {
     position: fixed !important;
     inset: 0 !important;
@@ -17024,51 +17218,20 @@ body {
   .doctor-link-overlay {
     z-index: 10020 !important;
   }
-
-  /* Pain Region (12 Boxes): Strictly 1 Box Per Row on Mobile */
-  .body-grid.body-grid-clean {
-    grid-template-columns: 1fr !important;
-    gap: 12px !important;
-  }
-
-  .new-body-card.body-card-visual-only,
-  .new-body-card.body-card-visual-only .card-image-box.card-image-box-full {
-    height: 196px !important;
-  }
-
-  .body-card-inline-overlay {
-    padding: 24px 14px 12px 14px !important;
-    gap: 10px !important;
-  }
-
-  .body-card-inline-overlay h3 {
-    font-size: 16px !important;
-  }
 }
 
 /* ==========================================================================
-   V4 PATIENT PORTAL: RECEIPTS COLOUR/CONTRAST, CLEAN HOME 6-GRID & CLEAN MORE SHEET
+   V5 PATIENT PORTAL: RECEIPTS COLOUR/CONTRAST, ROYAL BLUE BANNER & CLEAN MORE SHEET
    ========================================================================== */
-.patient-portal-root .section-title-box,
-.patient-main-container .section-title-box,
-.section-title-box.receipts-hero-banner {
-  background: linear-gradient(145deg, #073B63 0%, #0B66A8 54%, #0D9488 100%) !important;
-  border-bottom: none !important;
-  justify-content: center !important;
-  text-align: center !important;
-}
-
 .section-title-box.receipts-hero-banner h2 {
   color: #FFFFFF !important;
   font-size: 20px !important;
   font-weight: 800 !important;
   margin: 0 !important;
-  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.25) !important;
 }
 
 .patient-billing-summary-banner {
-  background: linear-gradient(145deg, #073B63 0%, #0B66A8 54%, #0D9488 100%) !important;
-  border: 2px solid #5EEAD4 !important;
+  border: 2px solid #93C5FD !important;
   border-radius: 20px !important;
   padding: 18px 20px !important;
   margin-bottom: 18px !important;
@@ -17077,14 +17240,14 @@ body {
   align-items: center !important;
   flex-wrap: wrap !important;
   gap: 14px !important;
-  box-shadow: 0 10px 26px rgba(7, 59, 99, 0.22) !important;
+  box-shadow: 0 10px 26px rgba(30, 58, 138, 0.22) !important;
 }
 
 .pbs-eyebrow {
   display: block;
   font-size: 11px !important;
   font-weight: 900 !important;
-  color: #A7F3D0 !important;
+  color: #BFDBFE !important;
   letter-spacing: 0.6px;
   text-transform: uppercase;
 }
@@ -17115,8 +17278,8 @@ body {
 }
 
 .pbs-total-card {
-  background: linear-gradient(135deg, #FFFFFF 0%, #ECFDF5 100%) !important;
-  border: 2px solid #5EEAD4 !important;
+  background: #FFFFFF !important;
+  border: 2px solid #93C5FD !important;
   border-radius: 16px !important;
   padding: 10px 18px !important;
   min-width: 145px;
@@ -17128,7 +17291,7 @@ body {
   display: block;
   font-size: 10.5px !important;
   font-weight: 900 !important;
-  color: #0B66A8 !important;
+  color: #1D4ED8 !important;
   letter-spacing: 0.6px;
 }
 
@@ -17136,16 +17299,16 @@ body {
   display: block;
   font-size: 24px !important;
   font-weight: 900 !important;
-  color: #047857 !important;
+  color: #1E3A8A !important;
   margin-top: 2px;
 }
 
 .receipt-summary-card.receipt-card-vibrant {
-  background: linear-gradient(160deg, #FFFFFF 0%, #F0F9FF 52%, #ECFDF5 100%) !important;
-  border: 2px solid #0D9488 !important;
+  background: linear-gradient(160deg, #FFFFFF 0%, #EFF6FF 100%) !important;
+  border: 2px solid #3B82F6 !important;
   border-radius: 20px !important;
   padding: 18px !important;
-  box-shadow: 0 8px 24px rgba(11, 102, 168, 0.12) !important;
+  box-shadow: 0 8px 24px rgba(30, 58, 138, 0.12) !important;
 }
 
 .receipt-card-vibrant .receipt-badge {
@@ -17155,25 +17318,25 @@ body {
 }
 
 .receipt-card-vibrant .receipt-badge.is-official {
-  background: linear-gradient(135deg, #0B5D9E 0%, #0D9488 100%) !important;
+  background: linear-gradient(135deg, #1E3A8A 0%, #2563EB 100%) !important;
   color: #FFFFFF !important;
   border: none !important;
 }
 
 .receipt-card-vibrant .receipt-badge.is-package {
-  background: #E0F2FE !important;
-  color: #075985 !important;
-  border: 1px solid #7DD3FC !important;
+  background: #DBEAFE !important;
+  color: #1E40AF !important;
+  border: 1.5px solid #93C5FD !important;
 }
 
 .receipt-card-vibrant .receipt-no {
   font-weight: 900 !important;
-  color: #073B63 !important;
+  color: #1E3A8A !important;
 }
 
 .receipt-price-box {
-  background: linear-gradient(135deg, #F0F9FF 0%, #ECFDF5 100%) !important;
-  border: 1.5px solid #99F6E4 !important;
+  background: linear-gradient(135deg, #EFF6FF 0%, #DBEAFE 100%) !important;
+  border: 2px solid #93C5FD !important;
   border-radius: 14px !important;
   padding: 14px !important;
   text-align: center !important;
@@ -17181,29 +17344,29 @@ body {
 }
 
 .receipt-price-box .currency {
-  color: #0B66A8 !important;
+  color: #2563EB !important;
   font-size: 24px !important;
   font-weight: 800 !important;
 }
 
 .receipt-price-box .amount {
-  color: #065F46 !important;
+  color: #1E3A8A !important;
   font-size: 34px !important;
   font-weight: 900 !important;
 }
 
 .receipt-price-box .payment-mode.is-verified {
-  color: #0F766E !important;
+  color: #1D4ED8 !important;
   font-weight: 800 !important;
 }
 
 .receipt-price-box .payment-mode.is-package {
-  color: #0369A1 !important;
+  color: #1E40AF !important;
   font-weight: 800 !important;
 }
 
 .receipt-card-vibrant .patient-primary-btn {
-  background: linear-gradient(135deg, #0B5D9E 0%, #0D9488 100%) !important;
+  background: linear-gradient(135deg, #1E3A8A 0%, #2563EB 100%) !important;
   color: #FFFFFF !important;
   border: none !important;
 }
@@ -17211,7 +17374,7 @@ body {
 /* Crisp Patient More Sheet Styling */
 .app-more-sheet.app-more-sheet-clean {
   background: #FFFFFF !important;
-  border-top: 3px solid #0D9488 !important;
+  border-top: 3px solid #2563EB !important;
   border-radius: 26px 26px 0 0 !important;
   padding: 12px 16px 24px 16px !important;
 }
@@ -17221,7 +17384,7 @@ body {
 }
 
 .more-sheet-head-clean h3 {
-  color: #073B63 !important;
+  color: #1E3A8A !important;
   font-weight: 900 !important;
 }
 
@@ -17230,16 +17393,16 @@ body {
 }
 
 .app-more-sheet-clean .more-sheet-item {
-  border: 1.5px solid #DCEAF6 !important;
+  border: 2px solid #BFDBFE !important;
   border-radius: 14px !important;
   padding: 13px 14px !important;
   margin-bottom: 8px !important;
-  background: linear-gradient(135deg, #FFFFFF 0%, #F8FBFF 100%) !important;
+  background: linear-gradient(135deg, #FFFFFF 0%, #EFF6FF 100%) !important;
 }
 
 [data-theme="dark"] .app-more-sheet-clean .more-sheet-item {
   background: #11253B !important;
-  border-color: #1E3A5F !important;
+  border-color: #3B82F6 !important;
 }
 
 .app-more-sheet-clean .more-sheet-item strong {
@@ -17255,32 +17418,25 @@ body {
   margin-top: 6px !important;
 }
 
-/* Crisp Compact Blue-Green Scroll Consultation Popup Card */
+/* Crisp Compact Royal Blue Scroll Consultation Popup Card */
 .auto-enquiry-overlay {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
-  background: rgba(7, 36, 58, 0.68) !important;
+  background: rgba(11, 27, 59, 0.72) !important;
 }
 
 .auto-enquiry-card {
-  border-top: 5px solid #0D9488 !important;
+  border-top: 5px solid #2563EB !important;
   border-radius: 24px !important;
   padding: 20px 18px !important;
   max-width: 410px !important;
 }
 
 .auto-enquiry-badge {
-  background: linear-gradient(135deg, #0B5D9E 0%, #0D9488 100%) !important;
+  background: linear-gradient(135deg, #1E3A8A 0%, #2563EB 100%) !important;
   color: #FFFFFF !important;
 }
 
-.auto-enquiry-submit-btn {
-  background: linear-gradient(135deg, #0B5D9E 0%, #0D9488 100%) !important;
-  color: #FFFFFF !important;
-  border-radius: 999px !important;
-  font-weight: 800 !important;
-  min-height: 46px !important;
-}
 
 
 

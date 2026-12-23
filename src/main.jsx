@@ -77,30 +77,16 @@ const treatments = [
     "Specialized"
   ],
   [
-    "neuro",
-    "Neuro Rehabilitation",
-    "Parkinson's, ataxia, balance retraining, multiple sclerosis, and motor pathway re-education.",
-    "/stroke.jpg",
-    "Clinical"
-  ],
-  [
     "paralysis",
-    "Paralysis Rehabilitation",
-    "Neuro-muscular stimulation, gait retraining, functional independence, and muscle activation.",
+    "Neuro & Paralysis Rehab",
+    "Stroke & hemiplegia recovery, Parkinson's, ataxia, spasticity control, balance retraining, and functional mobility.",
     "/stroke.jpg",
-    "High Priority"
-  ],
-  [
-    "stroke",
-    "Stroke Recovery",
-    "Post-stroke hemiplegia recovery, spasticity control, upper/lower limb coordination, and mobility restoration.",
-    "https://images.unsplash.com/photo-1584515933487-779824d29309?auto=format&fit=crop&w=1000&q=80",
-    "Specialized"
+    "Neuro Care"
   ],
   [
     "child",
     "CP (Child) Therapy",
-    "Cerebral palsy neuro-developmental therapy, pediatric motor milestone training, and pediatric posture support.",
+    "Cerebral palsy neuro-developmental therapy, pediatric motor milestone training, and posture support.",
     "/cp-child.png",
     "Pediatric"
   ],
@@ -446,10 +432,10 @@ function Hero() {
       <div className="hero-inner hero-inner-2026 hero-inner-showcase-only">
         <div className="hero-copy hero-copy-2026 hero-showcase-minimal hero-showcase-full">
           <div className="hero-text-top-zone">
-            <h1 className="hero-headline hero-headline-2026">
-              Manage Your<br />
-              Pain &amp; Recovery<br />
-              with <span className="hero-headline-blue">Ease</span>
+            <h1 className="hero-headline hero-headline-2026 hero-slogan-title">
+              Move Better.<br />
+              Feel Better.<br />
+              <span className="hero-headline-blue">Live Better.</span>
               <svg className="hero-ecg-pulse" viewBox="0 0 88 28" aria-hidden="true">
                 <path d="M2 15h18l5-9 6 19 6-22 6 17 5-5h38" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
@@ -475,6 +461,60 @@ function Hero() {
             </a>
           </div>
         </div>
+      </div>
+    </section>
+  );
+}
+
+function CareProcess() {
+  const steps = [
+    {
+      num: "01",
+      icon: "🩺",
+      title: "First Consultation (FREE)",
+      desc: "Meet Dr. Satyam & share your pain history, symptoms & old medical reports.",
+      href: "#consultation"
+    },
+    {
+      num: "02",
+      icon: "🎯",
+      title: "Find Exact Pain Area",
+      desc: "Pinpoint the exact root cause across spine, nerve, cervical, knee or joint.",
+      href: "#body-map"
+    },
+    {
+      num: "03",
+      icon: "📋",
+      title: "Start Clinical Assessment",
+      desc: "Hands-on posture, movement screen & orthopedic/neurological testing.",
+      href: "#consultation"
+    },
+    {
+      num: "04",
+      icon: "⚡",
+      title: "Targeted Therapy & Recovery",
+      desc: "Personalized daily sessions with tracked healing & official digital receipts.",
+      href: "#treatments"
+    }
+  ];
+
+  return (
+    <section id="care-process" className="section care-process-section">
+      <div className="section-heading center">
+        <p className="eyebrow">HOW YOUR RECOVERY STARTS</p>
+        <h2>First Consult to Complete Assessment</h2>
+      </div>
+      <div className="care-process-grid">
+        {steps.map((s, idx) => (
+          <a key={s.num} href={s.href} className={`care-process-card cp-tone-${idx % 4}`}>
+            <div className="cp-top-row">
+              <span className="cp-step-pill">Step {s.num}</span>
+              <span className="cp-icon">{s.icon}</span>
+            </div>
+            <h3>{s.title}</h3>
+            <p>{s.desc}</p>
+          </a>
+        ))}
       </div>
     </section>
   );
@@ -2046,7 +2086,7 @@ function Footer({ onOpenDoctorPortal, onOpenPatientPortal, isDark = false }) {
             <h2>DR. SATYAM VISHWAKARMA</h2>
           </div>
           <p className="footer-credentials">Consultant Physiotherapist | DPT, BPT, CCYP (BHU)</p>
-          <div style={{ display: "inline-flex", alignItems: "center", gap: "6px", background: "rgba(16, 185, 129, 0.15)", border: "1px solid rgba(16, 185, 129, 0.4)", borderRadius: "20px", padding: "4px 10px", margin: "6px 0 10px", color: "#34d399", fontSize: "11.5px", fontWeight: "800" }}>
+          <div style={{ display: "inline-flex", alignItems: "center", gap: "6px", background: "rgba(255, 255, 255, 0.16)", border: "1.5px solid rgba(255, 255, 255, 0.42)", borderRadius: "20px", padding: "4px 10px", margin: "6px 0 10px", color: "#FFFFFF", fontSize: "11.5px", fontWeight: "800" }}>
             <span>⭐</span>
             <span>7+ Years Clinical Excellence</span>
           </div>
@@ -2059,7 +2099,7 @@ function Footer({ onOpenDoctorPortal, onOpenPatientPortal, isDark = false }) {
           >
             📍 {clinicLoc.address || clinicAddress} ↗
           </a>
-          <div style={{ fontSize: "11px", color: "#34d399", fontWeight: "700", marginTop: "3px" }}>
+          <div style={{ fontSize: "11.5px", color: "#BFDBFE", fontWeight: "700", marginTop: "3px" }}>
             👆 Click address above to open and see exact location on Google Maps
           </div>
 
@@ -2167,7 +2207,7 @@ function Footer({ onOpenDoctorPortal, onOpenPatientPortal, isDark = false }) {
           >
             ↗ Open in Google Maps
           </a>
-          <div style={{ fontSize: "11px", color: "#34d399", fontWeight: "700", marginTop: "4px" }}>
+          <div style={{ fontSize: "11.5px", color: "#BFDBFE", fontWeight: "700", marginTop: "4px" }}>
             👆 Click to open and see exact location on Google Maps
           </div>
         </div>
@@ -2848,6 +2888,7 @@ function App() {
       />
       <main>
         <Hero />
+        <CareProcess />
         <Treatments />
         <BodyMap />
         <ClinicBookingSection />

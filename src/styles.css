@@ -16824,13 +16824,13 @@ body {
   border: 2px solid #0D9488 !important;
 }
 
-/* Full Front-Page Transparent Doctor Cutout Hero (Zero Blur, Zero Card Frame) */
+/* Full Front-Page Transparent Doctor Cutout Hero (Large & Top-Aligned, Zero Blur) */
 .hero.hero-cutout-fullpage {
-  background: linear-gradient(165deg, #FFFFFF 0%, #EFF8FB 52%, #E6F6F4 100%) !important;
+  background: linear-gradient(155deg, #E8F4FA 0%, #FFFFFF 46%, #DCF7F2 100%) !important;
   min-height: calc(100svh - 68px);
   display: flex;
-  align-items: stretch;
-  padding: clamp(16px, 2.8vw, 32px) clamp(14px, 3vw, 28px) 0 !important;
+  align-items: flex-start;
+  padding: clamp(10px, 2vw, 22px) clamp(14px, 3vw, 28px) 0 !important;
   overflow: hidden;
 }
 
@@ -16847,16 +16847,17 @@ body {
 
 .hero-showcase-full {
   display: grid !important;
-  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
-  align-items: center;
-  min-height: calc(100svh - 92px);
-  gap: 16px;
+  grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.12fr);
+  align-items: start;
+  min-height: calc(100svh - 82px);
+  gap: 12px;
 }
 
 .hero-text-top-zone {
   display: flex;
   flex-direction: column;
   justify-content: center;
+  padding-top: clamp(6px, 2vw, 28px);
   z-index: 3;
 }
 
@@ -16874,22 +16875,21 @@ body {
 .hero-cutout-doctor-stage {
   position: relative;
   width: 100%;
-  max-width: 540px;
-  height: 100%;
+  max-width: 600px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: flex-start;
 }
 
 .hero-cutout-doctor-img {
-  width: auto !important;
-  max-width: 100% !important;
-  height: clamp(380px, 68vh, 660px) !important;
+  width: 100% !important;
+  max-width: 580px !important;
+  height: clamp(460px, 76vh, 720px) !important;
   max-height: none !important;
   object-fit: contain !important;
-  object-position: bottom center !important;
+  object-position: top center !important;
   mask-image: none !important;
   -webkit-mask-image: none !important;
   filter: drop-shadow(0 18px 34px rgba(7, 59, 99, 0.18));
@@ -16969,19 +16969,60 @@ body {
 
   .hero.hero-cutout-fullpage {
     min-height: calc(100svh - 62px);
-    padding: 14px 14px 0 14px !important;
+    padding: 8px 10px 0 10px !important;
   }
 
   .hero-showcase-full {
     grid-template-columns: 1fr !important;
-    min-height: calc(100svh - 76px);
+    min-height: auto;
+    align-content: start;
     justify-items: center;
     text-align: center;
-    gap: 4px;
+    gap: 2px;
+  }
+
+  .hero-text-top-zone {
+    padding-top: 0 !important;
   }
 
   .hero-cutout-doctor-img {
-    height: clamp(340px, 56svh, 520px) !important;
+    height: clamp(410px, 64svh, 580px) !important;
+  }
+
+  /* Fix Screenshot 1: Full-Screen Smooth-Scrolling Patient Profile Modal (Zero Bottom Bleed/Blur/Scroll Lock) */
+  .patient-profile-modal-overlay {
+    position: fixed !important;
+    inset: 0 !important;
+    z-index: 9990 !important;
+    background: #F1F5F9 !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    padding: 0 !important;
+    display: block !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    -webkit-overflow-scrolling: touch !important;
+  }
+
+  .patient-profile-modal-overlay .patient-profile-card {
+    width: 100% !important;
+    max-width: 100vw !important;
+    min-height: 100dvh !important;
+    max-height: none !important;
+    overflow: visible !important;
+    border-radius: 0 !important;
+    margin: 0 !important;
+    padding: env(safe-area-inset-top, 12px) 12px calc(32px + env(safe-area-inset-bottom, 0px)) 12px !important;
+    box-shadow: none !important;
+  }
+
+  .receipt-modal-overlay,
+  .add-visit-modal-overlay,
+  .inner-modal-overlay,
+  .doctor-inner-modal-overlay,
+  .patient-submodal-overlay,
+  .doctor-link-overlay {
+    z-index: 10020 !important;
   }
 
   /* Pain Region (12 Boxes): Strictly 1 Box Per Row on Mobile */
@@ -17212,6 +17253,33 @@ body {
   border-radius: 14px !important;
   font-weight: 800 !important;
   margin-top: 6px !important;
+}
+
+/* Crisp Compact Blue-Green Scroll Consultation Popup Card */
+.auto-enquiry-overlay {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background: rgba(7, 36, 58, 0.68) !important;
+}
+
+.auto-enquiry-card {
+  border-top: 5px solid #0D9488 !important;
+  border-radius: 24px !important;
+  padding: 20px 18px !important;
+  max-width: 410px !important;
+}
+
+.auto-enquiry-badge {
+  background: linear-gradient(135deg, #0B5D9E 0%, #0D9488 100%) !important;
+  color: #FFFFFF !important;
+}
+
+.auto-enquiry-submit-btn {
+  background: linear-gradient(135deg, #0B5D9E 0%, #0D9488 100%) !important;
+  color: #FFFFFF !important;
+  border-radius: 999px !important;
+  font-weight: 800 !important;
+  min-height: 46px !important;
 }
 
 

@@ -1,5 +1,5 @@
-// Vindhy Physio Official Service Worker (Auto-Update + Safe Network Navigation)
-const CACHE_NAME = 'vindhy-physio-v8';
+// Vindhy Physio Official Service Worker (Instant Cache Boot + Offline Full Shell Support)
+const CACHE_NAME = 'vindhy-physio-v9';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -8,8 +8,11 @@ const STATIC_ASSETS = [
   '/icon-192.png?v=6',
   '/icon-512.png?v=6',
   '/vindhy-symbol.png',
+  '/vindhy-logo.png',
+  '/vindhy-receipt-logo.png',
   '/vindhy-logo-dark.png',
-  '/vindhy-logo-light.png'
+  '/vindhy-logo-light.png',
+  '/doctor_cutout_hero.png'
 ];
 
 self.addEventListener('install', (event) => {
@@ -45,49 +48,61 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
 
   const url = event.request.url;
-  // Always bypass cache for version.json, manifests, and API calls so GitHub deploys are detected immediately
-  if (url.includes('version.json') || url.includes('/api/') || url.includes('script.google.com') || url.includes('supabase.co')) {
+  // Always keep API calls, Sheets, Supabase & version checks strictly live network-only
+  if (
+    url.includes('version.json') ||
+    url.includes('/api/') ||
+    url.includes('script.google.com') ||
+    url.includes('supabase.co')
+  ) {
     event.respondWith(
       fetch(new Request(event.request, { cache: 'no-store' }))
     );
     return;
   }
 
-  // Fast navigation load: race network against 900ms timeout & fall back to cached shell so mobile PWA opens instantly without hanging on slow wake-ups
+  // Navigation (HTML): Instant Stale-While-Revalidate (opens 0ms even offline/slow network, refreshes in background)
   if (event.request.mode === 'navigate' || (event.request.headers.get('accept') || '').includes('text/html')) {
     event.respondWith((async () => {
-      const cached = await caches.match('/index.html');
-      try {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 900);
-        const networkPromise = fetch(new Request(event.request.url, { cache: 'no-store' }), { signal: controller.signal })
-          .then((response) => {
-            clearTimeout(timer);
-            if (response && response.status === 200) {
-              const copy = response.clone();
-              caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', copy)).catch(() => {});
-            }
-            return response;
-          });
-        return await networkPromise;
-      } catch (_) {
-        if (cached) return cached;
-        return fetch(event.request).catch(() => caches.match(event.request));
+      const cache = await caches.open(CACHE_NAME);
+      const cached = await cache.match('/index.html');
+      const netFetch = fetch(new Request(event.request.url, { cache: 'no-store' }))
+        .then((response) => {
+          if (response && response.status === 200) {
+            cache.put('/index.html', response.clone()).catch(() => {});
+          }
+          return response;
+        })
+        .catch(() => null);
+
+      if (cached) {
+        event.waitUntil(netFetch);
+        return cached;
       }
+      const netResp = await netFetch;
+      return netResp || caches.match('/') || Response.error();
     })());
     return;
   }
 
-  // Network-first for assets & resources cleanly
-  event.respondWith(
-    fetch(event.request)
+  // App Bundles & Images: Cache-First / Stale-While-Revalidate for zero-delay launch & offline reliability
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    const cached = await cache.match(event.request);
+    const netFetch = fetch(event.request)
       .then((response) => {
         if (response && response.status === 200 && response.type === 'basic') {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)).catch(() => {});
+          cache.put(event.request, response.clone()).catch(() => {});
         }
         return response;
       })
-      .catch(() => caches.match(event.request))
-  );
+      .catch(() => null);
+
+    if (cached) {
+      event.waitUntil(netFetch);
+      return cached;
+    }
+    const netResp = await netFetch;
+    return netResp || Response.error();
+  })());
 });

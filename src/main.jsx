@@ -2510,34 +2510,12 @@ function AutoEnquiryModal({ isOpen, onClose }) {
               />
             </label>
 
-            <label className="auto-enquiry-field">
-              Symptoms / Note (Optional)
-              <input
-                type="text"
-                name="concern"
-                value={form.concern}
-                onChange={update}
-                placeholder="e.g. Back stiffness, pain while bending"
-              />
-            </label>
-
-            {status === "invalid" && (
-              <div className="auto-enquiry-status error">
-                Please enter full name and a valid 10-digit mobile number.
-              </div>
-            )}
-            {status === "error" && (
-              <div className="auto-enquiry-status error">
-                Failed to send online. Please call +91 9793093316 directly.
-              </div>
-            )}
-
             <button
               type="submit"
               className="auto-enquiry-submit-btn"
               disabled={status === "loading"}
             >
-              {status === "loading" ? "Submitting..." : "Confirm Consultation Booking ➔"}
+              {status === "loading" ? "Submitting..." : "Confirm Free Consultation ➔"}
             </button>
           </form>
         )}
@@ -2726,7 +2704,6 @@ function App() {
     const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
     const dismissed = sessionStorage.getItem('vindhy_download_prompt_dismissed');
 
-    let timer;
     const isPortalActive =
       window.location.hash === "#doctor" ||
       window.location.hash === "#patient" ||
@@ -2735,12 +2712,7 @@ function App() {
       showDoctorPortal ||
       showPatientPortal;
 
-    // Trigger Download App popup after user has explored the website (not immediately on first touch)
-    if (!isStandalone && !isAppInstalled && !dismissed && !isPortalActive) {
-      timer = setTimeout(() => {
-        setShowDownloadModal(true);
-      }, 12000);
-    }
+    // App download modal removed per request (only quick scroll consultation popup remains active)
 
     const checkHash = () => {
       const hash = window.location.hash;
@@ -2761,7 +2733,6 @@ function App() {
     window.addEventListener("hashchange", checkHash);
 
     return () => {
-      if (timer) clearTimeout(timer);
       window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
       window.removeEventListener("appinstalled", handleAppInstalled);
       window.removeEventListener("resize", handleResize);
@@ -2769,12 +2740,7 @@ function App() {
     };
   }, [isMobileDevice, isAppInstalled, showDoctorPortal, showPatientPortal]);
 
-  // Automatic Enquiry Pop-up Form after 5 seconds of exploring
-  // Constraints:
-  // 1. Never show for phone app (only for website)
-  // 2. Never show if user already has an account or is a doctor
-  // 3. Never show if currently inside Doctor Portal or Patient Portal
-  // 4. Appear ONLY ONCE EVER for new visitors on website (never again after app/browser is closed & reopened)
+  // Automatic Quick Consultation Form Pop-up on First Scroll (only once per visitor session)
   useEffect(() => {
     const isStandalone = typeof window !== "undefined" && (
       window.matchMedia("(display-mode: standalone)").matches ||
@@ -2795,7 +2761,7 @@ function App() {
     let triggered = false;
     const handleScroll = () => {
       if (triggered || isReviewDeepLinkUrl()) return;
-      if (window.scrollY > 280) {
+      if (window.scrollY > 140) {
         triggered = true;
         setShowAutoEnquiry(true);
         window.removeEventListener("scroll", handleScroll);
@@ -2824,31 +2790,25 @@ function App() {
   );
   const canShowDownloadBtn = isTabletOrPhone && !isAppInstalled && !showDoctorPortal && !showPatientPortal;
 
-  // Show centered clinic logo briefly (~0.35s) with zero black screen and open directly
+  // Dismiss splash immediately when React mounts (no artificial delay on cached open)
   useEffect(() => {
-    const bootAt = (typeof window !== "undefined" && window.__VINDHY_BOOT_AT__) || Date.now();
-    const minDisplayMs = 350;
-    const elapsed = Date.now() - bootAt;
-    const waitMs = Math.max(60, minDisplayMs - elapsed);
-
     let removeTimer;
     const fadeTimer = setTimeout(() => {
       const splashEl = document.getElementById("vindhy-boot-splash");
       if (splashEl) {
         splashEl.classList.add("is-fading");
-        // Update theme-color smoothly once app is ready
         try {
           const metaColor = document.querySelector('meta[name="theme-color"]');
           if (metaColor) {
             const isDarkResolved = document.documentElement.getAttribute("data-theme") === "dark";
-            metaColor.setAttribute("content", isDarkResolved ? "#0B1F2A" : "#041B2B");
+            metaColor.setAttribute("content", isDarkResolved ? "#0B1F2A" : "#073B63");
           }
         } catch (_) {}
         removeTimer = setTimeout(() => {
           if (splashEl.parentNode) splashEl.parentNode.removeChild(splashEl);
-        }, 240);
+        }, 180);
       }
-    }, waitMs);
+    }, 30);
 
     return () => {
       clearTimeout(fadeTimer);
@@ -2904,13 +2864,6 @@ function App() {
       <AutoEnquiryModal
         isOpen={showAutoEnquiry && !showDoctorPortal && !showPatientPortal}
         onClose={handleCloseAutoEnquiry}
-      />
-
-      <AppDownloadModal
-        isOpen={showDownloadModal && !showDoctorPortal && !showPatientPortal}
-        onClose={handleDismissDownload}
-        deferredPrompt={deferredPrompt}
-        onInstalled={() => setIsAppInstalled(true)}
       />
 
       {/* Doctor Portal Modal / View */}

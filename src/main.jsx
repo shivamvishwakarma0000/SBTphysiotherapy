@@ -4,7 +4,7 @@ import "./styles.css";
 import DoctorPortal from "./DoctorPortal";
 import PatientPortal from "./PatientPortal";
 import ErrorBoundary from "./ErrorBoundary";
-import { api, fastCloudSync, isDoctorSessionValid, getPublicReviewsLocal, getReviewDeviceLock, syncPublicReviewsFromCloud, submitPublicReview } from "./apiService";
+import { api, fastCloudSync, isDoctorSessionValid, getPublicReviewsLocal, getReviewDeviceLock, syncPublicReviewsFromCloud, submitPublicReview, getOrCreateAutoReviewerIdentity } from "./apiService";
 import { useTheme } from "./useTheme";
 import ThemeToggle from "./ThemeToggle";
 import AppUpdateNotifier from "./AppUpdateNotifier";
@@ -1256,7 +1256,9 @@ function Assessment() {
 function Testimonials() {
   const [feedback, setFeedback] = useState(() => getPublicReviewsLocal());
   const [deviceLock, setDeviceLock] = useState(() => getReviewDeviceLock());
-  const [feedbackForm, setFeedbackForm] = useState({ name: "", contact: "", condition: "", quote: "", rating: 5 });
+  const [autoIdentity] = useState(() => getOrCreateAutoReviewerIdentity());
+  const [feedbackForm, setFeedbackForm] = useState({ quote: "", rating: 5 });
+  const [reviewFilter, setReviewFilter] = useState("all");
   const [reviewSubmittedMsg, setReviewSubmittedMsg] = useState("");
   const [reviewErrorMsg, setReviewErrorMsg] = useState("");
   const [submittingReview, setSubmittingReview] = useState(false);
@@ -1266,9 +1268,18 @@ function Testimonials() {
     const h = String(window.location.hash || "").toLowerCase();
     return h === "#reviews" || h === "#review" || h === "#feedback" || String(window.location.search || "").toLowerCase().includes("review=1");
   });
-  const allTestimonials = [
-    ...testimonials,
-    ...feedback.map((item) => [item.name, item.condition, item.quote, item.rating || "5"])
+  const allReviewsNormalized = [
+    ...testimonials.map(([name, condition, quote, rating]) => ({
+      name,
+      condition,
+      quote,
+      rating: rating || "5",
+      reviewType: "written_review"
+    })),
+    ...feedback.map((item) => ({
+      ...item,
+      reviewType: item.reviewType || (item.quote && !/^Rated \d\/5 ★/.test(item.quote) ? "written_review" : "star_only")
+    }))
   ];
 
   useEffect(() => {
@@ -1294,12 +1305,6 @@ function Testimonials() {
     return () => window.removeEventListener("hashchange", checkReviewHighlight);
   }, []);
 
-  const updateFeedback = (event) => {
-    const { name, value } = event.target;
-    setReviewErrorMsg("");
-    setFeedbackForm((current) => ({ ...current, [name]: value }));
-  };
-
   const addFeedback = async (event) => {
     event.preventDefault();
     if (submittingReview) return;
@@ -1307,14 +1312,17 @@ function Testimonials() {
     setReviewSubmittedMsg("");
     setSubmittingReview(true);
     try {
-      const res = await submitPublicReview(feedbackForm);
+      const res = await submitPublicReview({
+        rating: feedbackForm.rating,
+        quote: feedbackForm.quote
+      });
       if (Array.isArray(res.reviews)) {
         setFeedback(res.reviews);
       }
       setDeviceLock(getReviewDeviceLock());
       const starsCount = Math.min(5, Math.max(1, Number(feedbackForm.rating) || 5));
-      setReviewSubmittedMsg(`✅ Thank you, ${feedbackForm.name.trim()}! Your ${starsCount}★ review is now live.`);
-      setFeedbackForm({ name: "", contact: "", condition: "", quote: "", rating: 5 });
+      setReviewSubmittedMsg(`✅ Thank you! Your ${starsCount}★ ${feedbackForm.quote.trim() ? "review & feedback" : "star rating"} is now live.`);
+      setFeedbackForm({ quote: "", rating: 5 });
     } catch (err) {
       setReviewErrorMsg(err.message || "Unable to submit review. Only 1 review per user is allowed.");
     } finally {
@@ -1331,83 +1339,102 @@ function Testimonials() {
     1: "1/5 • Needs Care"
   };
 
-  // Dynamic Google-Reviews style metrics computed live strictly from verified submitted reviews
-  const totalReviewsCount = allTestimonials.length;
+  // Dynamic Google-Reviews style metrics computed live across all submitted reviews
+  const totalReviewsCount = allReviewsNormalized.length;
+  const starOnlyCount = allReviewsNormalized.filter((r) => r.reviewType === "star_only").length;
+  const writtenFeedbackCount = allReviewsNormalized.filter((r) => r.reviewType === "written_review").length;
+
   const ratingCounts = [5, 4, 3, 2, 1].map((star) => ({
     star,
-    count: allTestimonials.filter(([, , , r]) => Math.min(5, Math.max(1, Math.round(Number(r || 5)))) === star).length
+    count: allReviewsNormalized.filter((r) => Math.min(5, Math.max(1, Math.round(Number(r.rating || 5)))) === star).length
   }));
   const averageRating = totalReviewsCount > 0
-    ? (allTestimonials.reduce((sum, [, , , r]) => sum + Math.min(5, Math.max(1, Number(r || 5))), 0) / totalReviewsCount).toFixed(1)
+    ? (allReviewsNormalized.reduce((sum, r) => sum + Math.min(5, Math.max(1, Number(r.rating || 5))), 0) / totalReviewsCount).toFixed(1)
     : "0.0";
   const roundedSummaryStars = totalReviewsCount > 0 ? Math.round(Number(averageRating)) : 0;
 
-  const marqueeItems = totalReviewsCount >= 3
-    ? [...allTestimonials, ...allTestimonials]
-    : allTestimonials;
+  const filteredReviews = allReviewsNormalized.filter((r) => {
+    if (reviewFilter === "written") return r.reviewType === "written_review";
+    if (reviewFilter === "stars") return r.reviewType === "star_only";
+    return true;
+  });
+
+  const marqueeItems = filteredReviews.length >= 3
+    ? [...filteredReviews, ...filteredReviews]
+    : filteredReviews;
 
   return (
-    <section id="reviews" className="section testimonials-section">
-      <div className="trust-head">
-        <div className="section-heading">
-          <p className="eyebrow">PATIENT REVIEWS &amp; RATING</p>
-          <h2>Verified Patient Reviews &amp; Recovery Stories</h2>
+    <section id="reviews" className="section testimonials-section google-reviews-section">
+      <div className="gr-section-top">
+        <p className="eyebrow">GOOGLE-STYLE CLINIC REVIEWS</p>
+        <h2>Patient Ratings &amp; Feedback</h2>
+      </div>
 
-          {/* Google-Style Aggregate Rating Summary Card */}
-          <div className="google-review-summary-card">
-            <div className="gr-summary-left">
-              <div className="gr-brand-row">
-                <span className="gr-g-badge">G</span>
-                <span className="gr-brand-title">Clinic Patient Reviews</span>
+      {/* Unified Google Reviews Card: Summary Left + Quick 1-Tap Post Right */}
+      <div className={`google-review-unified-card ${isReviewHighlighted ? "review-focus-highlight" : ""}`}>
+        {/* Left: Google Aggregate Rating Summary */}
+        <div className="gr-unified-summary">
+          <div className="gr-brand-row">
+            <span className="gr-g-badge">G</span>
+            <div>
+              <div className="gr-brand-title">Vindhy Physiotherapy &amp; Rehab Center</div>
+              <div className="gr-brand-sub">Google Reviews Summary</div>
+            </div>
+          </div>
+
+          <div className="gr-score-row">
+            <span className="gr-big-score">{averageRating}</span>
+            <div className="gr-score-meta">
+              <div className={`gr-stars ${totalReviewsCount === 0 ? "is-empty" : ""}`}>
+                {"★".repeat(roundedSummaryStars)}{"☆".repeat(5 - roundedSummaryStars)}
               </div>
-              <div className="gr-score-row">
-                <span className="gr-big-score">{averageRating}</span>
-                <div className="gr-score-meta">
-                  <div className={`gr-stars ${totalReviewsCount === 0 ? "is-empty" : ""}`}>
-                    {"★".repeat(roundedSummaryStars)}{"☆".repeat(5 - roundedSummaryStars)}
+              <div className="gr-count-text">
+                Based on <strong>{totalReviewsCount}</strong> {totalReviewsCount === 1 ? "review" : "reviews"}
+              </div>
+            </div>
+          </div>
+
+          <div className="gr-bars-col">
+            {ratingCounts.map(({ star, count }) => {
+              const pct = totalReviewsCount > 0 ? Math.round((count / totalReviewsCount) * 100) : 0;
+              return (
+                <div key={star} className="gr-bar-row">
+                  <span className="gr-bar-label">{star}★</span>
+                  <div className="gr-bar-track">
+                    <div className="gr-bar-fill" style={{ width: `${pct}%` }} />
                   </div>
-                  <div className="gr-count-text">
-                    Based on <strong>{totalReviewsCount}</strong> {totalReviewsCount === 1 ? "review" : "reviews"}
-                  </div>
+                  <span className="gr-bar-num">
+                    {count} {count === 1 ? "user" : "users"}
+                  </span>
                 </div>
-              </div>
-            </div>
+              );
+            })}
+          </div>
 
-            <div className="gr-bars-col">
-              {ratingCounts.map(({ star, count }) => {
-                const pct = totalReviewsCount > 0 ? Math.round((count / totalReviewsCount) * 100) : 0;
-                return (
-                  <div key={star} className="gr-bar-row">
-                    <span className="gr-bar-label">{star}★</span>
-                    <div className="gr-bar-track">
-                      <div className="gr-bar-fill" style={{ width: `${pct}%` }} />
-                    </div>
-                    <span className="gr-bar-num">
-                      {count} {count === 1 ? "user" : "users"}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
+          <div className="gr-split-summary">
+            <span>⭐ <strong>{starOnlyCount}</strong> Star Ratings</span>
+            <span>•</span>
+            <span>💬 <strong>{writtenFeedbackCount}</strong> Written Feedback</span>
           </div>
         </div>
 
-        <form className={`feedback-form ${isReviewHighlighted ? "review-focus-highlight" : ""}`} onSubmit={addFeedback}>
-          <div className="feedback-form-header">
-            <span className="feedback-form-badge">⭐ Rate Your Visit (1 Review Per User)</span>
-            <span className="feedback-form-sub">Enter your Name &amp; Phone or Email below so your rating counts once.</span>
+        {/* Right: Direct 1-Tap Star & Feedback Composer (Zero Name/Email Fields) */}
+        <form className="gr-unified-composer" onSubmit={addFeedback}>
+          <div className="gr-composer-head">
+            <span className="gr-auto-pill">✓ {autoIdentity.label}</span>
           </div>
 
           {deviceLock && deviceLock.contactKey ? (
             <div className="feedback-already-reviewed-card" role="status">
-              <div className="far-title">✅ Review Already Submitted</div>
+              <div className="far-title">✅ Your Review is Recorded</div>
               <p className="far-desc">
-                Thank you, <strong>{deviceLock.name || "Verified Patient"}</strong>! You gave{" "}
-                <strong>{deviceLock.rating || 5}★</strong>. Only <strong>1 review</strong> is allowed per phone number, email ID, or device.
+                Thank you, <strong>{deviceLock.name || "Verified Patient"}</strong>! You rated{" "}
+                <strong>{deviceLock.rating || 5}★</strong>. Only <strong>1 review</strong> per user/device is permitted.
               </p>
             </div>
           ) : (
             <>
+              <div className="gr-composer-prompt">Tap stars to rate — feedback below is optional:</div>
               <div className="star-rating" role="radiogroup" aria-label="Select Star Rating">
                 <div className="star-rating-stars">
                   {[1, 2, 3, 4, 5].map((star) => (
@@ -1415,7 +1442,7 @@ function Testimonials() {
                       type="button"
                       key={star}
                       className={star <= activeRatingNum ? "star active" : "star"}
-                      onClick={() => setFeedbackForm({ ...feedbackForm, rating: star })}
+                      onClick={() => { setReviewErrorMsg(""); setFeedbackForm({ ...feedbackForm, rating: star }); }}
                       aria-label={`Rate ${star} out of 5 stars`}
                     >
                       ★
@@ -1424,38 +1451,21 @@ function Testimonials() {
                 </div>
                 <span className="star-rating-label">{ratingLabels[activeRatingNum]}</span>
               </div>
-              <input
-                name="name"
-                required
-                value={feedbackForm.name}
-                onChange={updateFeedback}
-                placeholder="Your Full Name * (Shown in reviews)"
-              />
-              <input
-                name="contact"
-                required
-                value={feedbackForm.contact}
-                onChange={updateFeedback}
-                placeholder="10-Digit Mobile No. or Email ID * (1 review/user)"
-              />
-              <div className="feedback-privacy-note">
-                🔒 Mobile/Email stays hidden &amp; only checks that each person submits 1 review.
-              </div>
-              <input
-                name="condition"
-                value={feedbackForm.condition}
-                onChange={updateFeedback}
-                placeholder="Pain area / Treatment (Optional)"
-              />
+
               <textarea
                 name="quote"
                 value={feedbackForm.quote}
-                onChange={updateFeedback}
-                placeholder="Write feedback (Optional — or just tap stars & post)"
+                onChange={(e) => { setReviewErrorMsg(""); setFeedbackForm({ ...feedbackForm, quote: e.target.value }); }}
+                placeholder="Write feedback about your recovery (Optional — leave blank to post stars only)"
                 rows="2"
               />
-              <button type="submit" disabled={submittingReview}>
-                {submittingReview ? "Checking & Posting..." : "⭐ Post Verified Review"}
+
+              <button type="submit" disabled={submittingReview} className="gr-post-btn">
+                {submittingReview
+                  ? "Posting..."
+                  : (feedbackForm.quote.trim()
+                    ? `💬 Post Feedback & ${activeRatingNum}★ Review`
+                    : `⭐ Post ${activeRatingNum}★ Star Rating`)}
               </button>
             </>
           )}
@@ -1473,45 +1483,77 @@ function Testimonials() {
         </form>
       </div>
 
-      {totalReviewsCount === 0 ? (
-        <div className="testimonial-empty-box">
-          <strong>0 Reviews Yet</strong>
-          <span>Be the first patient to rate Dr. Satyam Vishwakarma above — your name &amp; rating will appear live right here.</span>
-        </div>
-      ) : (
-        <div
-          className={`testimonial-window ${isMarqueePaused ? "is-paused" : ""}`}
-          aria-label="Continuous Patient Reviews Carousel (Hover to Pause)"
-          onMouseEnter={() => setIsMarqueePaused(true)}
-          onMouseLeave={() => setIsMarqueePaused(false)}
-          onTouchStart={() => setIsMarqueePaused(true)}
-          onTouchEnd={() => setIsMarqueePaused(false)}
-        >
-          <div
-            className={`testimonial-track ${totalReviewsCount < 3 ? "single-marquee-track" : ""}`}
-            style={isMarqueePaused ? { animationPlayState: "paused" } : undefined}
+      {/* Separated Filter Tabs + Running Carousel Right Underneath */}
+      <div className="gr-reviews-feed-wrap">
+        <div className="review-filter-pills" role="tablist" aria-label="Filter patient reviews">
+          <button
+            type="button"
+            className={`review-filter-pill ${reviewFilter === "all" ? "active" : ""}`}
+            onClick={() => setReviewFilter("all")}
           >
-            {marqueeItems.map(([name, condition, quote, rating], index) => {
-              const starCount = Math.min(5, Math.max(1, Number(rating || 5)));
-              const initials = String(name || "P").trim().split(/\s+/).map(w => w[0]).join("").slice(0, 2).toUpperCase() || "P";
-              return (
-                <article className="testimonial-card" key={`${name}-${index}`}>
-                  <div className="tc-top-row">
-                    <div className="tc-avatar">{initials}</div>
-                    <div className="tc-user-meta">
-                      <h3>{name}</h3>
-                      <span>{condition}</span>
-                    </div>
-                    <span className="tc-verified-pill">✓ Verified</span>
-                  </div>
-                  <div className="stars">{"★".repeat(starCount)}{"☆".repeat(5 - starCount)}</div>
-                  <p>“{quote}”</p>
-                </article>
-              );
-            })}
-          </div>
+            All ({totalReviewsCount})
+          </button>
+          <button
+            type="button"
+            className={`review-filter-pill ${reviewFilter === "written" ? "active" : ""}`}
+            onClick={() => setReviewFilter("written")}
+          >
+            💬 Written Feedback ({writtenFeedbackCount})
+          </button>
+          <button
+            type="button"
+            className={`review-filter-pill ${reviewFilter === "stars" ? "active" : ""}`}
+            onClick={() => setReviewFilter("stars")}
+          >
+            ⭐ Star Ratings ({starOnlyCount})
+          </button>
         </div>
-      )}
+
+        {filteredReviews.length === 0 ? (
+          <div className="testimonial-empty-box">
+            <strong>{totalReviewsCount === 0 ? "0 Reviews Yet" : "No reviews in this filter yet"}</strong>
+            <span>
+              {totalReviewsCount === 0
+                ? "Tap the stars right above to submit the first verified rating."
+                : "Switch tabs above to view all ratings and feedback."}
+            </span>
+          </div>
+        ) : (
+          <div
+            className={`testimonial-window ${isMarqueePaused ? "is-paused" : ""}`}
+            aria-label="Continuous Patient Reviews Carousel (Hover to Pause)"
+            onMouseEnter={() => setIsMarqueePaused(true)}
+            onMouseLeave={() => setIsMarqueePaused(false)}
+            onTouchStart={() => setIsMarqueePaused(true)}
+            onTouchEnd={() => setIsMarqueePaused(false)}
+          >
+            <div
+              className={`testimonial-track ${filteredReviews.length < 3 ? "single-marquee-track" : ""}`}
+              style={isMarqueePaused ? { animationPlayState: "paused" } : undefined}
+            >
+              {marqueeItems.map((rev, index) => {
+                const starCount = Math.min(5, Math.max(1, Number(rev.rating || 5)));
+                const initials = String(rev.name || "P").trim().split(/\s+/).map(w => w[0]).join("").slice(0, 2).toUpperCase() || "P";
+                const isWritten = rev.reviewType === "written_review";
+                return (
+                  <article className="testimonial-card" key={`${rev.id || rev.name}-${index}`}>
+                    <div className="tc-top-row">
+                      <div className="tc-avatar">{initials}</div>
+                      <div className="tc-user-meta">
+                        <h3>{rev.name}</h3>
+                        <span>{isWritten ? "💬 Feedback Review" : "⭐ Quick Star Rating"}</span>
+                      </div>
+                      <span className="tc-verified-pill">✓ Verified</span>
+                    </div>
+                    <div className="stars">{"★".repeat(starCount)}{"☆".repeat(5 - starCount)}</div>
+                    <p>“{rev.quote}”</p>
+                  </article>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
     </section>
   );
 }

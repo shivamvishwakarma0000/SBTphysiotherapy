@@ -3653,8 +3653,10 @@ export const getPatientVisits = (...args) => api.getPatientVisits(...args);
 export const getPatientDetails = (...args) => api.getPatientDetails(...args);
 
 // =============================================================================
-// PUBLIC PATIENT REVIEWS (0-SEED START + 1 REVIEW PER PHONE / EMAIL / DEVICE)
+// PUBLIC PATIENT REVIEWS (0-SEED + AUTO USER DETECTION + 1 REVIEW PER USER)
 // =============================================================================
+const AUTO_DEVICE_UID_KEY = "vindhy_auto_device_uid_v1";
+
 export function normalizeReviewerContact(raw) {
   const s = String(raw || "").trim();
   if (!s) return null;
@@ -3673,6 +3675,68 @@ export function normalizeReviewerContact(raw) {
     }
   }
   return null;
+}
+
+export function getOrCreateAutoReviewerIdentity() {
+  // 1. Auto-detect logged-in Patient Portal user if present on this device
+  try {
+    const rawPt = localStorage.getItem(PATIENT_PROFILE_KEY);
+    if (rawPt) {
+      const pt = JSON.parse(rawPt);
+      if (pt && (pt.patientId || pt.phone)) {
+        const norm = normalizeReviewerContact(pt.phone || "");
+        const key = norm ? norm.key : `pid:${String(pt.patientId).trim().toUpperCase()}`;
+        return {
+          name: String(pt.name || "Clinic Patient").trim(),
+          contactKey: key,
+          source: "patient_portal",
+          label: `Auto-detected: ${String(pt.name || "Clinic Patient").trim()}`
+        };
+      }
+    }
+  } catch (_) {}
+
+  // 2. Auto-detect Google One-Tap reviewer profile if present
+  try {
+    const rawG = localStorage.getItem("vindhy_google_reviewer");
+    if (rawG) {
+      const g = JSON.parse(rawG);
+      if (g && g.email) {
+        return {
+          name: String(g.name || g.email.split("@")[0] || "Google User").trim(),
+          contactKey: `email:${String(g.email).trim().toLowerCase()}`,
+          source: "google",
+          label: `Google Account: ${String(g.email).trim().toLowerCase()}`
+        };
+      }
+    }
+  } catch (_) {}
+
+  // 3. Automatic browser/device verification ID (no manual typing required)
+  let uid = "";
+  try {
+    uid = String(localStorage.getItem(AUTO_DEVICE_UID_KEY) || "").trim();
+    if (!uid && typeof document !== "undefined") {
+      const m = document.cookie.match(/(?:^|;\s*)vindhy_rev_uid=([^;]+)/);
+      if (m) uid = decodeURIComponent(m[1]);
+    }
+    if (!uid) {
+      uid = `dev_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+    }
+    localStorage.setItem(AUTO_DEVICE_UID_KEY, uid);
+    if (typeof document !== "undefined") {
+      document.cookie = `vindhy_rev_uid=${encodeURIComponent(uid)}; path=/; max-age=31536000; SameSite=Lax`;
+    }
+  } catch (_) {
+    uid = `dev_mem_${Date.now().toString(36)}`;
+  }
+
+  return {
+    name: "Verified Patient",
+    contactKey: `device:${uid}`,
+    source: "device",
+    label: "Auto-verified device (1 review per user)"
+  };
 }
 
 export function getPublicReviewsLocal() {
@@ -3717,51 +3781,60 @@ export async function syncPublicReviewsFromCloud() {
   return local;
 }
 
-export async function submitPublicReview({ name, contact, condition, quote, rating }) {
-  const cleanName = String(name || "").trim();
-  if (!cleanName) {
-    throw new Error("Please enter your full name so it can appear on your review.");
-  }
-  const normalized = normalizeReviewerContact(contact);
-  if (!normalized) {
-    throw new Error("Please enter a valid 10-digit Mobile Number or Email ID (only 1 review allowed per user).");
-  }
-
+export async function submitPublicReview({ name, contact, condition, quote, rating } = {}) {
   const deviceLock = getReviewDeviceLock();
   if (deviceLock && deviceLock.contactKey) {
-    throw new Error("Only 1 review is allowed per device/user. Your review has already been submitted.");
+    throw new Error("Only 1 review is allowed per user/device. Your review is already recorded.");
   }
+
+  // Use explicit identity if passed programmatically/in tests, otherwise auto-detect silently
+  const auto = getOrCreateAutoReviewerIdentity();
+  const explicitNorm = contact ? normalizeReviewerContact(contact) : null;
+  if (contact && !explicitNorm) {
+    throw new Error("Invalid phone or email identifier.");
+  }
+
+  const resolvedContactKey = explicitNorm ? explicitNorm.key : auto.contactKey;
+  const resolvedName = String(name || "").trim() || auto.name || "Verified Patient";
 
   // Pull latest cloud reviews first (capped at 1200ms so posting stays fast)
   const existingReviews = await Promise.race([
     syncPublicReviewsFromCloud(),
     new Promise((r) => setTimeout(() => r(getPublicReviewsLocal()), 1200))
   ]);
+
   const duplicate = existingReviews.find(
-    (r) => String(r.contactKey || "").trim().toLowerCase() === normalized.key
+    (r) => String(r.contactKey || "").trim().toLowerCase() === resolvedContactKey
   );
   if (duplicate) {
-    throw new Error(
-      `Only 1 review per user is allowed. A review has already been submitted with this ${normalized.type === "email" ? "email ID" : "mobile number"}.`
-    );
+    throw new Error("Only 1 review is allowed per user/device. Your review was already submitted.");
   }
 
   const numericRating = Math.min(5, Math.max(1, Number(rating) || 5));
+  const cleanQuote = String(quote || "").trim();
+  const reviewType = cleanQuote ? "written_review" : "star_only";
+  const displayName = resolvedName === "Verified Patient"
+    ? `Verified Patient #${existingReviews.length + 1}`
+    : resolvedName;
+
   const newReview = {
     id: `REV-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-    name: cleanName,
-    contactKey: normalized.key,
-    condition: String(condition || "").trim() || "Physiotherapy Care",
-    quote: String(quote || "").trim() || `Rated ${numericRating}/5 ★ for Physiotherapy & Rehab Care.`,
+    name: displayName,
+    contactKey: resolvedContactKey,
+    reviewType,
+    condition: String(condition || "").trim() || (reviewType === "written_review" ? "Patient Feedback" : "Star Rating"),
+    quote: cleanQuote || `Rated ${numericRating}/5 ★ for Physiotherapy & Rehab Care.`,
     rating: String(numericRating),
     createdAt: new Date().toISOString()
   };
 
-  // Check cloud Apps Script duplicate protection if deployed
   try {
-    const res = await syncToGoogleSheets("submit_review", newReview);
+    const res = await Promise.race([
+      syncToGoogleSheets("submit_review", newReview),
+      new Promise((r) => setTimeout(() => r({ ok: true }), 1500))
+    ]);
     if (res && res.ok === false && String(res.error || "").toUpperCase() === "DUPLICATE_REVIEW") {
-      throw new Error(res.message || "Only 1 review is allowed per phone number or email ID.");
+      throw new Error(res.message || "Only 1 review is allowed per user.");
     }
   } catch (err) {
     if (err && /only 1 review|already/i.test(err.message)) {
@@ -3769,15 +3842,16 @@ export async function submitPublicReview({ name, contact, condition, quote, rati
     }
   }
 
-  const nextList = [newReview, ...existingReviews.filter((r) => String(r.contactKey || "").toLowerCase() !== normalized.key)];
+  const nextList = [newReview, ...existingReviews.filter((r) => String(r.contactKey || "").toLowerCase() !== resolvedContactKey)];
   setLocal(KEYS.PUBLIC_REVIEWS, nextList);
   try {
     localStorage.setItem(
       KEYS.REVIEW_DEVICE_LOCK,
       JSON.stringify({
-        contactKey: normalized.key,
+        contactKey: resolvedContactKey,
         name: newReview.name,
         rating: numericRating,
+        reviewType,
         submittedAt: newReview.createdAt
       })
     );

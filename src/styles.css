@@ -2244,6 +2244,210 @@ textarea:focus {
   scroll-margin-top: 78px;
 }
 
+.google-reviews-section {
+  padding-top: 40px;
+}
+
+.gr-section-top {
+  margin-bottom: 16px;
+}
+
+.gr-section-top h2 {
+  margin: 4px 0 0 0;
+}
+
+.google-review-unified-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: stretch;
+  background: #ffffff;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 18px;
+  padding: 20px;
+  box-shadow: 0 10px 28px rgba(8, 43, 69, 0.08);
+  transition: box-shadow 250ms ease, border-color 250ms ease;
+}
+
+.google-review-unified-card.review-focus-highlight {
+  border-color: #0ea5e9;
+  box-shadow: 0 0 0 4px rgba(14, 165, 233, 0.22), 0 18px 38px rgba(8, 120, 201, 0.16);
+}
+
+[data-theme="dark"] .google-review-unified-card {
+  background: #0f172a;
+  border-color: #334155;
+}
+
+.gr-unified-summary {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  padding-right: 16px;
+  border-right: 1px solid #e2e8f0;
+}
+
+[data-theme="dark"] .gr-unified-summary {
+  border-right-color: #1e293b;
+}
+
+.gr-brand-sub {
+  font-size: 11px;
+  font-weight: 700;
+  color: #64748b;
+}
+
+.gr-split-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 11.5px;
+  color: #475569;
+  padding-top: 8px;
+  border-top: 1px dashed #e2e8f0;
+}
+
+[data-theme="dark"] .gr-split-summary {
+  color: #cbd5e1;
+  border-top-color: #1e293b;
+}
+
+.gr-unified-composer {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+}
+
+.gr-unified-composer textarea {
+  width: 100%;
+  background: #f8fafc;
+  border: 1.5px solid #cbd5e1;
+  color: #082b45;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 14px;
+  font-family: inherit;
+  box-sizing: border-box;
+  resize: vertical;
+}
+
+.gr-unified-composer textarea:focus {
+  outline: none;
+  border-color: #0878c9;
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgba(8, 120, 201, 0.16);
+}
+
+[data-theme="dark"] .gr-unified-composer textarea {
+  background: #1e293b;
+  border-color: #334155;
+  color: #f8fafc;
+}
+
+.gr-composer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.gr-auto-pill {
+  display: inline-flex;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 800;
+  color: #065f46;
+  background: #ecfdf5;
+  border: 1px solid #86efac;
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+.gr-composer-prompt {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #334155;
+}
+
+[data-theme="dark"] .gr-composer-prompt {
+  color: #cbd5e1;
+}
+
+.gr-post-btn {
+  height: 44px;
+  background: linear-gradient(135deg, #1a73e8 0%, #0d62d0 100%);
+  color: #ffffff;
+  border: none;
+  border-radius: 10px;
+  font-weight: 800;
+  font-size: 14px;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(26, 115, 232, 0.28);
+  transition: transform 150ms ease, box-shadow 150ms ease;
+}
+
+.gr-post-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px rgba(26, 115, 232, 0.36);
+}
+
+.gr-reviews-feed-wrap {
+  margin-top: 16px;
+}
+
+.review-filter-pills {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.review-filter-pill {
+  padding: 6px 13px;
+  border-radius: 999px;
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 150ms ease;
+}
+
+[data-theme="dark"] .review-filter-pill {
+  background: #0f172a;
+  border-color: #334155;
+  color: #cbd5e1;
+}
+
+.review-filter-pill.active {
+  background: #1a73e8;
+  border-color: #1a73e8;
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(26, 115, 232, 0.24);
+}
+
+@media (max-width: 780px) {
+  .google-review-unified-card {
+    grid-template-columns: 1fr;
+    gap: 14px;
+    padding: 15px;
+  }
+  .gr-unified-summary {
+    padding-right: 0;
+    padding-bottom: 14px;
+    border-right: none;
+    border-bottom: 1px solid #e2e8f0;
+  }
+  [data-theme="dark"] .gr-unified-summary {
+    border-bottom-color: #1e293b;
+  }
+}
+
 .google-review-summary-card {
   margin-top: 16px;
   display: grid;

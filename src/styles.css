@@ -16532,7 +16532,8 @@ body {
     font-size: 16px !important;
     height: 44px;
   }
-  .hero-cutout-doctor-stage {
+  .hero-cutout-doctor-stage,
+  .hero-clean-photo-stage {
     margin: 0 auto;
   }
   .hero-showcase-minimal {
@@ -16540,6 +16541,202 @@ body {
     text-align: center;
   }
 }
+
+/* ==========================================================================
+   V3 CLEANUP: ZERO BLUR HEADER/TOP, NO EMPTY BODY CARD GAP, COLORFUL COMPACT TREATMENTS, VISIBLE REVIEW BOX
+   ========================================================================== */
+
+/* 1. Zero Blur Anywhere on Top Header & Top Hero */
+.site-header,
+.site-header *,
+.hero,
+.hero-2026,
+.header-refresh-pill,
+.header-more-pill {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.site-header {
+  background: linear-gradient(135deg, #1648C7 0%, #2E6CF6 100%) !important;
+  border-bottom: none !important;
+  box-shadow: 0 4px 16px rgba(22, 72, 199, 0.22) !important;
+}
+
+/* Restore clean bottom padding on public site now that mobile bottom dock is removed */
+@media (max-width: 768px) {
+  body:not(.portal-active) {
+    padding-bottom: 0 !important;
+  }
+  .whatsapp-floating-btn {
+    bottom: calc(18px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
+
+/* 2. Uploaded Doctor Photo Clean Display on Hero Top (Zero Box, Zero Blur) */
+.hero-clean-photo-stage {
+  position: relative;
+  width: 100%;
+  max-width: 380px;
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.hero-clean-photo-img {
+  width: 100%;
+  height: auto;
+  max-height: 400px;
+  object-fit: cover;
+  object-position: top center;
+  border-radius: 26px;
+  display: block;
+  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.14);
+}
+
+.hdc-fees-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1.5px solid #2E6CF6;
+  background: #EEF4FF;
+  color: #1D56E0;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+/* 3. Compact & Colorful Treatment Bento Cards (Reduced Scroll Height) */
+.treatment-grid.treatment-grid-compact {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 12px !important;
+}
+
+.treatment-card.treatment-card-compact {
+  padding: 14px !important;
+  border-radius: 18px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 8px !important;
+  cursor: pointer !important;
+  transition: transform 150ms ease, box-shadow 150ms ease !important;
+}
+
+.treatment-card.treatment-card-compact.tc-tone-0 {
+  background: linear-gradient(155deg, #EEF4FF 0%, #FFFFFF 100%) !important;
+  border-color: #BFDBFE !important;
+}
+
+.treatment-card.treatment-card-compact.tc-tone-1 {
+  background: linear-gradient(155deg, #ECFDF5 0%, #FFFFFF 100%) !important;
+  border-color: #A7F3D0 !important;
+}
+
+.treatment-card.treatment-card-compact.tc-tone-2 {
+  background: linear-gradient(155deg, #F0F9FF 0%, #FFFFFF 100%) !important;
+  border-color: #BAE6FD !important;
+}
+
+.treatment-card.treatment-card-compact.tc-tone-3 {
+  background: linear-gradient(155deg, #EEF2FF 0%, #FFFFFF 100%) !important;
+  border-color: #C7D2FE !important;
+}
+
+.treatment-card.treatment-card-compact h3 {
+  margin: 0 !important;
+  font-size: 14.5px !important;
+  font-weight: 800 !important;
+  color: #0F172A !important;
+  line-height: 1.25 !important;
+}
+
+.tc-compact-tap {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #2E6CF6;
+  margin-top: auto;
+}
+
+@media (max-width: 900px) {
+  .treatment-grid.treatment-grid-compact {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
+}
+
+/* 4. Fix Body Map Card Empty Second Half (Strict Height = Image Height, 2-Col Mobile) */
+.body-grid.body-grid-clean {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 12px !important;
+}
+
+.new-body-card.body-card-visual-only {
+  height: 210px !important;
+  min-height: 0 !important;
+  display: block !important;
+  padding: 0 !important;
+  background: #0F172A !important;
+}
+
+.new-body-card.body-card-visual-only .card-image-box.card-image-box-full {
+  height: 210px !important;
+  width: 100% !important;
+  flex: none !important;
+  border-bottom: none !important;
+}
+
+@media (max-width: 768px) {
+  .body-grid.body-grid-clean {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
+  .new-body-card.body-card-visual-only,
+  .new-body-card.body-card-visual-only .card-image-box.card-image-box-full {
+    height: 165px !important;
+  }
+  .body-card-inline-overlay {
+    padding: 20px 10px 10px 10px !important;
+    gap: 6px !important;
+  }
+  .body-card-inline-overlay h3 {
+    font-size: 13px !important;
+  }
+}
+
+/* 5. Make Review Text Input Box Prominent Inside Review Section Top Card */
+.gr-review-textarea-label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #1E293B;
+}
+
+[data-theme="dark"] .gr-review-textarea-label {
+  color: #E2E8F0;
+}
+
+.gr-unified-composer textarea {
+  border: 2px solid #2E6CF6 !important;
+  background: #FFFFFF !important;
+  min-height: 82px !important;
+  font-size: 15px !important;
+}
+
+/* 6. Consistent Cobalt Blue Palette on Footer (Map, Instagram, Facebook, WhatsApp Kept Intact) */
+.site-footer {
+  background: linear-gradient(155deg, #0E296B 0%, #1648C7 55%, #1D56E0 100%) !important;
+  border-top: 2px solid rgba(255, 255, 255, 0.2) !important;
+  padding-top: 32px !important;
+  padding-bottom: 24px !important;
+}
+
 
 
 

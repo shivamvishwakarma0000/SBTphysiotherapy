@@ -18,9 +18,9 @@ const navItems = [
   ["Home", "#home"],
   ["Clinical Services", "#treatments"],
   ["Body Map", "#body-map"],
-  ["Rehab Pathways", "#programs"],
-  ["Consultation", "#consultation"],
-  ["Reviews", "#reviews"]
+  ["Book Free", "#consultation"],
+  ["Reviews", "#reviews"],
+  ["Contact & Map", "#contact"]
 ];
 
 function SvgIcon({ name, size = 18, className = "" }) {
@@ -440,7 +440,7 @@ function getUpcomingClinicDays(count = 6) {
   return days;
 }
 
-function Hero({ onOpenDoctorPortal }) {
+function Hero() {
   const clinicDays = useMemo(() => getUpcomingClinicDays(6), []);
   const heroSlots = ["10:00 AM", "12:00 PM", "05:00 PM", "06:30 PM", "07:30 PM"];
   const durations = ["Less than 1 Week", "1 to 2 Weeks", "1 to 3 Months", "Chronic (3+ Months)"];
@@ -466,6 +466,43 @@ function Hero({ onOpenDoctorPortal }) {
   });
   const [quickStatus, setQuickStatus] = useState("idle"); // idle | invalid | loading | success | error
   const [submittedBooking, setSubmittedBooking] = useState(null);
+  const [showRateModal, setShowRateModal] = useState(false);
+  const [highlightBookingCard, setHighlightBookingCard] = useState(false);
+
+  const clinicRateCard = [
+    { sr: 1, service: "FIRST CONSULTATION & ASSESSMENT", charges: "FREE", isFree: true },
+    { sr: 2, service: "PHYSIOTHERAPY SESSION (Per Sitting)", charges: "₹200" },
+    { sr: 3, service: "MANUAL THERAPY", charges: "₹200" },
+    { sr: 4, service: "CUPPING THERAPY", charges: "₹400" },
+    { sr: 5, service: "ELECTROTHERAPY (IFT / TENS / MS)", charges: "₹200" },
+    { sr: 6, service: "ULTRASOUND THERAPY", charges: "₹200" },
+    { sr: 7, service: "TRACTION THERAPY", charges: "₹200" },
+    { sr: 8, service: "EXERCISE THERAPY", charges: "₹200" },
+    { sr: 9, service: "KINESIO TAPING", charges: "₹200" },
+    { sr: 10, service: "POST SURGERY REHABILITATION (Per Session)", charges: "₹200" },
+    { sr: 11, service: "HOME VISIT (Per Visit)", charges: "₹500" }
+  ];
+
+  useEffect(() => {
+    const onPrefill = (e) => {
+      if (e.detail) {
+        const match = painOptions.find((opt) => opt.toLowerCase().includes(String(e.detail).toLowerCase().split(" ")[0])) || e.detail;
+        setQuickBookForm((cur) => ({ ...cur, painArea: match }));
+      }
+      setHighlightBookingCard(true);
+      setTimeout(() => setHighlightBookingCard(false), 2000);
+    };
+    const onHighlight = () => {
+      setHighlightBookingCard(true);
+      setTimeout(() => setHighlightBookingCard(false), 2000);
+    };
+    window.addEventListener("prefill-assessment", onPrefill);
+    window.addEventListener("highlight-assessment", onHighlight);
+    return () => {
+      window.removeEventListener("prefill-assessment", onPrefill);
+      window.removeEventListener("highlight-assessment", onHighlight);
+    };
+  }, []);
 
   const handleQuickHeroSubmit = async (e) => {
     e.preventDefault();
@@ -499,7 +536,7 @@ function Hero({ onOpenDoctorPortal }) {
   return (
     <section id="home" className="hero hero-2026 hero-clean-surface">
       <div className="hero-inner hero-inner-2026">
-        {/* Left Clean Image 1 Style Doctor Showcase (No Box Around Doctor, No Extra Text Clutter) */}
+        {/* Left Clean Hero With Uploaded Clinic Photo of Dr. Satyam (Zero Blur, No Extra Boxes) */}
         <div className="hero-copy hero-copy-2026 hero-showcase-minimal">
           <h1 className="hero-headline hero-headline-2026">
             Manage Your<br />
@@ -510,11 +547,11 @@ function Hero({ onOpenDoctorPortal }) {
             </svg>
           </h1>
 
-          <div className="hero-cutout-doctor-stage">
+          <div className="hero-clean-photo-stage">
             <img
-              src="/doctor_satyam_green.png"
+              src="/doctor_hero_clean.jpg"
               alt="Dr. Satyam Vishwakarma - Chief Physiotherapist"
-              className="hero-cutout-doctor-img"
+              className="hero-clean-photo-img"
             />
             <a
               className="hero-get-started-pill hero-overlay-cta"
@@ -527,14 +564,14 @@ function Hero({ onOpenDoctorPortal }) {
           </div>
         </div>
 
-        {/* Right Cobalt Interactive In-Place Booking Card (Image 3 Look — Submits Directly Here!) */}
-        <div className="hero-visual-frame hero-visual-2026">
-          <div className="hero-doctor-cobalt-card">
+        {/* Right SINGLE Cobalt Interactive In-Place Booking Card (No Duplicate Second Form) */}
+        <div id="consultation" className="hero-visual-frame hero-visual-2026">
+          <div className={`hero-doctor-cobalt-card ${highlightBookingCard ? "review-focus-highlight" : ""}`}>
             <div className="hdc-top-bar">
               <span className="hdc-rating-pill">
                 <SvgIcon name="star" size={13} /> Dr. Satyam Vishwakarma • DPT, BPT, CCYP (BHU)
               </span>
-              <a href="#consultation" className="hdc-map-circle" title="View Clinic Map">
+              <a href="#contact" className="hdc-map-circle" title="Clinic Location & Map">
                 <SvgIcon name="pin" size={15} />
               </a>
             </div>
@@ -542,7 +579,14 @@ function Hero({ onOpenDoctorPortal }) {
             <div className="hdc-availability-sheet">
               <div className="hdc-avail-head">
                 <strong>Book Consultation (1st Visit FREE)</strong>
-                <span>₹200 Session</span>
+                <button
+                  type="button"
+                  className="hdc-fees-pill-btn"
+                  onClick={() => setShowRateModal(true)}
+                >
+                  <SvgIcon name="card" size={13} />
+                  <span>Fees (₹200)</span>
+                </button>
               </div>
 
               {quickStatus === "success" && submittedBooking ? (
@@ -657,6 +701,38 @@ function Hero({ onOpenDoctorPortal }) {
           </div>
         </div>
       </div>
+
+      {/* Clinic Treatment Fee Rate Card Popup Modal */}
+      {showRateModal && (
+        <div className="fee-rate-modal-overlay" onClick={() => setShowRateModal(false)}>
+          <div className="fee-rate-modal-card" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+            <div className="fee-rate-modal-header">
+              <div>
+                <div className="fee-rate-badge">OFFICIAL CLINIC RATE CARD</div>
+                <h3>Vindhy Physiotherapy &amp; Rehab Center</h3>
+                <p>Dr. Satyam Vishwakarma • DPT. BPT. (CCYP), (B.H.U.)</p>
+              </div>
+              <button type="button" className="fee-rate-close-btn" onClick={() => setShowRateModal(false)}>✕</button>
+            </div>
+            <div className="fee-rate-table-wrap">
+              <table className="fee-rate-table">
+                <thead>
+                  <tr><th>SR.</th><th>TREATMENT / SERVICE</th><th>CHARGES</th></tr>
+                </thead>
+                <tbody>
+                  {clinicRateCard.map((row) => (
+                    <tr key={row.sr} className={row.isFree ? "fee-row-free" : ""}>
+                      <td>{row.sr}</td>
+                      <td>{row.service}</td>
+                      <td><strong className={row.isFree ? "fee-free-tag" : ""}>{row.charges}</strong></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }
@@ -796,11 +872,18 @@ function Treatments() {
     <section id="treatments" className="section treatments-section">
       <div className="section-heading center">
         <p className="eyebrow">CLINICAL SERVICES</p>
-        <h2>Specialized rehabilitation pathways designed for rapid pain relief & lasting mobility.</h2>
+        <h2>Specialized Physiotherapy &amp; Pain Relief</h2>
       </div>
-      <div className="treatment-grid">
-        {treatments.map(([icon, title, copy, image, tag]) => (
-          <article className="treatment-card" key={title}>
+      <div className="treatment-grid treatment-grid-compact">
+        {treatments.map(([icon, title, , , tag], idx) => (
+          <article
+            className={`treatment-card treatment-card-compact tc-tone-${idx % 4}`}
+            key={title}
+            onClick={() => handleBookService(title)}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") handleBookService(title); }}
+          >
             <div className="treatment-card-header">
               <div className="treatment-icon-wrap">
                 <LineIcon type={icon} />
@@ -808,16 +891,7 @@ function Treatments() {
               <span className="card-badge">{tag}</span>
             </div>
             <h3>{title}</h3>
-            <p>{copy}</p>
-            <div className="treatment-card-footer">
-              <button
-                type="button"
-                className="treatment-action-btn"
-                onClick={() => handleBookService(title)}
-              >
-                Explore & Consult ➔
-              </button>
-            </div>
+            <span className="tc-compact-tap">Book Free Consult →</span>
           </article>
         ))}
       </div>
@@ -1750,10 +1824,10 @@ function Testimonials() {
           </div>
         </div>
 
-        {/* Right: Direct 1-Tap Star & Feedback Composer (Zero Name/Email Fields) */}
+        {/* Right: Clear Write Review & Rating Composer (Zero Name/Email Inputs) */}
         <form className="gr-unified-composer" onSubmit={addFeedback}>
           <div className="gr-composer-head">
-            <span className="gr-auto-pill">✓ {autoIdentity.label}</span>
+            <span className="gr-auto-pill">✍️ Write Your Review &amp; Rating • ✓ {autoIdentity.label}</span>
           </div>
 
           {deviceLock && deviceLock.contactKey ? (
@@ -1766,7 +1840,7 @@ function Testimonials() {
             </div>
           ) : (
             <>
-              <div className="gr-composer-prompt">Tap stars to rate — feedback below is optional:</div>
+              <div className="gr-composer-prompt">1. Tap your Star Rating:</div>
               <div className="star-rating" role="radiogroup" aria-label="Select Star Rating">
                 <div className="star-rating-stars">
                   {[1, 2, 3, 4, 5].map((star) => (
@@ -1784,13 +1858,16 @@ function Testimonials() {
                 <span className="star-rating-label">{ratingLabels[activeRatingNum]}</span>
               </div>
 
-              <textarea
-                name="quote"
-                value={feedbackForm.quote}
-                onChange={(e) => { setReviewErrorMsg(""); setFeedbackForm({ ...feedbackForm, quote: e.target.value }); }}
-                placeholder="Write feedback about your recovery (Optional — leave blank to post stars only)"
-                rows="2"
-              />
+              <label className="gr-review-textarea-label">
+                2. Enter Your Review / Recovery Feedback
+                <textarea
+                  name="quote"
+                  value={feedbackForm.quote}
+                  onChange={(e) => { setReviewErrorMsg(""); setFeedbackForm({ ...feedbackForm, quote: e.target.value }); }}
+                  placeholder="Write your review or recovery experience here... (Optional — leave blank for stars only)"
+                  rows="3"
+                />
+              </label>
 
               <button type="submit" disabled={submittingReview} className="gr-post-btn">
                 {submittingReview
@@ -2760,51 +2837,18 @@ function App() {
         themeProps={themeProps}
       />
       <main>
-        <Hero onOpenDoctorPortal={openDoctorPortal} />
-        <QuickActions />
-        <LeadConsultant />
+        <Hero />
         <Treatments />
         <BodyMap />
-        <Programs />
-        <Assessment />
         <Testimonials />
       </main>
+      <Footer
+        onOpenDoctorPortal={openDoctorPortal}
+        onOpenPatientPortal={openPatientPortal}
+        isDark={themeProps.isDark}
+      />
 
       <WhatsAppFloating />
-
-      {/* Public Mobile Bottom App Bar (Image 6 Aesthetic; crisp SVG icons; hidden inside Portals) */}
-      {!showDoctorPortal && !showPatientPortal && (
-        <nav className="public-mobile-dock" aria-label="Quick clinic navigation">
-          <a href="#home" className="pmd-item">
-            <span className="pmd-ico"><SvgIcon name="home" size={20} /></span>
-            <span>Home</span>
-          </a>
-          <a href="#treatments" className="pmd-item">
-            <span className="pmd-ico"><SvgIcon name="activity" size={20} /></span>
-            <span>Care</span>
-          </a>
-          <a
-            href="#consultation"
-            className="pmd-center-cta"
-            onClick={() => window.dispatchEvent(new CustomEvent("highlight-assessment"))}
-            title="Book Free Consultation"
-          >
-            <span className="pmd-plus">+</span>
-          </a>
-          <a href="#reviews" className="pmd-item">
-            <span className="pmd-ico"><SvgIcon name="star" size={20} /></span>
-            <span>Reviews</span>
-          </a>
-          <button
-            type="button"
-            className="pmd-item"
-            onClick={() => window.dispatchEvent(new CustomEvent("open-portal-menu"))}
-          >
-            <span className="pmd-ico"><SvgIcon name="grid" size={20} /></span>
-            <span>Portals</span>
-          </button>
-        </nav>
-      )}
 
       <AutoEnquiryModal
         isOpen={showAutoEnquiry && !showDoctorPortal && !showPatientPortal}

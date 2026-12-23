@@ -1370,9 +1370,9 @@ export default function PatientPortal({ onClose, themeProps }) {
                 {latestVisit && (
                   <button
                     type="button"
-                    onClick={() => setActiveReceipt(makeReceiptObj(latestVisit))}
+                    onClick={() => setPreviewReceipt(makeReceiptObj(latestVisit))}
                     style={{
-                      background: "#059669",
+                      background: "linear-gradient(135deg, #1D56E0, #2E6CF6)",
                       color: "#ffffff",
                       border: "none",
                       borderRadius: "8px",

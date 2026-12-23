@@ -53,7 +53,7 @@ const KEYS = {
   REVIEW_URL: "vindhy_review_url",
   REVIEW_QUEUE: "vindhy_review_queue",
   PUBLIC_REVIEWS: "vindhy_verified_reviews_v1",
-  REVIEW_DEVICE_LOCK: "vindhy_review_submitted_device_v1",
+  REVIEW_DEVICE_LOCK: "vindhy_review_submitted_device_v2",
   DELETED_PATIENT_IDS: "vindhy_deleted_patient_ids",
   DELETED_VISIT_IDS: "vindhy_deleted_visit_ids",
   DELETED_ENQUIRY_IDS: "vindhy_deleted_enquiry_ids",

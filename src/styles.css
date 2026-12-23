@@ -15498,6 +15498,648 @@ img, video, canvas, svg {
   }
 }
 
+/* ==========================================================================
+   2026 CLINICAL UI/UX DESIGN SYSTEM (IMAGES 1-6 APPLE HEALTH + COBALT/TEAL)
+   ========================================================================== */
+
+body {
+  background: #F4F7FC;
+  color: #0F172A;
+}
+
+[data-theme="dark"] body {
+  background: #08121E;
+  color: #F1F5F9;
+}
+
+/* 1. Crisp Hero 2026 Layout & Cobalt Doctor Availability Card */
+.hero.hero-2026 {
+  background: radial-gradient(circle at 88% 12%, rgba(46, 108, 246, 0.09) 0%, rgba(16, 185, 129, 0.06) 42%, #F4F7FC 78%) !important;
+  padding: clamp(24px, 4vw, 52px) clamp(14px, 3vw, 28px) 32px !important;
+}
+
+[data-theme="dark"] .hero.hero-2026 {
+  background: radial-gradient(circle at 85% 15%, rgba(46, 108, 246, 0.16) 0%, #091524 65%) !important;
+}
+
+.hero-inner.hero-inner-2026 {
+  max-width: 1220px !important;
+  margin: 0 auto !important;
+  display: grid !important;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr) !important;
+  gap: clamp(20px, 3.5vw, 44px) !important;
+  align-items: center !important;
+}
+
+.hero-verified-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #FFFFFF;
+  border: 1px solid #DBE6F5;
+  color: #1D4ED8;
+  font-size: 12px;
+  font-weight: 800;
+  padding: 6px 14px;
+  border-radius: 999px;
+  box-shadow: 0 4px 12px rgba(46, 108, 246, 0.08);
+  margin-bottom: 14px;
+}
+
+[data-theme="dark"] .hero-verified-pill {
+  background: #0F2136;
+  border-color: #1E3A5F;
+  color: #60A5FA;
+}
+
+.hero-headline.hero-headline-2026 {
+  font-family: "Outfit", "Plus Jakarta Sans", sans-serif !important;
+  font-size: clamp(32px, 4.6vw, 54px) !important;
+  line-height: 1.08 !important;
+  letter-spacing: -0.03em !important;
+  color: #0F172A !important;
+  margin: 0 0 14px 0 !important;
+}
+
+[data-theme="dark"] .hero-headline.hero-headline-2026 {
+  color: #F8FAFC !important;
+}
+
+.hero-headline-2026 .hero-headline-blue {
+  color: #2E6CF6 !important;
+}
+
+.hero-ecg-pulse {
+  display: inline-block;
+  width: clamp(54px, 7vw, 82px);
+  height: auto;
+  color: #2E6CF6;
+  margin-left: 10px;
+  vertical-align: middle;
+}
+
+.hero-lead.hero-lead-2026 {
+  font-size: clamp(14.5px, 1.4vw, 17px) !important;
+  line-height: 1.6 !important;
+  color: #475569 !important;
+  max-width: 540px;
+  margin: 0 0 20px 0 !important;
+}
+
+[data-theme="dark"] .hero-lead.hero-lead-2026 {
+  color: #CBD5E1 !important;
+}
+
+.hero-cta-dock-2026 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.hero-get-started-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  background: #0F172A;
+  color: #FFFFFF !important;
+  padding: 6px 6px 6px 20px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 800;
+  text-decoration: none;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.22);
+  transition: transform 160ms ease, box-shadow 160ms ease;
+}
+
+.hero-get-started-pill:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 28px rgba(15, 23, 42, 0.3);
+}
+
+.hero-pill-arrow-circle {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #2E6CF6;
+  color: #FFFFFF;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  font-weight: 900;
+}
+
+.hero-portal-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  border: 1.5px solid #D5E1F2;
+  background: #FFFFFF;
+  color: #0F172A;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+  transition: all 150ms ease;
+}
+
+.hero-portal-chip:hover {
+  border-color: #2E6CF6;
+  color: #2E6CF6;
+  transform: translateY(-1px);
+}
+
+[data-theme="dark"] .hero-portal-chip {
+  background: #0F2136;
+  border-color: #243B55;
+  color: #E2E8F0;
+}
+
+.hero-mini-highlights {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.hm-pill {
+  background: #FFFFFF;
+  border: 1px solid #E2EAF6;
+  border-radius: 14px;
+  padding: 8px 14px;
+  font-size: 12px;
+  color: #475569;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);
+}
+
+.hm-pill strong {
+  color: #198754;
+  font-weight: 900;
+}
+
+[data-theme="dark"] .hm-pill {
+  background: #0F2136;
+  border-color: #1E3A5F;
+  color: #CBD5E1;
+}
+
+/* Right Cobalt Doctor Availability Card (Image 1 & 4) */
+.hero-doctor-cobalt-card {
+  background: linear-gradient(155deg, #3575F9 0%, #245CE2 52%, #1945BD 100%);
+  border-radius: 28px;
+  padding: 18px;
+  color: #FFFFFF;
+  box-shadow: 0 22px 48px rgba(36, 92, 226, 0.3);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.hdc-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.hdc-rating-pill {
+  background: #FFFFFF;
+  color: #0F172A;
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 5px 12px;
+  border-radius: 999px;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.12);
+}
+
+.hdc-map-circle {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  text-decoration: none;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.12);
+}
+
+.hdc-profile-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: 10px;
+}
+
+.hdc-role-tag {
+  font-size: 11px;
+  font-weight: 700;
+  color: #DBEAFE;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+}
+
+.hdc-info h2 {
+  margin: 4px 0 3px 0 !important;
+  font-size: clamp(19px, 2.2vw, 24px) !important;
+  font-weight: 900 !important;
+  color: #FFFFFF !important;
+  line-height: 1.15 !important;
+}
+
+.hdc-info p {
+  margin: 0;
+  font-size: 12.5px;
+  color: #E0E7FF;
+  font-weight: 600;
+}
+
+.hdc-avatar-wrap {
+  width: 96px;
+  height: 96px;
+  border-radius: 22px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.16);
+  border: 2px solid rgba(255, 255, 255, 0.45);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
+  flex-shrink: 0;
+}
+
+.hdc-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+}
+
+.hdc-availability-sheet {
+  background: #FFFFFF;
+  color: #0F172A;
+  border-radius: 22px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.14);
+}
+
+.hdc-avail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+}
+
+.hdc-avail-head strong {
+  color: #0F172A;
+  font-weight: 800;
+}
+
+.hdc-avail-head span {
+  color: #198754;
+  font-weight: 800;
+}
+
+.hdc-date-capsules {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+}
+
+.hdc-date-cap {
+  background: #F4F7FC;
+  border: 1.5px solid #E2EAF6;
+  border-radius: 14px;
+  padding: 7px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  cursor: pointer;
+  color: #334155;
+  transition: all 140ms ease;
+}
+
+.hdc-date-cap small {
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.hdc-date-cap strong {
+  font-size: 13px;
+  font-weight: 900;
+}
+
+.hdc-date-cap.active {
+  background: #2E6CF6;
+  border-color: #2E6CF6;
+  color: #FFFFFF;
+  box-shadow: 0 4px 12px rgba(46, 108, 246, 0.3);
+}
+
+.hdc-time-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.hdc-time-chip {
+  flex: 1 1 auto;
+  background: #EEF4FF;
+  border: 1.5px solid #D6E4FF;
+  border-radius: 999px;
+  padding: 6px 10px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #1E40AF;
+  cursor: pointer;
+  transition: all 140ms ease;
+}
+
+.hdc-time-chip.active {
+  background: #198754;
+  border-color: #198754;
+  color: #FFFFFF;
+}
+
+.hdc-book-slot-btn {
+  width: 100%;
+  height: 42px;
+  border: none;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #2E6CF6 0%, #1952D8 100%);
+  color: #FFFFFF;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 6px 16px rgba(46, 108, 246, 0.28);
+}
+
+@media (max-width: 900px) {
+  .hero-inner.hero-inner-2026 {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* 2. Dark Anatomical Body Map Cards (Image 6 Aesthetic) */
+.body-section {
+  background: #F4F7FC !important;
+}
+
+[data-theme="dark"] .body-section {
+  background: #08121E !important;
+}
+
+.new-body-card {
+  background: linear-gradient(160deg, #0D1E30 0%, #132C45 100%) !important;
+  border: 1.5px solid rgba(56, 189, 248, 0.22) !important;
+  border-radius: 22px !important;
+  overflow: hidden !important;
+  box-shadow: 0 14px 32px rgba(8, 23, 42, 0.22) !important;
+  color: #FFFFFF !important;
+}
+
+.new-body-card .card-number-tag {
+  background: rgba(13, 148, 136, 0.92) !important;
+  color: #FFFFFF !important;
+  border-radius: 10px !important;
+  font-weight: 900 !important;
+  letter-spacing: 0.5px !important;
+}
+
+.new-body-card .card-info-box h3 {
+  color: #FFFFFF !important;
+}
+
+.new-body-card .card-info-box p {
+  color: #CBD5E1 !important;
+}
+
+.new-body-card .explore-btn {
+  background: rgba(255, 255, 255, 0.12) !important;
+  color: #E2E8F0 !important;
+  border: 1px solid rgba(255, 255, 255, 0.2) !important;
+  border-radius: 999px !important;
+}
+
+.new-body-card .book-btn {
+  background: linear-gradient(135deg, #2E6CF6 0%, #0D9488 100%) !important;
+  color: #FFFFFF !important;
+  border-radius: 999px !important;
+}
+
+/* 3. Elevated Bento QuickActions, Treatments & Booking Capsules (Images 2 & 3) */
+.quick-action-card,
+.treatment-card,
+.methodology-card,
+.assessment-card,
+.consultant-shell-3d {
+  border-radius: 22px !important;
+  border: 1.5px solid #E2EAF6 !important;
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.06) !important;
+}
+
+[data-theme="dark"] .quick-action-card,
+[data-theme="dark"] .treatment-card,
+[data-theme="dark"] .methodology-card,
+[data-theme="dark"] .assessment-card,
+[data-theme="dark"] .consultant-shell-3d {
+  border-color: #1E334D !important;
+}
+
+.booking-date-capsules {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.slot-day-capsule {
+  background: #F4F7FC;
+  border: 1.5px solid #DCE5F3;
+  border-radius: 14px;
+  padding: 7px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  cursor: pointer;
+  color: #334155;
+  transition: all 140ms ease;
+}
+
+.slot-day-capsule small {
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.slot-day-capsule strong {
+  font-size: 13px;
+  font-weight: 900;
+}
+
+.slot-day-capsule.active {
+  background: #2E6CF6;
+  border-color: #2E6CF6;
+  color: #FFFFFF;
+}
+
+.booking-time-pills {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.slot-time-pill {
+  background: #F1F5F9;
+  border: 1.5px solid #E2E8F0;
+  border-radius: 12px;
+  padding: 9px 8px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #334155;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+  transition: all 140ms ease;
+}
+
+.slot-time-pill.active {
+  background: #198754;
+  border-color: #198754;
+  color: #FFFFFF;
+  box-shadow: 0 4px 12px rgba(25, 135, 84, 0.28);
+}
+
+.slot-check-mark {
+  background: #FFFFFF;
+  color: #198754;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  font-size: 10px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.assessment-card .form-submit {
+  background: linear-gradient(135deg, #198754 0%, #0D9488 100%) !important;
+  border-radius: 14px !important;
+  height: 48px !important;
+  font-weight: 800 !important;
+}
+
+/* 4. Public Mobile Bottom App Bar (Image 6 Aesthetic; Hidden in Desktop & Inside Portals) */
+.public-mobile-dock {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  body:not(.portal-active) {
+    padding-bottom: 76px;
+  }
+
+  .public-mobile-dock {
+    position: fixed;
+    left: 10px;
+    right: 10px;
+    bottom: max(10px, env(safe-area-inset-bottom, 10px));
+    z-index: 950;
+    height: 62px;
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1.5px solid #DBE6F5;
+    border-radius: 22px;
+    box-shadow: 0 12px 30px rgba(15, 23, 42, 0.14);
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    align-items: center;
+    padding: 0 6px;
+  }
+
+  [data-theme="dark"] .public-mobile-dock {
+    background: rgba(15, 30, 48, 0.96);
+    border-color: #243B55;
+  }
+
+  .pmd-item {
+    background: transparent;
+    border: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: #475569;
+    text-decoration: none;
+    cursor: pointer;
+    padding: 4px 0;
+  }
+
+  [data-theme="dark"] .pmd-item {
+    color: #CBD5E1;
+  }
+
+  .pmd-ico {
+    font-size: 16px;
+    line-height: 1;
+  }
+
+  .pmd-center-cta {
+    width: 50px;
+    height: 50px;
+    margin: -22px auto 0 auto;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #0D9488 0%, #2E6CF6 100%);
+    color: #FFFFFF !important;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 26px;
+    font-weight: 800;
+    text-decoration: none;
+    border: 3px solid #FFFFFF;
+    box-shadow: 0 8px 20px rgba(46, 108, 246, 0.36);
+  }
+
+  /* Move WhatsApp float slightly above mobile dock so they never overlap */
+  .whatsapp-floating-btn {
+    bottom: 84px !important;
+  }
+
+  /* Portal Visual Polish (Cobalt Patient Banner + Crisp Apple-Health Bento Tiles) */
+  .mobile-app-greeting-card {
+    background: linear-gradient(155deg, #1E4FD8 0%, #2E6CF6 58%, #38BDF8 100%) !important;
+  }
+
+  .mobile-app-greeting-card.doctor-greeting {
+    background: linear-gradient(155deg, #062137 0%, #0A3C5C 52%, #0D9488 100%) !important;
+  }
+
+  .mobile-app-card {
+    border-radius: 22px !important;
+    border: 1.5px solid #E2EAF6 !important;
+    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.06) !important;
+  }
+}
+
+
 
 
 

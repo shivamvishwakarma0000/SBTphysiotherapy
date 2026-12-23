@@ -192,6 +192,12 @@ function Header({ onOpenDoctorPortal, onOpenPatientPortal, onOpenDownloadApp, th
   const isDark = true;
 
   useEffect(() => {
+    const onOpenDrawer = () => setMobileMenuOpen(true);
+    window.addEventListener("open-portal-menu", onOpenDrawer);
+    return () => window.removeEventListener("open-portal-menu", onOpenDrawer);
+  }, []);
+
+  useEffect(() => {
     if (mobileMenuOpen) {
       document.body.classList.add("modal-open");
       document.documentElement.classList.add("modal-open");
@@ -437,42 +443,165 @@ function Header({ onOpenDoctorPortal, onOpenPatientPortal, onOpenDownloadApp, th
   );
 }
 
-function Hero() {
+function getUpcomingClinicDays(count = 6) {
+  const days = [];
+  const d = new Date();
+  while (days.length < count) {
+    const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const shortDay = d.toLocaleDateString("en-IN", { weekday: "short" });
+    const dayNum = d.getDate();
+    const isToday = days.length === 0;
+    days.push({ iso, shortDay, dayNum, isToday });
+    d.setDate(d.getDate() + 1);
+  }
+  return days;
+}
+
+function Hero({ onOpenPatientPortal, onOpenDoctorPortal }) {
+  const clinicDays = useMemo(() => getUpcomingClinicDays(6), []);
+  const [selectedHeroDay, setSelectedHeroDay] = useState(clinicDays[0]?.iso || "");
+  const [selectedHeroSlot, setSelectedHeroSlot] = useState("10:00 AM");
+  const heroSlots = ["10:00 AM", "12:00 PM", "05:00 PM", "06:30 PM", "07:30 PM"];
+
+  const jumpToBookSlot = (dayIso, timeSlot) => {
+    window.dispatchEvent(new CustomEvent("prefill-booking-slot", { detail: { dateIso: dayIso, timeSlot } }));
+    const el = document.getElementById("consultation");
+    if (el) el.scrollIntoView({ behavior: "smooth" });
+  };
+
   return (
-    <section id="home" className="hero">
+    <section id="home" className="hero hero-2026">
       <div className="hero-bg-overlay"></div>
-      <div className="hero-inner">
-        <div className="hero-copy">
-          <h1 className="hero-headline">
-            Move Better.<br />
-            Feel Better.<br />
-            <span className="hero-headline-blue">Live Better.</span>
+      <div className="hero-inner hero-inner-2026">
+        {/* Left Editorial Column (Image 5 Inspiration + Direct Portal Pills) */}
+        <div className="hero-copy hero-copy-2026">
+          <div className="hero-verified-pill">
+            <span>✓ BHU-Trained Physiotherapist</span>
+            <span>•</span>
+            <span>7+ Years Clinical Care</span>
+          </div>
+
+          <h1 className="hero-headline hero-headline-2026">
+            Manage Your<br />
+            Pain &amp; Recovery<br />
+            with <span className="hero-headline-blue">Ease</span>
+            <svg className="hero-ecg-pulse" viewBox="0 0 88 28" aria-hidden="true">
+              <path d="M2 15h18l5-9 6 19 6-22 6 17 5-5h38" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
           </h1>
-          <p className="hero-lead">
-            Personalized clinical physiotherapy, spinal decompression, and targeted rehabilitation designed to restore natural pain-free mobility under Dr. Satyam Vishwakarma.
+
+          <p className="hero-lead hero-lead-2026">
+            Evidence-based spine care, cupping therapy, paralysis &amp; orthopedic rehabilitation by <strong>Dr. Satyam Vishwakarma</strong> in Vindhyachal, Mirzapur.
           </p>
-        </div>
-        <div className="hero-visual-frame">
-          <div className="hero-rehab-card-3d">
-            <img
-              src="/physio_rehab_hero.jpg"
-              className="hero-rehab-photo"
-              alt="Targeted physiotherapy rehabilitation session"
-            />
+
+          {/* Dark Capsule CTA ("Get Started ↗") + Instant Portals Row */}
+          <div className="hero-cta-dock-2026">
+            <a
+              className="hero-get-started-pill"
+              href="#consultation"
+              onClick={() => window.dispatchEvent(new CustomEvent("highlight-assessment"))}
+            >
+              <span>Book Free Consultation</span>
+              <span className="hero-pill-arrow-circle" aria-hidden="true">↗</span>
+            </a>
+
+            <button
+              type="button"
+              className="hero-portal-chip patient"
+              onClick={onOpenPatientPortal}
+            >
+              <span>👤</span> Patient Portal
+            </button>
+
+            <button
+              type="button"
+              className="hero-portal-chip doctor"
+              onClick={onOpenDoctorPortal}
+            >
+              <span>🔒</span> Doctor / Clinic OS
+            </button>
+          </div>
+
+          <div className="hero-mini-highlights">
+            <div className="hm-pill"><strong>FREE</strong> <span>1st Assessment</span></div>
+            <div className="hm-pill"><strong>₹200</strong> <span>Clinic Sitting</span></div>
+            <div className="hm-pill"><strong>DPT • BHU</strong> <span>Certified Care</span></div>
           </div>
         </div>
-        <div className="hero-actions hero-actions-centered">
-          <a
-            className="primary-btn hero-consult-btn"
-            href="#consultation"
-            onClick={() => window.dispatchEvent(new CustomEvent("highlight-assessment"))}
-          >
-            Book Consultation
-          </a>
-          <a className="secondary-btn hero-call-btn" href={`tel:${phonePrimary}`}><CallIcon /> Call Clinic</a>
+
+        {/* Right Cobalt Interactive Doctor Card (Images 1 & 4 Inspiration) */}
+        <div className="hero-visual-frame hero-visual-2026">
+          <div className="hero-doctor-cobalt-card">
+            <div className="hdc-top-bar">
+              <span className="hdc-rating-pill">⭐ Clinic Verified • 7+ Yrs</span>
+              <a href="#contact" className="hdc-map-circle" title="View Clinic Map">📍</a>
+            </div>
+
+            <div className="hdc-profile-row">
+              <div className="hdc-info">
+                <span className="hdc-role-tag">Chief Physiotherapist</span>
+                <h2>Dr. Satyam Vishwakarma</h2>
+                <p>DPT, BPT, CCYP (BHU)</p>
+              </div>
+              <div className="hdc-avatar-wrap">
+                <img
+                  src="/doctor_satyam_green.png"
+                  alt="Dr. Satyam Vishwakarma"
+                  className="hdc-avatar-img"
+                />
+              </div>
+            </div>
+
+            {/* White Interactive Availability Sheet Inside Cobalt Card */}
+            <div className="hdc-availability-sheet">
+              <div className="hdc-avail-head">
+                <strong>Quick Availability</strong>
+                <span>Tap slot to book FREE →</span>
+              </div>
+
+              <div className="hdc-date-capsules">
+                {clinicDays.map((day) => (
+                  <button
+                    type="button"
+                    key={day.iso}
+                    className={`hdc-date-cap ${selectedHeroDay === day.iso ? "active" : ""}`}
+                    onClick={() => setSelectedHeroDay(day.iso)}
+                  >
+                    <small>{day.isToday ? "Today" : day.shortDay}</small>
+                    <strong>{day.dayNum}</strong>
+                  </button>
+                ))}
+              </div>
+
+              <div className="hdc-time-chips">
+                {heroSlots.map((slot) => (
+                  <button
+                    type="button"
+                    key={slot}
+                    className={`hdc-time-chip ${selectedHeroSlot === slot ? "active" : ""}`}
+                    onClick={() => {
+                      setSelectedHeroSlot(slot);
+                      jumpToBookSlot(selectedHeroDay, slot);
+                    }}
+                  >
+                    {slot}
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                className="hdc-book-slot-btn"
+                onClick={() => jumpToBookSlot(selectedHeroDay, selectedHeroSlot)}
+              >
+                Book Appointment ({selectedHeroSlot}) →
+              </button>
+            </div>
+          </div>
         </div>
       </div>
-      <div className="stats-strip">
+
+      <div className="stats-strip stats-strip-2026">
         {stats.map(([value, label]) => (
           <div key={value} className="stat-box-3d">
             <strong>{value}</strong>
@@ -934,12 +1063,29 @@ function Assessment() {
     "पैरालाइसिस (Paralysis), हाथ, पैर व शरीर के किसी भाग का कमजोर होना"
   ];
 
+  const [selectedSlotTag, setSelectedSlotTag] = useState("10:00 AM");
+  const upcomingDays = useMemo(() => getUpcomingClinicDays(6), []);
+  const quickTimeSlots = ["9:00 AM", "10:30 AM", "12:00 PM", "4:30 PM", "6:00 PM", "7:30 PM"];
+
   useEffect(() => {
     const handlePrefill = (e) => {
       if (e.detail) {
         setSelectedPainArea(e.detail);
         setHighlightCard(true);
         setTimeout(() => setHighlightCard(false), 2000);
+      }
+    };
+    const handleSlotPrefill = (e) => {
+      if (e.detail) {
+        const { dateIso, timeSlot } = e.detail;
+        setForm((cur) => ({
+          ...cur,
+          appointmentDate: dateIso || cur.appointmentDate,
+          concern: timeSlot ? `Preferred Slot: ${timeSlot}` : cur.concern
+        }));
+        if (timeSlot) setSelectedSlotTag(timeSlot);
+        setHighlightCard(true);
+        setTimeout(() => setHighlightCard(false), 2200);
       }
     };
     const handleHighlight = () => {
@@ -954,10 +1100,12 @@ function Assessment() {
     };
 
     window.addEventListener("prefill-assessment", handlePrefill);
+    window.addEventListener("prefill-booking-slot", handleSlotPrefill);
     window.addEventListener("highlight-assessment", handleHighlight);
     window.addEventListener("hashchange", checkHash);
     return () => {
       window.removeEventListener("prefill-assessment", handlePrefill);
+      window.removeEventListener("prefill-booking-slot", handleSlotPrefill);
       window.removeEventListener("highlight-assessment", handleHighlight);
       window.removeEventListener("hashchange", checkHash);
     };
@@ -1094,6 +1242,39 @@ function Assessment() {
                 />
               </label>
             )}
+
+            <label className="wide">
+              Quick Choose Date &amp; Clinic Slot
+              <div className="booking-date-capsules">
+                {upcomingDays.map((d) => (
+                  <button
+                    type="button"
+                    key={d.iso}
+                    className={`slot-day-capsule ${form.appointmentDate === d.iso ? "active" : ""}`}
+                    onClick={() => setForm((cur) => ({ ...cur, appointmentDate: d.iso }))}
+                  >
+                    <small>{d.isToday ? "Today" : d.shortDay}</small>
+                    <strong>{d.dayNum}</strong>
+                  </button>
+                ))}
+              </div>
+              <div className="booking-time-pills">
+                {quickTimeSlots.map((slot) => (
+                  <button
+                    type="button"
+                    key={slot}
+                    className={`slot-time-pill ${selectedSlotTag === slot ? "active" : ""}`}
+                    onClick={() => {
+                      setSelectedSlotTag(slot);
+                      setForm((cur) => ({ ...cur, concern: `Preferred Slot: ${slot}` }));
+                    }}
+                  >
+                    <span>{slot}</span>
+                    {selectedSlotTag === slot && <span className="slot-check-mark">✓</span>}
+                  </button>
+                ))}
+              </div>
+            </label>
 
             <label>
               Preferred Date of Visit *
@@ -2428,7 +2609,10 @@ function App() {
         themeProps={themeProps}
       />
       <main>
-        <Hero />
+        <Hero
+          onOpenPatientPortal={openPatientPortal}
+          onOpenDoctorPortal={openDoctorPortal}
+        />
         <QuickActions />
         <LeadConsultant />
         <Treatments />
@@ -2445,6 +2629,40 @@ function App() {
       />
 
       <WhatsAppFloating />
+
+      {/* Public Mobile Bottom App Bar (Image 6 Aesthetic; hidden automatically inside Portals) */}
+      {!showDoctorPortal && !showPatientPortal && (
+        <nav className="public-mobile-dock" aria-label="Quick clinic navigation">
+          <a href="#home" className="pmd-item">
+            <span className="pmd-ico">🏠</span>
+            <span>Home</span>
+          </a>
+          <a href="#treatments" className="pmd-item">
+            <span className="pmd-ico">🩺</span>
+            <span>Care</span>
+          </a>
+          <a
+            href="#consultation"
+            className="pmd-center-cta"
+            onClick={() => window.dispatchEvent(new CustomEvent("highlight-assessment"))}
+            title="Book Free Consultation"
+          >
+            <span className="pmd-plus">+</span>
+          </a>
+          <a href="#reviews" className="pmd-item">
+            <span className="pmd-ico">⭐</span>
+            <span>Reviews</span>
+          </a>
+          <button
+            type="button"
+            className="pmd-item"
+            onClick={() => window.dispatchEvent(new CustomEvent("open-portal-menu"))}
+          >
+            <span className="pmd-ico">🗂️</span>
+            <span>Portals</span>
+          </button>
+        </nav>
+      )}
 
       <AutoEnquiryModal
         isOpen={showAutoEnquiry && !showDoctorPortal && !showPatientPortal}

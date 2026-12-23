@@ -1,13 +1,12 @@
 // Vindhy Physio Official Service Worker (Auto-Update + Safe Network Navigation)
-const CACHE_NAME = 'vindhy-physio-v7';
+const CACHE_NAME = 'vindhy-physio-v8';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
-  '/manifest.json?v=6',
+  '/manifest.json?v=7',
   '/favicon.png?v=6',
   '/icon-192.png?v=6',
   '/icon-512.png?v=6',
-  '/apple-splash.png?v=6',
   '/vindhy-symbol.png',
   '/vindhy-logo-dark.png',
   '/vindhy-logo-light.png'
@@ -54,19 +53,28 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // For HTML navigation requests, ALWAYS fetch fresh network HTML first (offline-fallback only) so JS asset hashes never mismatch after deploys
+  // Fast navigation load: race network against 900ms timeout & fall back to cached shell so mobile PWA opens instantly without hanging on slow wake-ups
   if (event.request.mode === 'navigate' || (event.request.headers.get('accept') || '').includes('text/html')) {
-    event.respondWith(
-      fetch(new Request(event.request.url, { cache: 'no-store' }))
-        .then((response) => {
-          if (response && response.status === 200) {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', copy)).catch(() => {});
-          }
-          return response;
-        })
-        .catch(() => caches.match('/index.html').then((c) => c || caches.match(event.request)))
-    );
+    event.respondWith((async () => {
+      const cached = await caches.match('/index.html');
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 900);
+        const networkPromise = fetch(new Request(event.request.url, { cache: 'no-store' }), { signal: controller.signal })
+          .then((response) => {
+            clearTimeout(timer);
+            if (response && response.status === 200) {
+              const copy = response.clone();
+              caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', copy)).catch(() => {});
+            }
+            return response;
+          });
+        return await networkPromise;
+      } catch (_) {
+        if (cached) return cached;
+        return fetch(event.request).catch(() => caches.match(event.request));
+      }
+    })());
     return;
   }
 

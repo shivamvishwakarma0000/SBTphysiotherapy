@@ -2323,29 +2323,29 @@ function App() {
   );
   const canShowDownloadBtn = isTabletOrPhone && !isAppInstalled && !showDoctorPortal && !showPatientPortal;
 
-  // Keep initial 0ms HTML black-center logo splash visible long enough (~1.85s) so user clearly sees logo before opening
+  // Show centered clinic logo briefly (~0.35s) with zero black screen and open directly
   useEffect(() => {
     const bootAt = (typeof window !== "undefined" && window.__VINDHY_BOOT_AT__) || Date.now();
-    const minDisplayMs = 1350;
+    const minDisplayMs = 350;
     const elapsed = Date.now() - bootAt;
-    const waitMs = Math.max(250, minDisplayMs - elapsed);
+    const waitMs = Math.max(60, minDisplayMs - elapsed);
 
     let removeTimer;
     const fadeTimer = setTimeout(() => {
       const splashEl = document.getElementById("vindhy-boot-splash");
       if (splashEl) {
         splashEl.classList.add("is-fading");
-        // Restore theme-color from launch #000000 to active portal color cleanly
+        // Update theme-color smoothly once app is ready
         try {
           const metaColor = document.querySelector('meta[name="theme-color"]');
           if (metaColor) {
             const isDarkResolved = document.documentElement.getAttribute("data-theme") === "dark";
-            metaColor.setAttribute("content", isDarkResolved ? "#0B1F2A" : "#0878C9");
+            metaColor.setAttribute("content", isDarkResolved ? "#0B1F2A" : "#041B2B");
           }
         } catch (_) {}
         removeTimer = setTimeout(() => {
           if (splashEl.parentNode) splashEl.parentNode.removeChild(splashEl);
-        }, 400);
+        }, 240);
       }
     }, waitMs);
 

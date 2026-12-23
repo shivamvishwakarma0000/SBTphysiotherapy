@@ -225,25 +225,54 @@ export function TimePickerSelector({ value, onChange, label, sublabel }) {
       )}
 
       {/* Selected Time Display Pill & Native Quick Picker */}
-      <div style={{
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "space-between",
-        gap: "12px",
-        background: "rgba(2, 132, 199, 0.06)",
-        padding: "8px 14px",
-        borderRadius: "10px",
-        border: "1.5px solid #38bdf8",
-        boxSizing: "border-box",
-        width: "100%"
-      }}>
+      <div
+        className="time-picker-pill-box"
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          flexWrap: "wrap",
+          gap: "10px",
+          background: "rgba(2, 132, 199, 0.06)",
+          padding: "8px 12px",
+          borderRadius: "10px",
+          border: "1.5px solid #38bdf8",
+          boxSizing: "border-box",
+          width: "100%",
+          maxWidth: "100%",
+          overflow: "hidden"
+        }}
+      >
         <div style={{ display: "inline-flex", alignItems: "center", gap: "8px", whiteSpace: "nowrap", flexShrink: 0 }}>
           <span style={{ fontSize: "18px", flexShrink: 0 }}>🕒</span>
           <span style={{ fontSize: "16px", fontWeight: "800", color: "#0f172a", letterSpacing: "0.5px", whiteSpace: "nowrap" }}>
             {value || "10:30 AM"}
           </span>
         </div>
-        <label style={{ margin: 0, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "6px", background: "linear-gradient(135deg, #0284c7, #0369a1)", color: "#ffffff", padding: "8px 14px", borderRadius: "8px", fontSize: "12.5px", fontWeight: "800", position: "relative", boxShadow: "0 2px 6px rgba(2, 132, 199, 0.3)", whiteSpace: "nowrap", flexShrink: 0 }}>
+        <label
+          className="time-picker-native-btn"
+          style={{
+            margin: 0,
+            cursor: "pointer",
+            display: "inline-flex",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: "6px",
+            width: "auto",
+            maxWidth: "100%",
+            overflow: "hidden",
+            background: "linear-gradient(135deg, #0284c7, #0369a1)",
+            color: "#ffffff",
+            padding: "8px 14px",
+            borderRadius: "8px",
+            fontSize: "12.5px",
+            fontWeight: "800",
+            position: "relative",
+            boxShadow: "0 2px 6px rgba(2, 132, 199, 0.3)",
+            whiteSpace: "nowrap",
+            flexShrink: 0
+          }}
+        >
           <span style={{ whiteSpace: "nowrap" }}>Choose Time ⌚</span>
           <input
             type="time"
@@ -307,6 +336,8 @@ export default function DoctorPortal({ onClose, themeProps }) {
   // Patients & Enquiries State
   const [patients, setPatients] = useState([]);
   const [searchQuery, setSearchQuery] = useState("");
+  const [waitingSearchQuery, setWaitingSearchQuery] = useState("");
+  const [processingQueuePatientId, setProcessingQueuePatientId] = useState("");
   const [patientFilter, setPatientFilter] = useState("all"); // "all", "today", "active", "waiting", "completed"
   const [patientSort, setPatientSort] = useState("newest"); // "newest", "name", "visits"
   const [todayVisits, setTodayVisits] = useState([]);
@@ -2089,7 +2120,7 @@ export default function DoctorPortal({ onClose, themeProps }) {
 
   const handleFinalizeConsultationSubmit = async (e) => {
     e.preventDefault();
-    if (!activeConsultPatient) return;
+    if (!activeConsultPatient || consultLoading) return;
     setConsultLoading(true);
     try {
       const data = await api.finalizeConsultation(activeConsultPatient.patientId, consultForm);
@@ -2262,8 +2293,22 @@ export default function DoctorPortal({ onClose, themeProps }) {
   };
 
   const handleDirectEnrollFromQueue = async (patient) => {
-    if (!patient) return;
+    if (!patient || processingQueuePatientId === patient.patientId) return;
+    setProcessingQueuePatientId(patient.patientId);
     try {
+      const todayIso = getTodayISTIso();
+      const alreadyHasVisitToday = [...(allVisits || []), ...(todayVisits || [])].some(
+        (v) => v && doesVisitBelongToPatient(v, patient) && isSameDayIST(v.date || v.visitDate, todayIso)
+      );
+      if (alreadyHasVisitToday) {
+        await api.updatePatient(patient.patientId, { ...patient, status: "Active" });
+        setPatients(prev => prev.map(p => p.patientId === patient.patientId ? { ...p, status: "Active" } : p));
+        setLeadActionToast(`✅ ${patient.name} (${patient.patientId}) already has today's visit — marked Active without duplicate!`);
+        setTimeout(() => setLeadActionToast(""), 4000);
+        await Promise.all([fetchPatients(), fetchStats(), fetchTodayVisits(), fetchAllVisits()]);
+        return;
+      }
+
       const chosenFee = patient.lastFee
         ? (String(patient.lastFee).startsWith("₹") ? patient.lastFee : `₹${String(patient.lastFee).replace(/[^0-9]/g, "")}`)
         : (patient.packagePerSessionFee ? `₹${patient.packagePerSessionFee}` : (patient.fee ? `₹${String(patient.fee).replace(/[^0-9]/g, "")}` : "₹200"));
@@ -2278,9 +2323,12 @@ export default function DoctorPortal({ onClose, themeProps }) {
       setPatients(prev => prev.map(p => p.patientId === patient.patientId ? { ...p, status: "Active", totalVisits: Math.max(1, (p.totalVisits || 0) + 1), lastFee: chosenFee } : p));
       setLeadActionToast(`✅ ${patient.name} (${patient.patientId}) enrolled and moved to Enrolled Patients!`);
       setTimeout(() => setLeadActionToast(""), 4000);
-      await Promise.all([fetchPatients(), fetchStats()]);
+      await Promise.all([fetchPatients(), fetchStats(), fetchTodayVisits(), fetchAllVisits()]);
     } catch (err) {
-      alert("Failed to enroll patient: " + err.message);
+      setLeadActionToast(`❌ Failed to enroll patient: ${err.message}`);
+      setTimeout(() => setLeadActionToast(""), 4000);
+    } finally {
+      setProcessingQueuePatientId("");
     }
   };
 
@@ -3998,12 +4046,24 @@ _(Saved in patient clinic records)_`;
         )}
 
         {/* ================= 2. WAITING QUEUE / DOCTOR CONSULTATION ROOM ================= */}
-        {activeTab === "waiting" && (
+        {activeTab === "waiting" && (() => {
+          const allWaitingList = patients.filter(p => !isDummyPatient(p) && isWaitingPatient(p));
+          const wq = waitingSearchQuery.trim().toLowerCase();
+          const filteredWaitingList = (allWaitingList.length > 5 && wq)
+            ? allWaitingList.filter(p =>
+                (p.name || "").toLowerCase().includes(wq) ||
+                (p.patientId || "").toLowerCase().includes(wq) ||
+                (p.phone || "").includes(wq) ||
+                (p.firstVisitReason || "").toLowerCase().includes(wq)
+              )
+            : allWaitingList;
+
+          return (
           <div className="waiting-queue-view">
             <div className="section-header-row">
               <div>
                 <h2 style={{ color: "#ffffff", fontWeight: "800", fontSize: "20px", margin: 0, textShadow: "0 2px 8px rgba(0,0,0,0.5)" }}>
-                  ⏳ Clinic Waiting Room ({patients.filter(p => !isDummyPatient(p) && isWaitingPatient(p)).length})
+                  ⏳ Clinic Waiting Room ({allWaitingList.length})
                 </h2>
               </div>
               <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
@@ -4022,8 +4082,63 @@ _(Saved in patient clinic records)_`;
               </div>
             </div>
 
+            {allWaitingList.length > 5 && (
+              <div
+                className="waiting-search-bar"
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "8px",
+                  background: "#ffffff",
+                  border: "1.5px solid #cbd5e1",
+                  borderRadius: "12px",
+                  padding: "6px 12px",
+                  boxSizing: "border-box",
+                  boxShadow: "0 2px 8px rgba(15, 23, 42, 0.06)"
+                }}
+              >
+                <span style={{ fontSize: "16px", flexShrink: 0 }}>🔍</span>
+                <input
+                  type="search"
+                  value={waitingSearchQuery}
+                  onChange={(e) => setWaitingSearchQuery(e.target.value)}
+                  placeholder={`Search ${allWaitingList.length} waiting patients by name, phone, VPR ID...`}
+                  style={{
+                    flex: 1,
+                    minWidth: 0,
+                    border: "none",
+                    outline: "none",
+                    background: "transparent",
+                    color: "#0f172a",
+                    fontSize: "16px",
+                    fontWeight: "600",
+                    height: "36px"
+                  }}
+                />
+                {waitingSearchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setWaitingSearchQuery("")}
+                    style={{
+                      background: "#f1f5f9",
+                      color: "#475569",
+                      border: "1px solid #cbd5e1",
+                      borderRadius: "8px",
+                      padding: "4px 10px",
+                      fontSize: "12px",
+                      fontWeight: "800",
+                      cursor: "pointer",
+                      flexShrink: 0
+                    }}
+                  >
+                    ✕ Clear
+                  </button>
+                )}
+              </div>
+            )}
+
             <div className="waiting-patients-grid">
-              {patients.filter(p => !isDummyPatient(p) && isWaitingPatient(p)).map(p => (
+              {filteredWaitingList.map(p => (
                 <div className="waiting-patient-card" key={p.patientId}>
                   <div className="waiting-card-header">
                     <div className="waiting-badge-row">
@@ -4058,6 +4173,7 @@ _(Saved in patient clinic records)_`;
                     <button
                       type="button"
                       className="primary-btn consult-start-btn"
+                      disabled={processingQueuePatientId === p.patientId}
                       style={{ width: "100%", minHeight: "44px", height: "auto", padding: "11px 16px", fontSize: "13.5px", fontWeight: "800", display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", borderRadius: "10px" }}
                       onClick={() => handleOpenConsultationModal(p)}
                     >
@@ -4067,15 +4183,17 @@ _(Saved in patient clinic records)_`;
                       <button
                         type="button"
                         className="secondary-btn"
-                        style={{ flex: "1 1 auto", minWidth: 0, minHeight: "42px", height: "auto", background: "#ecfdf5", color: "#047857", border: "1.5px solid #86efac", fontSize: "12.5px", fontWeight: "800", padding: "9px 12px", borderRadius: "10px", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "5px" }}
+                        disabled={processingQueuePatientId === p.patientId}
+                        style={{ flex: "1 1 auto", minWidth: 0, minHeight: "42px", height: "auto", background: "#ecfdf5", color: "#047857", border: "1.5px solid #86efac", fontSize: "12.5px", fontWeight: "800", padding: "9px 12px", borderRadius: "10px", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "5px", opacity: processingQueuePatientId === p.patientId ? 0.6 : 1 }}
                         onClick={() => handleDirectEnrollFromQueue(p)}
                         title="Directly mark enrolled & active"
                       >
-                        ✅ Mark Enrolled &amp; Active
+                        {processingQueuePatientId === p.patientId ? "⏳ Processing..." : "✅ Mark Enrolled & Active"}
                       </button>
                       <button
                         type="button"
                         className="secondary-btn delete-action"
+                        disabled={processingQueuePatientId === p.patientId}
                         style={{ flex: "0 0 46px", width: "46px", minHeight: "42px", height: "auto", background: "#dc2626", color: "#ffffff", border: "1.5px solid #b91c1c", fontSize: "16px", fontWeight: "800", padding: "0", borderRadius: "10px", display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}
                         onClick={() => handleDeletePatient(p.patientId, p.name)}
                         title="Cancel / Delete Intake"
@@ -4087,7 +4205,7 @@ _(Saved in patient clinic records)_`;
                 </div>
               ))}
 
-              {patients.filter(p => !isDummyPatient(p) && isWaitingPatient(p)).length === 0 && (
+              {allWaitingList.length === 0 && (
                 <div className="empty-waiting-card">
                   <span style={{ fontSize: "40px" }}>🎉</span>
                   <h3>Waiting Room is Empty!</h3>
@@ -4097,9 +4215,21 @@ _(Saved in patient clinic records)_`;
                   </button>
                 </div>
               )}
+
+              {allWaitingList.length > 0 && filteredWaitingList.length === 0 && (
+                <div className="empty-waiting-card">
+                  <span style={{ fontSize: "34px" }}>🔍</span>
+                  <h3>No Matching Patient in Waiting Queue</h3>
+                  <p>No waiting patient matched "{waitingSearchQuery}".</p>
+                  <button type="button" className="secondary-btn" onClick={() => setWaitingSearchQuery("")} style={{ marginTop: "10px" }}>
+                    Show All {allWaitingList.length} Waiting Patients
+                  </button>
+                </div>
+              )}
             </div>
           </div>
-        )}
+          );
+        })()}
 
         {/* ================= 2.5. POST-CONSULTATION REVIEWS ================= */}
         {activeTab === "reviews" && (

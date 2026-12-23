@@ -1723,18 +1723,23 @@ export const api = {
           : (cleanFeeRaw.startsWith("₹") ? cleanFeeRaw : `₹${cleanFeeRaw.replace(/[^0-9]/g, "")}`))
       : (patient.lastFee || (existingVisits.length > 0 && existingVisits[0].fee) || "₹200");
 
-    // If patient already has a Visit #1 recorded for this intake consultation, update Visit #1 instead of duplicating to Visit #2!
-    if (patient.status === "Waiting for Doctor" && existingVisits.length > 0) {
-      const existingV = existingVisits[0];
-      visitNum = 1;
+    // If patient already has a Visit recorded on this date / intake consultation (and twice-in-a-day not enabled), update existing visit instead of duplicating Visit #2!
+    const targetConsultDate = consultData.visitDate || todayStr;
+    const sameDayExisting = existingVisits.find(v => isSameDayIST(v.date || v.visitDate, targetConsultDate));
+    const existingV = (patient.status === "Waiting for Doctor" && existingVisits.length > 0)
+      ? existingVisits[0]
+      : (!consultData.allowTwiceInDay ? sameDayExisting : null);
+
+    if (existingV) {
+      visitNum = parseInt(String(existingV.visitNumber || 1).replace(/\D/g, ""), 10) || 1;
       newVisit = {
         ...existingV,
-        visitId: existingV.visitId || `VST-${cleanSuffix}-1`,
+        visitId: existingV.visitId || `VST-${cleanSuffix}-${visitNum}`,
         patientId: patient.patientId,
         patientName: patient.name,
         phone: patient.phone,
-        visitNumber: 1,
-        date: consultData.visitDate || existingV.date || todayStr,
+        visitNumber: visitNum,
+        date: targetConsultDate,
         time: consultData.visitTime || existingV.time || new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true }),
         reason: consultData.reason || existingV.reason || patient.firstVisitReason || "Physiotherapy Consultation",
         complaint: consultData.complaint || existingV.complaint || patient.complaint || "Pain / Mobility limitation",
@@ -2247,9 +2252,13 @@ export const api = {
       if (!v || !v.visitId) return false;
       return doesVisitBelongToPatient(v, patient);
     });
+    const todayStr = payload.visitDate || payload.date || getTodayISTIso();
+    const sameDayExisting = existingVisits.find(v => isSameDayIST(v.date || v.visitDate, todayStr));
+    if (sameDayExisting && !payload.isSecondVisitSameDay && !payload.allowTwiceInDay) {
+      throw new Error(`Visit #${sameDayExisting.visitNumber || 1} is already logged for ${patient.name || "this patient"} on ${todayStr}. Choose "Yes — Critical Situation" for a 2nd session today, or pick another date.`);
+    }
     const maxVisitNum = existingVisits.reduce((mx, v) => Math.max(mx, parseInt(String(v.visitNumber || 0).replace(/\D/g, ""), 10) || 0), 0);
     const visitNumber = payload.visitNumber || (Math.max(existingVisits.length, maxVisitNum) + 1);
-    const todayStr = payload.visitDate || payload.date || getTodayISTIso();
     const visitTimeStr = payload.visitTime || payload.time || new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
     const cleanFeeRaw = payload.fee !== undefined && payload.fee !== null ? String(payload.fee).trim() : "";
     const feeStr = cleanFeeRaw !== ""

@@ -9124,7 +9124,7 @@ textarea:focus {
 
   .patient-main-container,
   .doctor-main-content {
-    flex: 0 0 auto !important;
+    flex: 1 1 auto !important;
     display: flex !important;
     flex-direction: column !important;
     background: #eef4f9 !important;
@@ -9135,7 +9135,7 @@ textarea:focus {
     margin: 0 !important;
     width: 100% !important;
     max-width: 100% !important;
-    min-height: auto !important;
+    min-height: 100% !important;
     height: auto !important;
     overflow: visible !important;
     box-sizing: border-box !important;
@@ -9162,18 +9162,18 @@ textarea:focus {
     width: 100% !important;
   }
 
-  /* Fill full viewport cleanly while scrolling past fixed bottom navigation without clipping bottom row */
+  /* Fill all available space cleanly down to bottom navigation while keeping touch scroll on shorter screens */
   .dashboard-pane.mobile-app-home-view,
   .dashboard-view.mobile-app-home-view {
-    flex: 0 0 auto !important;
-    min-height: auto !important;
+    flex: 1 1 auto !important;
+    min-height: 100% !important;
     height: auto !important;
     max-height: none !important;
     overflow: visible !important;
     display: flex !important;
     flex-direction: column !important;
     justify-content: flex-start !important;
-    padding-bottom: calc(96px + env(safe-area-inset-bottom, 16px)) !important;
+    padding-bottom: calc(74px + env(safe-area-inset-bottom, 10px)) !important;
     margin-bottom: 0 !important;
     width: 100% !important;
     box-sizing: border-box !important;
@@ -9262,13 +9262,13 @@ textarea:focus {
 
   /* 2. Six Prominent Modern Dashboard Tiles */
   .mobile-app-grid-6 {
-    flex: 0 0 auto !important;
+    flex: 1 1 auto !important;
     display: grid !important;
     grid-template-columns: repeat(2, 1fr) !important;
-    grid-template-rows: repeat(3, minmax(96px, auto)) !important;
-    align-content: start !important;
-    gap: 10px !important;
-    padding: 0 12px 24px 12px !important;
+    grid-template-rows: repeat(3, minmax(108px, 1fr)) !important;
+    align-content: stretch !important;
+    gap: 12px !important;
+    padding: 0 12px 12px 12px !important;
     margin-top: 0 !important;
     position: relative !important;
     z-index: 10 !important;
@@ -9280,8 +9280,8 @@ textarea:focus {
   }
 
   .mobile-app-card {
-    min-height: 96px !important;
-    height: auto !important;
+    min-height: 108px !important;
+    height: 100% !important;
     background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%) !important;
     border: 1.5px solid #dbe4f0 !important;
     border-radius: 18px !important;
@@ -14726,7 +14726,7 @@ img, video, canvas, svg {
   }
 
   .mobile-app-home-view {
-    padding: 0 0 calc(96px + env(safe-area-inset-bottom, 16px)) 0 !important;
+    padding: 0 0 calc(74px + env(safe-area-inset-bottom, 10px)) 0 !important;
     margin: 0 !important;
     width: 100% !important;
     max-width: 100% !important;
@@ -14773,11 +14773,14 @@ img, video, canvas, svg {
   .patient-portal-root .patient-main-container,
   .doctor-main-content,
   .patient-main-container {
-    padding: 0 0 calc(96px + env(safe-area-inset-bottom, 16px)) 0 !important;
+    padding: 0 !important;
     margin: 0 !important;
     width: 100% !important;
     max-width: 100vw !important;
     overflow: visible !important;
+    min-height: 100% !important;
+    display: flex !important;
+    flex-direction: column !important;
   }
 
   .doctor-main-content > div,

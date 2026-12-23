@@ -52,6 +52,8 @@ const KEYS = {
   WEBHOOK_URL: "vindhy_webhook_url",
   REVIEW_URL: "vindhy_review_url",
   REVIEW_QUEUE: "vindhy_review_queue",
+  PUBLIC_REVIEWS: "vindhy_verified_reviews_v1",
+  REVIEW_DEVICE_LOCK: "vindhy_review_submitted_device_v1",
   DELETED_PATIENT_IDS: "vindhy_deleted_patient_ids",
   DELETED_VISIT_IDS: "vindhy_deleted_visit_ids",
   DELETED_ENQUIRY_IDS: "vindhy_deleted_enquiry_ids",
@@ -3649,6 +3651,140 @@ export const createVisit = (...args) => api.createVisit(...args);
 export const updateVisit = (...args) => api.updateVisit(...args);
 export const getPatientVisits = (...args) => api.getPatientVisits(...args);
 export const getPatientDetails = (...args) => api.getPatientDetails(...args);
+
+// =============================================================================
+// PUBLIC PATIENT REVIEWS (0-SEED START + 1 REVIEW PER PHONE / EMAIL / DEVICE)
+// =============================================================================
+export function normalizeReviewerContact(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return null;
+  if (s.includes("@")) {
+    const email = s.toLowerCase();
+    if (/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+      return { type: "email", key: `email:${email}`, display: email };
+    }
+    return null;
+  }
+  const digits = s.replace(/\D/g, "");
+  if (digits.length >= 10) {
+    const last10 = digits.slice(-10);
+    if (/^\d{10}$/.test(last10)) {
+      return { type: "phone", key: `phone:${last10}`, display: last10 };
+    }
+  }
+  return null;
+}
+
+export function getPublicReviewsLocal() {
+  return getLocal(KEYS.PUBLIC_REVIEWS, []);
+}
+
+export function getReviewDeviceLock() {
+  try {
+    const raw = localStorage.getItem(KEYS.REVIEW_DEVICE_LOCK);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function syncPublicReviewsFromCloud() {
+  const local = getPublicReviewsLocal();
+  const webhookUrl = getWebhookUrl();
+  if (!webhookUrl) return local;
+  try {
+    const sep = webhookUrl.includes("?") ? "&" : "?";
+    const controller = new AbortController();
+    const tId = setTimeout(() => controller.abort(), 5000);
+    const res = await fetch(`${webhookUrl}${sep}action=get_reviews&_t=${Date.now()}`, {
+      method: "GET",
+      signal: controller.signal
+    });
+    clearTimeout(tId);
+    const json = await res.json().catch(() => null);
+    if (json && json.ok && Array.isArray(json.reviews)) {
+      const mergedMap = new Map();
+      [...json.reviews, ...local].forEach((rev) => {
+        if (!rev || !rev.name) return;
+        const k = String(rev.contactKey || rev.id || `${rev.name}-${rev.rating}`).toLowerCase();
+        if (!mergedMap.has(k)) mergedMap.set(k, rev);
+      });
+      const merged = Array.from(mergedMap.values());
+      setLocal(KEYS.PUBLIC_REVIEWS, merged);
+      return merged;
+    }
+  } catch (_) {}
+  return local;
+}
+
+export async function submitPublicReview({ name, contact, condition, quote, rating }) {
+  const cleanName = String(name || "").trim();
+  if (!cleanName) {
+    throw new Error("Please enter your full name so it can appear on your review.");
+  }
+  const normalized = normalizeReviewerContact(contact);
+  if (!normalized) {
+    throw new Error("Please enter a valid 10-digit Mobile Number or Email ID (only 1 review allowed per user).");
+  }
+
+  const deviceLock = getReviewDeviceLock();
+  if (deviceLock && deviceLock.contactKey) {
+    throw new Error("Only 1 review is allowed per device/user. Your review has already been submitted.");
+  }
+
+  // Pull latest cloud reviews first (capped at 1200ms so posting stays fast)
+  const existingReviews = await Promise.race([
+    syncPublicReviewsFromCloud(),
+    new Promise((r) => setTimeout(() => r(getPublicReviewsLocal()), 1200))
+  ]);
+  const duplicate = existingReviews.find(
+    (r) => String(r.contactKey || "").trim().toLowerCase() === normalized.key
+  );
+  if (duplicate) {
+    throw new Error(
+      `Only 1 review per user is allowed. A review has already been submitted with this ${normalized.type === "email" ? "email ID" : "mobile number"}.`
+    );
+  }
+
+  const numericRating = Math.min(5, Math.max(1, Number(rating) || 5));
+  const newReview = {
+    id: `REV-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    name: cleanName,
+    contactKey: normalized.key,
+    condition: String(condition || "").trim() || "Physiotherapy Care",
+    quote: String(quote || "").trim() || `Rated ${numericRating}/5 ★ for Physiotherapy & Rehab Care.`,
+    rating: String(numericRating),
+    createdAt: new Date().toISOString()
+  };
+
+  // Check cloud Apps Script duplicate protection if deployed
+  try {
+    const res = await syncToGoogleSheets("submit_review", newReview);
+    if (res && res.ok === false && String(res.error || "").toUpperCase() === "DUPLICATE_REVIEW") {
+      throw new Error(res.message || "Only 1 review is allowed per phone number or email ID.");
+    }
+  } catch (err) {
+    if (err && /only 1 review|already/i.test(err.message)) {
+      throw err;
+    }
+  }
+
+  const nextList = [newReview, ...existingReviews.filter((r) => String(r.contactKey || "").toLowerCase() !== normalized.key)];
+  setLocal(KEYS.PUBLIC_REVIEWS, nextList);
+  try {
+    localStorage.setItem(
+      KEYS.REVIEW_DEVICE_LOCK,
+      JSON.stringify({
+        contactKey: normalized.key,
+        name: newReview.name,
+        rating: numericRating,
+        submittedAt: newReview.createdAt
+      })
+    );
+  } catch (_) {}
+
+  return { ok: true, review: newReview, reviews: nextList };
+}
 
 if (typeof window !== "undefined") {
   window.api = api;

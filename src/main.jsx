@@ -4,7 +4,7 @@ import "./styles.css";
 import DoctorPortal from "./DoctorPortal";
 import PatientPortal from "./PatientPortal";
 import ErrorBoundary from "./ErrorBoundary";
-import { api, fastCloudSync, isDoctorSessionValid } from "./apiService";
+import { api, fastCloudSync, isDoctorSessionValid, getPublicReviewsLocal, getReviewDeviceLock, syncPublicReviewsFromCloud, submitPublicReview } from "./apiService";
 import { useTheme } from "./useTheme";
 import ThemeToggle from "./ThemeToggle";
 import AppUpdateNotifier from "./AppUpdateNotifier";
@@ -117,13 +117,7 @@ const timeline = [
   ["Patient-Centered Results", "Serving patients across Vindhyachal, Mirzapur, and Eastern U.P. with compassionate, evidence-based care."]
 ];
 
-const testimonials = [
-  ["Amit Singh", "L4-L5 Disc Bulge & Sciatica", "Dr. Satyam's diagnosis and therapy protocol helped eliminate severe back and nerve pain within weeks. Walking is completely painless now.", "5"],
-  ["Neha Verma", "Post-Surgical Knee Rehab", "Every session had clear goals and progress. My joint mobility and leg strength recovered much faster than expected.", "5"],
-  ["Rahul Mishra", "Frozen Shoulder & Sports Injury", "The combination of mobilization, cupping therapy, and strength exercises restored 100% range of motion in my shoulder.", "5"],
-  ["Priya Tiwari", "Paralysis & Stroke Recovery", "The patient-focused neuro-rehabilitation and gait training gave my father his independence and confidence back.", "5"],
-  ["Vikram Srivastava", "Cervical Spondylosis & Neck Pain", "Tech neck and radiating arm pain disappeared completely after 6 therapy sessions. Highly recommended!", "5"]
-];
+const testimonials = [];
 
 function ClinicLogo() {
   return (
@@ -1260,26 +1254,32 @@ function Assessment() {
 }
 
 function Testimonials() {
-  const [feedback, setFeedback] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem("patientFeedback") || "[]");
-    } catch {
-      return [];
-    }
-  });
-  const [feedbackForm, setFeedbackForm] = useState({ name: "", condition: "", quote: "", rating: 5 });
+  const [feedback, setFeedback] = useState(() => getPublicReviewsLocal());
+  const [deviceLock, setDeviceLock] = useState(() => getReviewDeviceLock());
+  const [feedbackForm, setFeedbackForm] = useState({ name: "", contact: "", condition: "", quote: "", rating: 5 });
   const [reviewSubmittedMsg, setReviewSubmittedMsg] = useState("");
+  const [reviewErrorMsg, setReviewErrorMsg] = useState("");
+  const [submittingReview, setSubmittingReview] = useState(false);
   const [isMarqueePaused, setIsMarqueePaused] = useState(false);
   const [isReviewHighlighted, setIsReviewHighlighted] = useState(() => {
     if (typeof window === "undefined") return false;
     const h = String(window.location.hash || "").toLowerCase();
     return h === "#reviews" || h === "#review" || h === "#feedback" || String(window.location.search || "").toLowerCase().includes("review=1");
   });
-  const allTestimonials = [...testimonials, ...feedback.map((item) => [item.name, item.condition, item.quote, item.rating || "5"])];
+  const allTestimonials = [
+    ...testimonials,
+    ...feedback.map((item) => [item.name, item.condition, item.quote, item.rating || "5"])
+  ];
 
   useEffect(() => {
-    localStorage.setItem("patientFeedback", JSON.stringify(feedback));
-  }, [feedback]);
+    let active = true;
+    syncPublicReviewsFromCloud().then((list) => {
+      if (active && Array.isArray(list)) {
+        setFeedback(list);
+      }
+    }).catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     const checkReviewHighlight = () => {
@@ -1296,28 +1296,30 @@ function Testimonials() {
 
   const updateFeedback = (event) => {
     const { name, value } = event.target;
+    setReviewErrorMsg("");
     setFeedbackForm((current) => ({ ...current, [name]: value }));
   };
 
-  const addFeedback = (event) => {
+  const addFeedback = async (event) => {
     event.preventDefault();
-    const numericRating = Math.min(5, Math.max(1, Number(feedbackForm.rating) || 5));
-    const finalName = feedbackForm.name.trim() || "Verified Patient";
-    const finalCondition = feedbackForm.condition.trim() || "Physiotherapy Care";
-    const finalQuote = feedbackForm.quote.trim() || `Rated ${numericRating}/5 ★ for Physiotherapy & Rehab Care.`;
-
-    setFeedback((current) => [
-      {
-        name: finalName,
-        condition: finalCondition,
-        quote: finalQuote,
-        rating: String(numericRating)
-      },
-      ...current
-    ]);
-    setReviewSubmittedMsg(`✅ Thank you${feedbackForm.name.trim() ? `, ${feedbackForm.name.trim()}` : ""}! Your ${numericRating}★ rating has been submitted.`);
-    setFeedbackForm({ name: "", condition: "", quote: "", rating: 5 });
-    setTimeout(() => setReviewSubmittedMsg(""), 5000);
+    if (submittingReview) return;
+    setReviewErrorMsg("");
+    setReviewSubmittedMsg("");
+    setSubmittingReview(true);
+    try {
+      const res = await submitPublicReview(feedbackForm);
+      if (Array.isArray(res.reviews)) {
+        setFeedback(res.reviews);
+      }
+      setDeviceLock(getReviewDeviceLock());
+      const starsCount = Math.min(5, Math.max(1, Number(feedbackForm.rating) || 5));
+      setReviewSubmittedMsg(`✅ Thank you, ${feedbackForm.name.trim()}! Your ${starsCount}★ review is now live.`);
+      setFeedbackForm({ name: "", contact: "", condition: "", quote: "", rating: 5 });
+    } catch (err) {
+      setReviewErrorMsg(err.message || "Unable to submit review. Only 1 review per user is allowed.");
+    } finally {
+      setSubmittingReview(false);
+    }
   };
 
   const activeRatingNum = Math.min(5, Math.max(1, Number(feedbackForm.rating) || 5));
@@ -1329,7 +1331,7 @@ function Testimonials() {
     1: "1/5 • Needs Care"
   };
 
-  // Dynamic Google-Reviews style metrics computed live across all reviews
+  // Dynamic Google-Reviews style metrics computed live strictly from verified submitted reviews
   const totalReviewsCount = allTestimonials.length;
   const ratingCounts = [5, 4, 3, 2, 1].map((star) => ({
     star,
@@ -1337,7 +1339,12 @@ function Testimonials() {
   }));
   const averageRating = totalReviewsCount > 0
     ? (allTestimonials.reduce((sum, [, , , r]) => sum + Math.min(5, Math.max(1, Number(r || 5))), 0) / totalReviewsCount).toFixed(1)
-    : "5.0";
+    : "0.0";
+  const roundedSummaryStars = totalReviewsCount > 0 ? Math.round(Number(averageRating)) : 0;
+
+  const marqueeItems = totalReviewsCount >= 3
+    ? [...allTestimonials, ...allTestimonials]
+    : allTestimonials;
 
   return (
     <section id="reviews" className="section testimonials-section">
@@ -1356,7 +1363,9 @@ function Testimonials() {
               <div className="gr-score-row">
                 <span className="gr-big-score">{averageRating}</span>
                 <div className="gr-score-meta">
-                  <div className="gr-stars">★★★★★</div>
+                  <div className={`gr-stars ${totalReviewsCount === 0 ? "is-empty" : ""}`}>
+                    {"★".repeat(roundedSummaryStars)}{"☆".repeat(5 - roundedSummaryStars)}
+                  </div>
                   <div className="gr-count-text">
                     Based on <strong>{totalReviewsCount}</strong> {totalReviewsCount === 1 ? "review" : "reviews"}
                   </div>
@@ -1373,7 +1382,9 @@ function Testimonials() {
                     <div className="gr-bar-track">
                       <div className="gr-bar-fill" style={{ width: `${pct}%` }} />
                     </div>
-                    <span className="gr-bar-num">{count}</span>
+                    <span className="gr-bar-num">
+                      {count} {count === 1 ? "user" : "users"}
+                    </span>
                   </div>
                 );
               })}
@@ -1383,29 +1394,77 @@ function Testimonials() {
 
         <form className={`feedback-form ${isReviewHighlighted ? "review-focus-highlight" : ""}`} onSubmit={addFeedback}>
           <div className="feedback-form-header">
-            <span className="feedback-form-badge">⭐ Rate Your Visit (Quick Review)</span>
-            <span className="feedback-form-sub">Step 1: Tap stars below • Step 2: Feedback is optional, tap Post Review</span>
+            <span className="feedback-form-badge">⭐ Rate Your Visit (1 Review Per User)</span>
+            <span className="feedback-form-sub">Enter your Name &amp; Phone or Email below so your rating counts once.</span>
           </div>
-          <div className="star-rating" role="radiogroup" aria-label="Select Star Rating">
-            <div className="star-rating-stars">
-              {[1, 2, 3, 4, 5].map((star) => (
-                <button
-                  type="button"
-                  key={star}
-                  className={star <= activeRatingNum ? "star active" : "star"}
-                  onClick={() => setFeedbackForm({ ...feedbackForm, rating: star })}
-                  aria-label={`Rate ${star} out of 5 stars`}
-                >
-                  ★
-                </button>
-              ))}
+
+          {deviceLock && deviceLock.contactKey ? (
+            <div className="feedback-already-reviewed-card" role="status">
+              <div className="far-title">✅ Review Already Submitted</div>
+              <p className="far-desc">
+                Thank you, <strong>{deviceLock.name || "Verified Patient"}</strong>! You gave{" "}
+                <strong>{deviceLock.rating || 5}★</strong>. Only <strong>1 review</strong> is allowed per phone number, email ID, or device.
+              </p>
             </div>
-            <span className="star-rating-label">{ratingLabels[activeRatingNum]}</span>
-          </div>
-          <input name="name" value={feedbackForm.name} onChange={updateFeedback} placeholder="Your name (Optional)" />
-          <input name="condition" value={feedbackForm.condition} onChange={updateFeedback} placeholder="Treatment / pain area (Optional)" />
-          <textarea name="quote" value={feedbackForm.quote} onChange={updateFeedback} placeholder="Write feedback (Optional — or just tap stars &amp; post)" rows="2" />
-          <button type="submit">⭐ Post Review &amp; Rating</button>
+          ) : (
+            <>
+              <div className="star-rating" role="radiogroup" aria-label="Select Star Rating">
+                <div className="star-rating-stars">
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <button
+                      type="button"
+                      key={star}
+                      className={star <= activeRatingNum ? "star active" : "star"}
+                      onClick={() => setFeedbackForm({ ...feedbackForm, rating: star })}
+                      aria-label={`Rate ${star} out of 5 stars`}
+                    >
+                      ★
+                    </button>
+                  ))}
+                </div>
+                <span className="star-rating-label">{ratingLabels[activeRatingNum]}</span>
+              </div>
+              <input
+                name="name"
+                required
+                value={feedbackForm.name}
+                onChange={updateFeedback}
+                placeholder="Your Full Name * (Shown in reviews)"
+              />
+              <input
+                name="contact"
+                required
+                value={feedbackForm.contact}
+                onChange={updateFeedback}
+                placeholder="10-Digit Mobile No. or Email ID * (1 review/user)"
+              />
+              <div className="feedback-privacy-note">
+                🔒 Mobile/Email stays hidden &amp; only checks that each person submits 1 review.
+              </div>
+              <input
+                name="condition"
+                value={feedbackForm.condition}
+                onChange={updateFeedback}
+                placeholder="Pain area / Treatment (Optional)"
+              />
+              <textarea
+                name="quote"
+                value={feedbackForm.quote}
+                onChange={updateFeedback}
+                placeholder="Write feedback (Optional — or just tap stars & post)"
+                rows="2"
+              />
+              <button type="submit" disabled={submittingReview}>
+                {submittingReview ? "Checking & Posting..." : "⭐ Post Verified Review"}
+              </button>
+            </>
+          )}
+
+          {reviewErrorMsg && (
+            <div className="feedback-error-banner" role="alert">
+              ⚠️ {reviewErrorMsg}
+            </div>
+          )}
           {reviewSubmittedMsg && (
             <div className="feedback-submitted-banner" role="status">
               {reviewSubmittedMsg}
@@ -1414,38 +1473,45 @@ function Testimonials() {
         </form>
       </div>
 
-      <div
-        className={`testimonial-window ${isMarqueePaused ? "is-paused" : ""}`}
-        aria-label="Continuous Patient Reviews Carousel (Hover to Pause)"
-        onMouseEnter={() => setIsMarqueePaused(true)}
-        onMouseLeave={() => setIsMarqueePaused(false)}
-        onTouchStart={() => setIsMarqueePaused(true)}
-        onTouchEnd={() => setIsMarqueePaused(false)}
-      >
-        <div
-          className="testimonial-track"
-          style={isMarqueePaused ? { animationPlayState: "paused" } : undefined}
-        >
-          {[...allTestimonials, ...allTestimonials].map(([name, condition, quote, rating], index) => {
-            const starCount = Math.min(5, Math.max(1, Number(rating || 5)));
-            const initials = String(name || "P").trim().split(/\s+/).map(w => w[0]).join("").slice(0, 2).toUpperCase() || "P";
-            return (
-              <article className="testimonial-card" key={`${name}-${index}`}>
-                <div className="tc-top-row">
-                  <div className="tc-avatar">{initials}</div>
-                  <div className="tc-user-meta">
-                    <h3>{name}</h3>
-                    <span>{condition}</span>
-                  </div>
-                  <span className="tc-verified-pill">✓ Verified</span>
-                </div>
-                <div className="stars">{"★".repeat(starCount)}{"☆".repeat(5 - starCount)}</div>
-                <p>“{quote}”</p>
-              </article>
-            );
-          })}
+      {totalReviewsCount === 0 ? (
+        <div className="testimonial-empty-box">
+          <strong>0 Reviews Yet</strong>
+          <span>Be the first patient to rate Dr. Satyam Vishwakarma above — your name &amp; rating will appear live right here.</span>
         </div>
-      </div>
+      ) : (
+        <div
+          className={`testimonial-window ${isMarqueePaused ? "is-paused" : ""}`}
+          aria-label="Continuous Patient Reviews Carousel (Hover to Pause)"
+          onMouseEnter={() => setIsMarqueePaused(true)}
+          onMouseLeave={() => setIsMarqueePaused(false)}
+          onTouchStart={() => setIsMarqueePaused(true)}
+          onTouchEnd={() => setIsMarqueePaused(false)}
+        >
+          <div
+            className={`testimonial-track ${totalReviewsCount < 3 ? "single-marquee-track" : ""}`}
+            style={isMarqueePaused ? { animationPlayState: "paused" } : undefined}
+          >
+            {marqueeItems.map(([name, condition, quote, rating], index) => {
+              const starCount = Math.min(5, Math.max(1, Number(rating || 5)));
+              const initials = String(name || "P").trim().split(/\s+/).map(w => w[0]).join("").slice(0, 2).toUpperCase() || "P";
+              return (
+                <article className="testimonial-card" key={`${name}-${index}`}>
+                  <div className="tc-top-row">
+                    <div className="tc-avatar">{initials}</div>
+                    <div className="tc-user-meta">
+                      <h3>{name}</h3>
+                      <span>{condition}</span>
+                    </div>
+                    <span className="tc-verified-pill">✓ Verified</span>
+                  </div>
+                  <div className="stars">{"★".repeat(starCount)}{"☆".repeat(5 - starCount)}</div>
+                  <p>“{quote}”</p>
+                </article>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </section>
   );
 }

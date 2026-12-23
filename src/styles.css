@@ -2195,6 +2195,51 @@ textarea:focus {
   text-align: center;
 }
 
+.feedback-error-banner {
+  background: #fef2f2;
+  border: 1.5px solid #ef4444;
+  color: #b91c1c;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 12.5px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.feedback-privacy-note {
+  font-size: 11px;
+  color: #64748b;
+  font-weight: 600;
+  margin-top: -6px;
+}
+
+.feedback-already-reviewed-card {
+  background: #ecfdf5;
+  border: 1.5px solid #34d399;
+  border-radius: 12px;
+  padding: 14px 16px;
+  display: grid;
+  gap: 6px;
+}
+
+.feedback-already-reviewed-card .far-title {
+  font-size: 14px;
+  font-weight: 900;
+  color: #065f46;
+}
+
+.feedback-already-reviewed-card .far-desc {
+  margin: 0;
+  font-size: 12.5px;
+  color: #047857;
+  line-height: 1.45;
+  font-weight: 600;
+}
+
+.gr-stars.is-empty {
+  color: #cbd5e1;
+}
+
 #reviews {
   scroll-margin-top: 78px;
 }
@@ -2329,10 +2374,13 @@ textarea:focus {
 }
 
 .gr-bar-num {
-  width: 18px;
+  min-width: 54px;
+  width: auto;
   text-align: right;
   flex-shrink: 0;
-  color: #64748b;
+  color: #475569;
+  font-weight: 700;
+  white-space: nowrap;
 }
 
 @media (max-width: 560px) {
@@ -2356,6 +2404,35 @@ textarea:focus {
   width: max-content;
   will-change: transform;
   animation: continuousScroll 38s linear infinite;
+}
+
+.testimonial-track.single-marquee-track {
+  animation: singleCardGlide 14s ease-in-out infinite;
+}
+
+.testimonial-empty-box {
+  background: #ffffff;
+  border: 1.5px dashed #b8d7ee;
+  border-radius: 16px;
+  padding: 22px 20px;
+  text-align: center;
+  display: grid;
+  gap: 4px;
+  color: #475569;
+}
+
+.testimonial-empty-box strong {
+  color: #082b45;
+  font-size: 15px;
+}
+
+.testimonial-empty-box span {
+  font-size: 13px;
+}
+
+@keyframes singleCardGlide {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(36px); }
 }
 
 .testimonial-window:hover .testimonial-track,

@@ -276,6 +276,10 @@ function doGet(e) {
       return handleDoctorFetchAll(ss);
     }
 
+    if (action === "get_reviews") {
+      return handleGetPublicReviews(ss);
+    }
+
     if (action === "backup_status" || action === "get_backup_status") {
       return handleDoctorGetBackupStatus(ss);
     }
@@ -324,6 +328,10 @@ function doPost(e) {
 
     if (action === "sync_enquiry" || action === "submit_enquiry") {
       return handlePublicEnquiry(ss, data);
+    }
+
+    if (action === "submit_review") {
+      return handleSubmitPublicReview(ss, data);
     }
 
     if (action === "patient_login") {
@@ -1815,4 +1823,80 @@ function handleDoctorGetBackupStatus(ss) {
     folderUrl: props.getProperty("LAST_DRIVE_FOLDER_URL") || "",
     folderName: DRIVE_BACKUP_FOLDER_NAME
   }, "Drive backup status retrieved.");
+}
+
+// =============================================================================
+// 12. VERIFIED PUBLIC REVIEWS (1 REVIEW PER PHONE / EMAIL)
+// =============================================================================
+function getOrCreateReviewsSheet_(ss) {
+  var sheet = ss.getSheetByName("REVIEWS");
+  if (!sheet) {
+    sheet = ss.insertSheet("REVIEWS");
+    sheet.appendRow([
+      "reviewId",
+      "name",
+      "contactKey",
+      "condition",
+      "quote",
+      "rating",
+      "createdAt"
+    ]);
+  }
+  return sheet;
+}
+
+function handleGetPublicReviews(ss) {
+  var sheet = ss.getSheetByName("REVIEWS");
+  var reviews = [];
+  if (sheet && sheet.getLastRow() > 1) {
+    var rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, 7).getValues();
+    rows.forEach(function(r) {
+      if (r[0] || r[1]) {
+        reviews.push({
+          id: String(r[0] || ""),
+          name: String(r[1] || "Verified Patient"),
+          contactKey: String(r[2] || ""),
+          condition: String(r[3] || "Physiotherapy Care"),
+          quote: String(r[4] || ""),
+          rating: String(r[5] || "5"),
+          createdAt: String(r[6] || "")
+        });
+      }
+    });
+  }
+  return successResponse({ reviews: reviews.reverse() }, "Reviews retrieved.");
+}
+
+function handleSubmitPublicReview(ss, data) {
+  var name = String(data.name || "").trim();
+  var contactKey = String(data.contactKey || "").trim().toLowerCase();
+  var ratingNum = Math.min(5, Math.max(1, Number(data.rating) || 5));
+  if (!name || !contactKey) {
+    return errorResponse("INVALID_REVIEW", "Name and phone or email are required.");
+  }
+  var sheet = getOrCreateReviewsSheet_(ss);
+  if (sheet.getLastRow() > 1) {
+    var existing = sheet.getRange(2, 3, sheet.getLastRow() - 1, 1).getValues();
+    for (var i = 0; i < existing.length; i++) {
+      if (String(existing[i][0] || "").trim().toLowerCase() === contactKey) {
+        return errorResponse("DUPLICATE_REVIEW", "Only 1 review is allowed per phone number or email ID.");
+      }
+    }
+  }
+  var reviewId = String(data.id || ("REV-" + new Date().getTime()));
+  var condition = String(data.condition || "Physiotherapy Care").trim() || "Physiotherapy Care";
+  var quote = String(data.quote || ("Rated " + ratingNum + "/5 for Physiotherapy & Rehab Care.")).trim();
+  var createdAt = String(data.createdAt || new Date().toISOString());
+  sheet.appendRow([reviewId, name, contactKey, condition, quote, String(ratingNum), createdAt]);
+  return successResponse({
+    review: {
+      id: reviewId,
+      name: name,
+      contactKey: contactKey,
+      condition: condition,
+      quote: quote,
+      rating: String(ratingNum),
+      createdAt: createdAt
+    }
+  }, "Review recorded.");
 }

@@ -19,10 +19,41 @@ const navItems = [
   ["Clinical Services", "#treatments"],
   ["Body Map", "#body-map"],
   ["Rehab Pathways", "#programs"],
-  ["Patient FAQs & Guide", "#faqs"],
   ["Consultation", "#consultation"],
-  ["Contact", "#contact"]
+  ["Reviews", "#reviews"]
 ];
+
+function SvgIcon({ name, size = 18, className = "" }) {
+  const p = { width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", className, "aria-hidden": "true" };
+  switch (name) {
+    case "refresh":
+      return <svg {...p}><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" /><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" /><path d="M16 16h5v5" /></svg>;
+    case "menu":
+      return <svg {...p}><line x1="4" y1="6" x2="20" y2="6" /><line x1="4" y1="12" x2="20" y2="12" /><line x1="4" y1="18" x2="20" y2="18" /></svg>;
+    case "user":
+      return <svg {...p}><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>;
+    case "lock":
+      return <svg {...p}><rect width="18" height="11" x="3" y="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>;
+    case "home":
+      return <svg {...p}><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /><polyline points="9 22 9 12 15 12 15 22" /></svg>;
+    case "activity":
+      return <svg {...p}><path d="M22 12h-4l-3 9L9 3l-3 9H2" /></svg>;
+    case "star":
+      return <svg {...p}><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" /></svg>;
+    case "grid":
+      return <svg {...p}><rect width="7" height="7" x="3" y="3" rx="1.5" /><rect width="7" height="7" x="14" y="3" rx="1.5" /><rect width="7" height="7" x="14" y="14" rx="1.5" /><rect width="7" height="7" x="3" y="14" rx="1.5" /></svg>;
+    case "pin":
+      return <svg {...p}><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" /><circle cx="12" cy="10" r="3" /></svg>;
+    case "check":
+      return <svg {...p}><polyline points="20 6 9 17 4 12" /></svg>;
+    case "card":
+      return <svg {...p}><rect width="20" height="14" x="2" y="5" rx="2" /><line x1="2" y1="10" x2="22" y2="10" /></svg>;
+    case "phone":
+      return <svg {...p}><rect width="14" height="20" x="5" y="2" rx="2" ry="2" /><line x1="12" y1="18" x2="12.01" y2="18" /></svg>;
+    default:
+      return null;
+  }
+}
 
 const stats = [
   ["DPT, BPT", "Clinical Diagnostics & Therapeutics"],
@@ -257,32 +288,15 @@ function Header({ onOpenDoctorPortal, onOpenPatientPortal, onOpenDownloadApp, th
           <div className="header-actions-group">
             <button
               type="button"
-              className="header-rect-btn"
+              className="header-rect-btn header-refresh-pill"
               onClick={handleHeaderQuickRefresh}
               disabled={quickSyncState === "syncing"}
               title="Fast Refresh & Check for App Updates"
-              style={{
-                background: quickSyncState === "done" ? "rgba(16, 185, 129, 0.35)" : "rgba(255, 255, 255, 0.14)",
-                border: quickSyncState === "done" ? "1px solid #34d399" : "1px solid rgba(255, 255, 255, 0.28)",
-                color: "#ffffff",
-                padding: "0 9px",
-                minWidth: "34px"
-              }}
             >
-            <span className="portal-rect-icon">
-              {quickSyncState === "done" ? "✅" : quickSyncState === "syncing" ? <span className="spinning-hourglass">⏳</span> : "🔄"}
-            </span>
-            <span className="rect-btn-text">{quickSyncState === "syncing" ? "Syncing..." : quickSyncState === "done" ? "Updated" : "Refresh"}</span>
-            </button>
-
-            <button
-              className="header-rect-btn patient-portal-rect-btn"
-              onClick={() => { setMobileMenuOpen(false); onOpenPatientPortal(); }}
-              title="Patient Portal — Visits, Receipts & Recovery Plan"
-            >
-              <span className="portal-rect-icon">👤</span>
-              <span className="rect-btn-text">Patient Portal</span>
-              <span className="rect-btn-text-short">Patient</span>
+              <span className={`portal-rect-icon ${quickSyncState === "syncing" ? "spin-svg" : ""}`}>
+                {quickSyncState === "done" ? <SvgIcon name="check" size={16} /> : <SvgIcon name="refresh" size={16} />}
+              </span>
+              <span className="rect-btn-text">{quickSyncState === "syncing" ? "Syncing..." : quickSyncState === "done" ? "Synced" : "Refresh"}</span>
             </button>
 
             <button
@@ -290,7 +304,7 @@ function Header({ onOpenDoctorPortal, onOpenPatientPortal, onOpenDownloadApp, th
               onClick={() => { setMobileMenuOpen(false); onOpenDoctorPortal(); }}
               title="Doctor Login & Clinic Management"
             >
-              <span className="portal-rect-icon">🔒</span>
+              <span className="portal-rect-icon"><SvgIcon name="lock" size={15} /></span>
               <span className="rect-btn-text">Doctor Portal</span>
             </button>
             <a
@@ -302,19 +316,15 @@ function Header({ onOpenDoctorPortal, onOpenPatientPortal, onOpenDownloadApp, th
             </a>
 
             <button
-              className="mobile-menu-toggle-btn"
+              className="mobile-menu-toggle-btn header-more-pill"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
+              aria-label={mobileMenuOpen ? "Close navigation menu" : "Open menu & portals"}
               aria-expanded={mobileMenuOpen}
             >
               {mobileMenuOpen ? (
                 <span className="menu-icon-cross">✕</span>
               ) : (
-                <span className="menu-icon-bars">
-                  <span></span>
-                  <span></span>
-                  <span></span>
-                </span>
+                <SvgIcon name="menu" size={20} />
               )}
             </button>
           </div>
@@ -352,66 +362,38 @@ function Header({ onOpenDoctorPortal, onOpenPatientPortal, onOpenDownloadApp, th
                 href="https://shivamvishwakarma0000.github.io/vindhy-/"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="mobile-drawer-btn"
-                style={{
-                  background: "linear-gradient(135deg, #0d9488, #0f766e)",
-                  color: "#ffffff",
-                  border: "none",
-                  fontWeight: "800",
-                  padding: "12px 16px",
-                  borderRadius: "10px",
-                  boxShadow: "0 2px 8px rgba(13, 148, 136, 0.3)",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: "8px",
-                  textDecoration: "none",
-                  cursor: "pointer"
-                }}
+                className="mobile-drawer-btn drawer-mgmt-btn"
                 onClick={() => setMobileMenuOpen(false)}
                 title="Open Clinic Management App"
               >
-                <span>🗂️</span> Open Management App
+                <SvgIcon name="grid" size={17} />
+                <span>Open Management App</span>
               </a>
-              <button
-                className="mobile-drawer-btn download-btn android-download-btn"
-                onClick={() => { setMobileMenuOpen(false); onOpenDownloadApp(); }}
-                title="Download & Install Vindhy Physio App on Android"
-              >
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" style={{ marginRight: '4px' }}>
-                  <path d="M17.523 15.3414c-.5511 0-.9993-.4486-.9993-.9997s.4482-.9993.9993-.9993c.551 0 .9993.4482.9993.9993.0001.5511-.4482.9997-.9993.9997m-11.046 0c-.5511 0-.9993-.4486-.9993-.9997s.4482-.9993.9993-.9993c.5511 0 .9993.4482.9993.9993 0 .5511-.4482.9997-.9993.9997m11.4045-6.02l1.9973-3.4592a.416.416 0 00-.1521-.5676.416.416 0 00-.5676.1521l-2.0223 3.503C15.5902 8.4114 13.8533 8.081 12 8.081s-3.5902.3304-5.1367.8687L4.841 5.4467a.4161.4161 0 00-.5677-.1521.4157.4157 0 00-.1521.5676l1.9973 3.4592C2.6889 11.1867.3432 14.6589 0 18.761h24c-.3432-4.1021-2.6889-7.5743-6.1185-9.4396" />
-                </svg>
-                Download Vindhy Physio App
-              </button>
               <button
                 className="mobile-drawer-btn patient-btn"
                 onClick={() => { setMobileMenuOpen(false); onOpenPatientPortal(); }}
               >
-                <span>👤</span> Patient Portal
+                <SvgIcon name="user" size={17} />
+                <span>Patient Portal</span>
               </button>
               <button
                 className="mobile-drawer-btn doctor-btn"
                 onClick={() => { setMobileMenuOpen(false); onOpenDoctorPortal(); }}
               >
-                <span>🔒</span> Doctor Portal
+                <SvgIcon name="lock" size={17} />
+                <span>Doctor Portal</span>
+              </button>
+              <button
+                className="mobile-drawer-btn download-btn android-download-btn"
+                onClick={() => { setMobileMenuOpen(false); onOpenDownloadApp(); }}
+                title="Download & Install Vindhy Physio App"
+              >
+                <SvgIcon name="phone" size={17} />
+                <span>Download Vindhy Physio App</span>
               </button>
               <button
                 type="button"
                 className="mobile-drawer-btn refresh-sync-btn"
-                style={{
-                  background: "linear-gradient(135deg, #0284c7, #0369a1)",
-                  color: "#ffffff",
-                  border: "none",
-                  fontWeight: "800",
-                  padding: "12px 16px",
-                  borderRadius: "10px",
-                  boxShadow: "0 2px 8px rgba(2, 132, 199, 0.3)",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: "8px",
-                  cursor: "pointer"
-                }}
                 onClick={() => {
                   setMobileMenuOpen(false);
                   try {
@@ -433,7 +415,8 @@ function Header({ onOpenDoctorPortal, onOpenPatientPortal, onOpenDownloadApp, th
                 }}
                 title="Force refresh app and clear cache for latest updates"
               >
-                <span>🔄</span> Refresh App &amp; Sync Updates
+                <SvgIcon name="refresh" size={17} />
+                <span>Refresh App &amp; Sync Updates</span>
               </button>
             </div>
           </div>
@@ -457,30 +440,67 @@ function getUpcomingClinicDays(count = 6) {
   return days;
 }
 
-function Hero({ onOpenPatientPortal, onOpenDoctorPortal }) {
+function Hero({ onOpenDoctorPortal }) {
   const clinicDays = useMemo(() => getUpcomingClinicDays(6), []);
-  const [selectedHeroDay, setSelectedHeroDay] = useState(clinicDays[0]?.iso || "");
-  const [selectedHeroSlot, setSelectedHeroSlot] = useState("10:00 AM");
   const heroSlots = ["10:00 AM", "12:00 PM", "05:00 PM", "06:30 PM", "07:30 PM"];
+  const durations = ["Less than 1 Week", "1 to 2 Weeks", "1 to 3 Months", "Chronic (3+ Months)"];
+  const painOptions = [
+    "Spine & Back Pain (Sciatica / Slip Disc)",
+    "Neck & Cervical Spondylosis",
+    "Knee Pain & Arthritis / ACL",
+    "Cupping Therapy / Hijama",
+    "Frozen Shoulder & Rotator Cuff",
+    "Paralysis & Neuro Rehab",
+    "Sports Injury Recovery",
+    "Post-Surgical Rehab",
+    "Other Pain / General Physio"
+  ];
 
-  const jumpToBookSlot = (dayIso, timeSlot) => {
-    window.dispatchEvent(new CustomEvent("prefill-booking-slot", { detail: { dateIso: dayIso, timeSlot } }));
-    const el = document.getElementById("consultation");
-    if (el) el.scrollIntoView({ behavior: "smooth" });
+  const [selectedHeroDay, setSelectedHeroDay] = useState(clinicDays[0]?.iso || "");
+  const [selectedHeroSlot, setSelectedHeroSlot] = useState("05:00 PM");
+  const [quickBookForm, setQuickBookForm] = useState({
+    name: "",
+    phone: "",
+    painArea: painOptions[0],
+    duration: "1 to 2 Weeks"
+  });
+  const [quickStatus, setQuickStatus] = useState("idle"); // idle | invalid | loading | success | error
+  const [submittedBooking, setSubmittedBooking] = useState(null);
+
+  const handleQuickHeroSubmit = async (e) => {
+    e.preventDefault();
+    const cleanName = quickBookForm.name.trim();
+    const cleanPhone = quickBookForm.phone.replace(/\D/g, "").slice(-10);
+    if (cleanName.length < 2 || !/^[6-9]\d{9}$/.test(cleanPhone)) {
+      setQuickStatus("invalid");
+      return;
+    }
+    setQuickStatus("loading");
+    const payload = {
+      name: cleanName,
+      patientName: cleanName,
+      age: "",
+      painArea: quickBookForm.painArea,
+      duration: quickBookForm.duration,
+      appointmentDate: selectedHeroDay,
+      phone: cleanPhone,
+      concern: `Slot: ${selectedHeroSlot} • Duration: ${quickBookForm.duration}`
+    };
+    try {
+      await api.createEnquiry(payload);
+      setSubmittedBooking({ ...payload, slot: selectedHeroSlot });
+      setQuickStatus("success");
+      setQuickBookForm({ name: "", phone: "", painArea: painOptions[0], duration: "1 to 2 Weeks" });
+    } catch {
+      setQuickStatus("error");
+    }
   };
 
   return (
-    <section id="home" className="hero hero-2026">
-      <div className="hero-bg-overlay"></div>
+    <section id="home" className="hero hero-2026 hero-clean-surface">
       <div className="hero-inner hero-inner-2026">
-        {/* Left Editorial Column (Image 5 Inspiration + Direct Portal Pills) */}
-        <div className="hero-copy hero-copy-2026">
-          <div className="hero-verified-pill">
-            <span>✓ BHU-Trained Physiotherapist</span>
-            <span>•</span>
-            <span>7+ Years Clinical Care</span>
-          </div>
-
+        {/* Left Clean Image 1 Style Doctor Showcase (No Box Around Doctor, No Extra Text Clutter) */}
+        <div className="hero-copy hero-copy-2026 hero-showcase-minimal">
           <h1 className="hero-headline hero-headline-2026">
             Manage Your<br />
             Pain &amp; Recovery<br />
@@ -490,124 +510,152 @@ function Hero({ onOpenPatientPortal, onOpenDoctorPortal }) {
             </svg>
           </h1>
 
-          <p className="hero-lead hero-lead-2026">
-            Evidence-based spine care, cupping therapy, paralysis &amp; orthopedic rehabilitation by <strong>Dr. Satyam Vishwakarma</strong> in Vindhyachal, Mirzapur.
-          </p>
-
-          {/* Dark Capsule CTA ("Get Started ↗") + Instant Portals Row */}
-          <div className="hero-cta-dock-2026">
+          <div className="hero-cutout-doctor-stage">
+            <img
+              src="/doctor_satyam_green.png"
+              alt="Dr. Satyam Vishwakarma - Chief Physiotherapist"
+              className="hero-cutout-doctor-img"
+            />
             <a
-              className="hero-get-started-pill"
+              className="hero-get-started-pill hero-overlay-cta"
               href="#consultation"
               onClick={() => window.dispatchEvent(new CustomEvent("highlight-assessment"))}
             >
               <span>Book Free Consultation</span>
               <span className="hero-pill-arrow-circle" aria-hidden="true">↗</span>
             </a>
-
-            <button
-              type="button"
-              className="hero-portal-chip patient"
-              onClick={onOpenPatientPortal}
-            >
-              <span>👤</span> Patient Portal
-            </button>
-
-            <button
-              type="button"
-              className="hero-portal-chip doctor"
-              onClick={onOpenDoctorPortal}
-            >
-              <span>🔒</span> Doctor / Clinic OS
-            </button>
-          </div>
-
-          <div className="hero-mini-highlights">
-            <div className="hm-pill"><strong>FREE</strong> <span>1st Assessment</span></div>
-            <div className="hm-pill"><strong>₹200</strong> <span>Clinic Sitting</span></div>
-            <div className="hm-pill"><strong>DPT • BHU</strong> <span>Certified Care</span></div>
           </div>
         </div>
 
-        {/* Right Cobalt Interactive Doctor Card (Images 1 & 4 Inspiration) */}
+        {/* Right Cobalt Interactive In-Place Booking Card (Image 3 Look — Submits Directly Here!) */}
         <div className="hero-visual-frame hero-visual-2026">
           <div className="hero-doctor-cobalt-card">
             <div className="hdc-top-bar">
-              <span className="hdc-rating-pill">⭐ Clinic Verified • 7+ Yrs</span>
-              <a href="#contact" className="hdc-map-circle" title="View Clinic Map">📍</a>
+              <span className="hdc-rating-pill">
+                <SvgIcon name="star" size={13} /> Dr. Satyam Vishwakarma • DPT, BPT, CCYP (BHU)
+              </span>
+              <a href="#consultation" className="hdc-map-circle" title="View Clinic Map">
+                <SvgIcon name="pin" size={15} />
+              </a>
             </div>
 
-            <div className="hdc-profile-row">
-              <div className="hdc-info">
-                <span className="hdc-role-tag">Chief Physiotherapist</span>
-                <h2>Dr. Satyam Vishwakarma</h2>
-                <p>DPT, BPT, CCYP (BHU)</p>
-              </div>
-              <div className="hdc-avatar-wrap">
-                <img
-                  src="/doctor_satyam_green.png"
-                  alt="Dr. Satyam Vishwakarma"
-                  className="hdc-avatar-img"
-                />
-              </div>
-            </div>
-
-            {/* White Interactive Availability Sheet Inside Cobalt Card */}
             <div className="hdc-availability-sheet">
               <div className="hdc-avail-head">
-                <strong>Quick Availability</strong>
-                <span>Tap slot to book FREE →</span>
+                <strong>Book Consultation (1st Visit FREE)</strong>
+                <span>₹200 Session</span>
               </div>
 
-              <div className="hdc-date-capsules">
-                {clinicDays.map((day) => (
+              {quickStatus === "success" && submittedBooking ? (
+                <div className="hdc-booked-success-box">
+                  <div className="hdc-success-badge">
+                    <SvgIcon name="check" size={18} />
+                    <span>Consultation Request Submitted!</span>
+                  </div>
+                  <p className="hdc-success-meta">
+                    <strong>{submittedBooking.name}</strong> • {submittedBooking.appointmentDate} ({submittedBooking.slot})<br />
+                    {submittedBooking.painArea} • {submittedBooking.duration}
+                  </p>
+                  <a
+                    href={`https://api.whatsapp.com/send?phone=91${phoneWhatsApp}&text=${encodeURIComponent(`Hello Dr. Satyam Vishwakarma, reminder for my consultation booking:\n\n👤 Name: ${submittedBooking.name}\n📞 Phone: +91 ${submittedBooking.phone}\n📅 Date: ${submittedBooking.appointmentDate}\n⏰ Time: ${submittedBooking.slot}\n🩺 Pain Area: ${submittedBooking.painArea}\n⏱️ How Long: ${submittedBooking.duration}`)}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="hdc-wa-remind-btn"
+                  >
+                    <WhatsAppIcon /> Remind on WhatsApp ➔
+                  </a>
                   <button
                     type="button"
-                    key={day.iso}
-                    className={`hdc-date-cap ${selectedHeroDay === day.iso ? "active" : ""}`}
-                    onClick={() => setSelectedHeroDay(day.iso)}
+                    className="hdc-book-another-link"
+                    onClick={() => { setQuickStatus("idle"); setSubmittedBooking(null); }}
                   >
-                    <small>{day.isToday ? "Today" : day.shortDay}</small>
-                    <strong>{day.dayNum}</strong>
+                    Book Another Appointment
                   </button>
-                ))}
-              </div>
+                </div>
+              ) : (
+                <form onSubmit={handleQuickHeroSubmit} className="hdc-inline-booking-form">
+                  <div className="hdc-date-capsules">
+                    {clinicDays.map((day) => (
+                      <button
+                        type="button"
+                        key={day.iso}
+                        className={`hdc-date-cap ${selectedHeroDay === day.iso ? "active" : ""}`}
+                        onClick={() => setSelectedHeroDay(day.iso)}
+                      >
+                        <small>{day.isToday ? "Today" : day.shortDay}</small>
+                        <strong>{day.dayNum}</strong>
+                      </button>
+                    ))}
+                  </div>
 
-              <div className="hdc-time-chips">
-                {heroSlots.map((slot) => (
+                  <div className="hdc-time-chips">
+                    {heroSlots.map((slot) => (
+                      <button
+                        type="button"
+                        key={slot}
+                        className={`hdc-time-chip ${selectedHeroSlot === slot ? "active" : ""}`}
+                        onClick={() => setSelectedHeroSlot(slot)}
+                      >
+                        {slot}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="hdc-mini-fields-grid">
+                    <input
+                      type="text"
+                      required
+                      placeholder="Patient Name *"
+                      value={quickBookForm.name}
+                      onChange={(e) => { setQuickStatus("idle"); setQuickBookForm({ ...quickBookForm, name: e.target.value }); }}
+                    />
+                    <input
+                      type="tel"
+                      required
+                      maxLength="10"
+                      inputMode="numeric"
+                      placeholder="10-Digit Mobile *"
+                      value={quickBookForm.phone}
+                      onChange={(e) => { setQuickStatus("idle"); setQuickBookForm({ ...quickBookForm, phone: e.target.value }); }}
+                    />
+                    <select
+                      value={quickBookForm.painArea}
+                      onChange={(e) => setQuickBookForm({ ...quickBookForm, painArea: e.target.value })}
+                      aria-label="Select Pain Area"
+                    >
+                      {painOptions.map((opt) => (
+                        <option key={opt} value={opt}>{opt}</option>
+                      ))}
+                    </select>
+                    <select
+                      value={quickBookForm.duration}
+                      onChange={(e) => setQuickBookForm({ ...quickBookForm, duration: e.target.value })}
+                      aria-label="How long have you had this pain"
+                    >
+                      {durations.map((dur) => (
+                        <option key={dur} value={dur}>Duration: {dur}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {quickStatus === "invalid" && (
+                    <div className="hdc-inline-err">Please enter valid name and 10-digit mobile number.</div>
+                  )}
+                  {quickStatus === "error" && (
+                    <div className="hdc-inline-err">Could not send right now. Call +91 9793093316.</div>
+                  )}
+
                   <button
-                    type="button"
-                    key={slot}
-                    className={`hdc-time-chip ${selectedHeroSlot === slot ? "active" : ""}`}
-                    onClick={() => {
-                      setSelectedHeroSlot(slot);
-                      jumpToBookSlot(selectedHeroDay, slot);
-                    }}
+                    type="submit"
+                    disabled={quickStatus === "loading"}
+                    className="hdc-book-slot-btn"
                   >
-                    {slot}
+                    {quickStatus === "loading" ? "Submitting..." : `Confirm Free Consultation (${selectedHeroSlot}) →`}
                   </button>
-                ))}
-              </div>
-
-              <button
-                type="button"
-                className="hdc-book-slot-btn"
-                onClick={() => jumpToBookSlot(selectedHeroDay, selectedHeroSlot)}
-              >
-                Book Appointment ({selectedHeroSlot}) →
-              </button>
+                </form>
+              )}
             </div>
           </div>
         </div>
-      </div>
-
-      <div className="stats-strip stats-strip-2026">
-        {stats.map(([value, label]) => (
-          <div key={value} className="stat-box-3d">
-            <strong>{value}</strong>
-            <span>{label}</span>
-          </div>
-        ))}
       </div>
     </section>
   );
@@ -778,15 +826,47 @@ function Treatments() {
 }
 
 function BodyMap() {
-  const handleSelectPainRegion = (title) => {
-    window.dispatchEvent(new CustomEvent("prefill-assessment", { detail: title }));
-    const el = document.getElementById("consultation");
-    if (el) {
-      el.scrollIntoView({ behavior: "smooth" });
-      setTimeout(() => {
-        const nameInput = document.querySelector('input[name="name"]');
-        if (nameInput) nameInput.focus();
-      }, 400);
+  const clinicDays = useMemo(() => getUpcomingClinicDays(6), []);
+  const quickSlots = ["10:00 AM", "12:00 PM", "05:00 PM", "06:30 PM", "07:30 PM"];
+  const [modalRegion, setModalRegion] = useState(null);
+  const [modalDate, setModalDate] = useState(clinicDays[0]?.iso || "");
+  const [modalTime, setModalTime] = useState("05:00 PM");
+  const [modalName, setModalName] = useState("");
+  const [modalPhone, setModalPhone] = useState("");
+  const [modalState, setModalState] = useState("idle");
+  const [modalSubmitted, setModalSubmitted] = useState(null);
+
+  const openRegionConsult = (title) => {
+    setModalRegion(title);
+    setModalState("idle");
+    setModalSubmitted(null);
+  };
+
+  const submitQuickRegion = async (e) => {
+    e.preventDefault();
+    const cleanPhone = modalPhone.replace(/\D/g, "").slice(-10);
+    const cleanName = modalName.trim();
+    if (cleanName.length < 2 || !/^[6-9]\d{9}$/.test(cleanPhone)) {
+      setModalState("invalid");
+      return;
+    }
+    setModalState("loading");
+    const payload = {
+      name: cleanName,
+      patientName: cleanName,
+      age: "",
+      painArea: modalRegion || "Spine & Back Pain",
+      duration: "Body Map Quick Consult",
+      appointmentDate: modalDate,
+      phone: cleanPhone,
+      concern: `Preferred Slot: ${modalTime}`
+    };
+    try {
+      await api.createEnquiry(payload);
+      setModalSubmitted({ ...payload, slot: modalTime });
+      setModalState("success");
+    } catch {
+      setModalState("error");
     }
   };
 
@@ -794,49 +874,117 @@ function BodyMap() {
     <section id="body-map" className="section body-section">
       <div className="section-heading center">
         <p className="eyebrow">FIND YOUR PAIN AREA</p>
-        <h2>Select your pain region to pinpoint targeted clinical care.</h2>
+        <h2>Tap your pain region to choose a clinic slot</h2>
       </div>
-      <div className="body-grid">
-        {bodyProblems.map(([icon, title, copy, number, image]) => (
+      <div className="body-grid body-grid-clean">
+        {bodyProblems.map(([, title, , number, image]) => (
           <article
-            className="new-body-card"
+            className="new-body-card body-card-visual-only"
             key={title}
-            onClick={() => handleSelectPainRegion(title)}
-            style={{ cursor: "pointer" }}
-            title={`Select ${title} and book consultation`}
+            onClick={() => openRegionConsult(title)}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") openRegionConsult(title); }}
+            title={`Book consultation for ${title}`}
           >
-            <div className="card-image-box">
+            <div className="card-image-box card-image-box-full">
               {image ? <img src={image} alt={title} loading="lazy" /> : <div className="placeholder-img" />}
-              <span className="card-number-tag">{number}</span>
-            </div>
-            <div className="card-info-box">
-              <h3>{title}</h3>
-              <p>{copy}</p>
-              <div className="card-action-box">
-                <a
-                  href={`https://www.google.com/search?q=${encodeURIComponent("Vindhy Physiotherapy " + title + " treatment")}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="explore-btn"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  Explore
-                </a>
-                <button
-                  type="button"
-                  className="book-btn"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleSelectPainRegion(title);
-                  }}
-                >
-                  Consult Now
-                </button>
+              <div className="body-card-inline-overlay">
+                <span className="card-number-inline">{number}</span>
+                <h3>{title}</h3>
               </div>
             </div>
           </article>
         ))}
       </div>
+
+      {/* In-Place Quick Date & Timing Consult Modal (Triggered directly on Body Card tap) */}
+      {modalRegion && (
+        <div className="bm-consult-overlay" onClick={() => setModalRegion(null)}>
+          <div className="bm-consult-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+            <div className="bm-modal-head">
+              <div>
+                <span className="bm-region-badge">Pain Region Selected</span>
+                <h3>{modalRegion}</h3>
+              </div>
+              <button type="button" className="bm-close-btn" onClick={() => setModalRegion(null)}>✕</button>
+            </div>
+
+            {modalState === "success" && modalSubmitted ? (
+              <div className="hdc-booked-success-box">
+                <div className="hdc-success-badge">
+                  <SvgIcon name="check" size={18} />
+                  <span>Consultation Submitted!</span>
+                </div>
+                <p className="hdc-success-meta">
+                  <strong>{modalSubmitted.painArea}</strong> • {modalSubmitted.appointmentDate} ({modalSubmitted.slot})
+                </p>
+                <a
+                  href={`https://api.whatsapp.com/send?phone=91${phoneWhatsApp}&text=${encodeURIComponent(`Hello Dr. Satyam Vishwakarma, reminder for my consultation:\n\n👤 Name: ${modalSubmitted.name}\n📞 Phone: +91 ${modalSubmitted.phone}\n🩺 Pain Area: ${modalSubmitted.painArea}\n📅 Date: ${modalSubmitted.appointmentDate}\n⏰ Time: ${modalSubmitted.slot}`)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="hdc-wa-remind-btn"
+                >
+                  <WhatsAppIcon /> Remind on WhatsApp ➔
+                </a>
+              </div>
+            ) : (
+              <form onSubmit={submitQuickRegion} className="bm-modal-form">
+                <div className="bm-step-lbl">1. Choose Date &amp; Timing</div>
+                <div className="hdc-date-capsules">
+                  {clinicDays.map((d) => (
+                    <button
+                      type="button"
+                      key={d.iso}
+                      className={`hdc-date-cap ${modalDate === d.iso ? "active" : ""}`}
+                      onClick={() => setModalDate(d.iso)}
+                    >
+                      <small>{d.isToday ? "Today" : d.shortDay}</small>
+                      <strong>{d.dayNum}</strong>
+                    </button>
+                  ))}
+                </div>
+                <div className="hdc-time-chips">
+                  {quickSlots.map((slot) => (
+                    <button
+                      type="button"
+                      key={slot}
+                      className={`hdc-time-chip ${modalTime === slot ? "active" : ""}`}
+                      onClick={() => setModalTime(slot)}
+                    >
+                      {slot}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="bm-step-lbl">2. Your Contact (For Booking Confirmation)</div>
+                <div className="bm-contact-row">
+                  <input
+                    type="text"
+                    required
+                    placeholder="Your Name *"
+                    value={modalName}
+                    onChange={(e) => { setModalState("idle"); setModalName(e.target.value); }}
+                  />
+                  <input
+                    type="tel"
+                    required
+                    maxLength="10"
+                    inputMode="numeric"
+                    placeholder="10-Digit Mobile *"
+                    value={modalPhone}
+                    onChange={(e) => { setModalState("idle"); setModalPhone(e.target.value); }}
+                  />
+                </div>
+                {modalState === "invalid" && <div className="hdc-inline-err">Please enter valid name and 10-digit mobile number.</div>}
+                <button type="submit" disabled={modalState === "loading"} className="hdc-book-slot-btn">
+                  {modalState === "loading" ? "Sending..." : `Send Consultation (${modalTime}) →`}
+                </button>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
     </section>
   );
 }
@@ -1172,7 +1320,7 @@ function Assessment() {
               href={CLINIC_SHARE_URL}
               target="_blank"
               rel="noreferrer"
-              style={{ color: "#0284c7", fontWeight: "700", textDecoration: "none", display: "block", marginTop: "2px" }}
+              style={{ color: "#2E6CF6", fontWeight: "700", textDecoration: "none", display: "block", marginTop: "2px" }}
             >
               {clinicAddress} ↗
             </a>
@@ -1180,6 +1328,9 @@ function Assessment() {
               👆 Click address above to open and see exact location on Google Maps
             </div>
             <span className="timing-note" style={{ display: "block", marginTop: "4px" }}>Mon – Sat: 9:00 AM – 8:00 PM</span>
+          </div>
+          <div style={{ marginTop: "14px", borderRadius: "16px", overflow: "hidden", border: "1.5px solid #DCE5F3" }}>
+            <ClinicLeafletMap lat={CLINIC_EXACT_LOCATION.lat} lng={CLINIC_EXACT_LOCATION.lng} />
           </div>
         </div>
         <form className={`assessment-card ${highlightCard ? "highlight-focus" : ""}`} onSubmit={submit}>
@@ -2609,36 +2760,27 @@ function App() {
         themeProps={themeProps}
       />
       <main>
-        <Hero
-          onOpenPatientPortal={openPatientPortal}
-          onOpenDoctorPortal={openDoctorPortal}
-        />
+        <Hero onOpenDoctorPortal={openDoctorPortal} />
         <QuickActions />
         <LeadConsultant />
         <Treatments />
         <BodyMap />
         <Programs />
-        <PatientFAQSection />
         <Assessment />
         <Testimonials />
       </main>
-      <Footer
-        onOpenDoctorPortal={openDoctorPortal}
-        onOpenPatientPortal={openPatientPortal}
-        isDark={themeProps.isDark}
-      />
 
       <WhatsAppFloating />
 
-      {/* Public Mobile Bottom App Bar (Image 6 Aesthetic; hidden automatically inside Portals) */}
+      {/* Public Mobile Bottom App Bar (Image 6 Aesthetic; crisp SVG icons; hidden inside Portals) */}
       {!showDoctorPortal && !showPatientPortal && (
         <nav className="public-mobile-dock" aria-label="Quick clinic navigation">
           <a href="#home" className="pmd-item">
-            <span className="pmd-ico">🏠</span>
+            <span className="pmd-ico"><SvgIcon name="home" size={20} /></span>
             <span>Home</span>
           </a>
           <a href="#treatments" className="pmd-item">
-            <span className="pmd-ico">🩺</span>
+            <span className="pmd-ico"><SvgIcon name="activity" size={20} /></span>
             <span>Care</span>
           </a>
           <a
@@ -2650,7 +2792,7 @@ function App() {
             <span className="pmd-plus">+</span>
           </a>
           <a href="#reviews" className="pmd-item">
-            <span className="pmd-ico">⭐</span>
+            <span className="pmd-ico"><SvgIcon name="star" size={20} /></span>
             <span>Reviews</span>
           </a>
           <button
@@ -2658,7 +2800,7 @@ function App() {
             className="pmd-item"
             onClick={() => window.dispatchEvent(new CustomEvent("open-portal-menu"))}
           >
-            <span className="pmd-ico">🗂️</span>
+            <span className="pmd-ico"><SvgIcon name="grid" size={20} /></span>
             <span>Portals</span>
           </button>
         </nav>

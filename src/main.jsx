@@ -2462,16 +2462,20 @@ function Assessment() {
   );
 }
 
-function Testimonials() {
+function Testimonials({ isReviewOnlyMode = false, onExitReviewOnly }) {
   const [feedback, setFeedback] = useState(() => getPublicReviewsLocal());
   const [deviceLock, setDeviceLock] = useState(() => getReviewDeviceLock());
   const [autoIdentity] = useState(() => getOrCreateAutoReviewerIdentity());
-  const [feedbackForm, setFeedbackForm] = useState(() => ({
-    name: autoIdentity?.name && !/^verified patient/i.test(autoIdentity.name) ? autoIdentity.name : "",
-    email: autoIdentity?.source === "google" && autoIdentity?.contactKey?.startsWith("email:") ? autoIdentity.contactKey.replace(/^email:/, "") : "",
-    quote: "",
-    rating: 5
-  }));
+  const [feedbackForm, setFeedbackForm] = useState(() => {
+    const ptName = getReviewPrefillNameFromUrl();
+    const fallbackAutoName = autoIdentity?.name && !/^verified patient/i.test(autoIdentity.name) ? autoIdentity.name : "";
+    return {
+      name: ptName || fallbackAutoName || "",
+      email: autoIdentity?.source === "google" && autoIdentity?.contactKey?.startsWith("email:") ? autoIdentity.contactKey.replace(/^email:/, "") : "",
+      quote: "",
+      rating: 5
+    };
+  });
   const [fixLockName, setFixLockName] = useState("");
   const [reviewFilter, setReviewFilter] = useState("all");
   const [reviewSubmittedMsg, setReviewSubmittedMsg] = useState("");
@@ -2547,6 +2551,10 @@ function Testimonials() {
       if (h.startsWith("#reviews") || h.startsWith("#review") || h.startsWith("#feedback") || String(window.location.search || "").toLowerCase().includes("review=1")) {
         setIsReviewHighlighted(true);
         setTimeout(() => setIsReviewHighlighted(false), 4500);
+        const ptName = getReviewPrefillNameFromUrl();
+        if (ptName) {
+          setFeedbackForm((prev) => (prev.name ? prev : { ...prev, name: ptName }));
+        }
       }
     };
     checkReviewHighlight();
@@ -2627,7 +2635,19 @@ function Testimonials() {
     : filteredReviews;
 
   return (
-    <section id="reviews" className="section testimonials-section google-reviews-section">
+    <section id="reviews" className={`section testimonials-section google-reviews-section ${isReviewOnlyMode ? "is-review-only-mode" : ""}`}>
+      {isReviewOnlyMode && typeof onExitReviewOnly === "function" && (
+        <div className="review-only-top-bar">
+          <button
+            type="button"
+            className="review-only-back-btn"
+            onClick={onExitReviewOnly}
+          >
+            ← Visit Vindhy Clinic Home
+          </button>
+          <span className="review-only-pill">⭐ Official Patient Review Link</span>
+        </div>
+      )}
       <div className="gr-section-top">
         <p className="eyebrow">VERIFIED CLINIC REVIEWS</p>
         <h2>Patient Ratings &amp; Feedback</h2>
@@ -3373,11 +3393,35 @@ function AutoEnquiryModal({ isOpen, onClose }) {
   );
 }
 
+function getReviewPrefillNameFromUrl() {
+  if (typeof window === "undefined") return "";
+  try {
+    const searchParams = new URLSearchParams(window.location.search || "");
+    const hashStr = String(window.location.hash || "");
+    const hashQueryIdx = hashStr.indexOf("?");
+    const hashParams = hashQueryIdx >= 0 ? new URLSearchParams(hashStr.slice(hashQueryIdx + 1)) : null;
+    const raw =
+      searchParams.get("pt") ||
+      searchParams.get("patient") ||
+      searchParams.get("name") ||
+      (hashParams && (hashParams.get("pt") || hashParams.get("patient") || hashParams.get("name"))) ||
+      "";
+    return String(raw || "").trim().slice(0, 60);
+  } catch (e) {
+    return "";
+  }
+}
+
 function isReviewDeepLinkUrl() {
   if (typeof window === "undefined") return false;
   const h = String(window.location.hash || "").toLowerCase();
   const s = String(window.location.search || "").toLowerCase();
-  return h === "#reviews" || h === "#review" || h === "#feedback" || s.includes("review=1");
+  return (
+    h.startsWith("#reviews") ||
+    h.startsWith("#review") ||
+    h.startsWith("#feedback") ||
+    s.includes("review=1")
+  );
 }
 
 function App() {
@@ -3411,21 +3455,36 @@ function App() {
     return window.location.hash === "#exercises";
   });
   const [showAutoEnquiry, setShowAutoEnquiry] = useState(false);
+  const [isReviewOnlyMode, setIsReviewOnlyMode] = useState(() => isReviewDeepLinkUrl());
 
-  // Direct #reviews deep link handler: opens directly on Reviews / Feedback section cleanly
+  const exitReviewOnlyMode = () => {
+    setIsReviewOnlyMode(false);
+    try {
+      const url = new URL(window.location.href);
+      url.hash = "";
+      url.searchParams.delete("review");
+      url.searchParams.delete("pt");
+      window.history.replaceState(null, "", url.pathname + url.search);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch (e) {}
+  };
+
+  // Direct #reviews / #reviews?pt=... deep link handler: opens strictly on Review section cleanly
   useEffect(() => {
     const focusReviewSectionIfLinked = () => {
-      if (!isReviewDeepLinkUrl()) return;
+      const matched = isReviewDeepLinkUrl();
+      setIsReviewOnlyMode(matched);
+      if (!matched) return;
       setShowDoctorPortal(false);
       setShowPatientPortal(false);
       setShowExercisePortal(false);
       setShowAutoEnquiry(false);
       const scrollToReviews = () => {
         const el = document.getElementById("reviews");
-        if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+        if (el) el.scrollIntoView({ behavior: "instant", block: "start" });
       };
-      setTimeout(scrollToReviews, 120);
-      setTimeout(scrollToReviews, 450);
+      setTimeout(scrollToReviews, 60);
+      setTimeout(scrollToReviews, 220);
     };
     focusReviewSectionIfLinked();
     window.addEventListener("hashchange", focusReviewSectionIfLinked);
@@ -3756,20 +3815,28 @@ function App() {
         onOpenDownloadApp={() => setShowDownloadModal(true)}
         themeProps={themeProps}
       />
-      <main>
-        <Hero />
-        <CareProcess />
-        <Treatments />
-        <BodyMap />
-        <ClinicBookingSection />
-        <Testimonials />
-        <DoctorVisitingCard />
+      <main className={isReviewOnlyMode ? "review-only-main" : undefined}>
+        {isReviewOnlyMode ? (
+          <Testimonials isReviewOnlyMode onExitReviewOnly={exitReviewOnlyMode} />
+        ) : (
+          <>
+            <Hero />
+            <CareProcess />
+            <Treatments />
+            <BodyMap />
+            <ClinicBookingSection />
+            <Testimonials />
+            <DoctorVisitingCard />
+          </>
+        )}
       </main>
-      <Footer
-        onOpenDoctorPortal={openDoctorPortal}
-        onOpenPatientPortal={openPatientPortal}
-        isDark={themeProps.isDark}
-      />
+      {!isReviewOnlyMode && (
+        <Footer
+          onOpenDoctorPortal={openDoctorPortal}
+          onOpenPatientPortal={openPatientPortal}
+          isDark={themeProps.isDark}
+        />
+      )}
 
       <WhatsAppFloating />
 

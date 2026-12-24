@@ -1431,12 +1431,12 @@ export default function PatientPortal({ onClose, themeProps }) {
                   </div>
                 )}
 
-                <div className="appointment-booking-card" style={{ background: "#ffffff", border: "2px solid #0284c7", borderRadius: "18px", padding: "20px 22px", marginBottom: "20px", boxShadow: "0 4px 16px rgba(2, 132, 199, 0.1)" }}>
+                <div className="appointment-booking-card" style={{ background: "#ffffff", border: "2px solid #2E6CF6", borderRadius: "20px", padding: "20px 22px", marginBottom: "20px", boxShadow: "0 10px 28px rgba(29, 86, 224, 0.12)" }}>
                   <div className="booking-info" style={{ marginBottom: "16px" }}>
-                    <span style={{ fontSize: "11px", fontWeight: "800", background: "#e0f2fe", color: "#0369a1", padding: "3px 9px", borderRadius: "6px", textTransform: "uppercase" }}>
+                    <span style={{ fontSize: "11px", fontWeight: "800", background: "#EFF6FF", color: "#1D56E0", border: "1px solid #BFDBFE", padding: "4px 10px", borderRadius: "999px", textTransform: "uppercase", letterSpacing: "0.04em" }}>
                       {isPatientCompleted ? "🗓️ Request Follow-Up or SOS Checkup" : "🗓️ Schedule Your Next Visit"}
                     </span>
-                    <h3 className="appointment-schedule-title" style={{ color: "#0f172a", fontSize: "18.5px", fontWeight: "800", margin: "6px 0 4px 0" }}>
+                    <h3 className="appointment-schedule-title" style={{ color: "#0f172a", fontSize: "19px", fontWeight: "900", margin: "8px 0 4px 0" }}>
                       {isPatientCompleted ? "Need a post-recovery follow-up or checkup?" : "Need to schedule your next session?"}
                     </h3>
                     <p style={{ color: "#475569", fontSize: "13.5px", margin: 0 }}>
@@ -1511,13 +1511,13 @@ export default function PatientPortal({ onClose, themeProps }) {
                               type="button"
                               onClick={() => setSchedInlineDate(q.val)}
                               style={{
-                                padding: "5px 10px",
-                                borderRadius: "8px",
-                                border: schedInlineDate === q.val ? "2px solid #0284c7" : "1px solid #cbd5e1",
-                                background: schedInlineDate === q.val ? "#e0f2fe" : "#ffffff",
-                                color: schedInlineDate === q.val ? "#0369a1" : "#475569",
+                                padding: "6px 11px",
+                                borderRadius: "9px",
+                                border: schedInlineDate === q.val ? "2px solid #1D56E0" : "1px solid #cbd5e1",
+                                background: schedInlineDate === q.val ? "linear-gradient(135deg, #EFF6FF, #DBEAFE)" : "#ffffff",
+                                color: schedInlineDate === q.val ? "#1D56E0" : "#475569",
                                 fontSize: "12px",
-                                fontWeight: "700",
+                                fontWeight: "800",
                                 cursor: "pointer"
                               }}
                             >
@@ -1538,7 +1538,7 @@ export default function PatientPortal({ onClose, themeProps }) {
                           width: "100%",
                           padding: "10px 14px",
                           borderRadius: "10px",
-                          border: "1.5px solid #0284c7",
+                          border: "1.5px solid #2E6CF6",
                           fontSize: "14px",
                           fontWeight: "700",
                           color: "#0f172a",
@@ -1563,15 +1563,16 @@ export default function PatientPortal({ onClose, themeProps }) {
                             type="button"
                             onClick={() => setSchedInlineTime(slot)}
                             style={{
-                              padding: "7px 4px",
-                              borderRadius: "8px",
-                              border: schedInlineTime === slot ? "2px solid #0284c7" : "1px solid #cbd5e1",
-                              background: schedInlineTime === slot ? "#e0f2fe" : "#ffffff",
-                              color: schedInlineTime === slot ? "#0369a1" : "#334155",
+                              padding: "8px 4px",
+                              borderRadius: "9px",
+                              border: schedInlineTime === slot ? "2px solid #1D56E0" : "1px solid #cbd5e1",
+                              background: schedInlineTime === slot ? "linear-gradient(135deg, #2E6CF6 0%, #1D56E0 100%)" : "#ffffff",
+                              color: schedInlineTime === slot ? "#ffffff" : "#334155",
                               fontSize: "12px",
                               fontWeight: schedInlineTime === slot ? "800" : "600",
                               cursor: "pointer",
-                              textAlign: "center"
+                              textAlign: "center",
+                              boxShadow: schedInlineTime === slot ? "0 3px 10px rgba(29, 86, 224, 0.28)" : "none"
                             }}
                           >
                             {slot}
@@ -1615,15 +1616,15 @@ export default function PatientPortal({ onClose, themeProps }) {
                       disabled={schedInlineLoading}
                       style={{
                         width: "100%",
-                        background: "linear-gradient(135deg, #0284c7, #0369a1)",
+                        background: "linear-gradient(135deg, #2E6CF6 0%, #1D56E0 100%)",
                         color: "#ffffff",
                         border: "none",
-                        borderRadius: "10px",
-                        padding: "12px 18px",
-                        fontSize: "14px",
+                        borderRadius: "12px",
+                        padding: "13px 18px",
+                        fontSize: "14.5px",
                         fontWeight: "800",
                         cursor: schedInlineLoading ? "wait" : "pointer",
-                        boxShadow: "0 4px 12px rgba(2, 132, 199, 0.3)",
+                        boxShadow: "0 6px 18px rgba(29, 86, 224, 0.32)",
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "center",
@@ -1655,7 +1656,7 @@ export default function PatientPortal({ onClose, themeProps }) {
                     <a
                       href="tel:+919793093316"
                       className="patient-secondary-btn"
-                      style={{ flex: 1, minHeight: "38px", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "6px", padding: "8px 14px", fontSize: "12.5px", fontWeight: "700", borderRadius: "8px", background: "linear-gradient(135deg, #0284c7, #0369a1)", color: "#ffffff", textDecoration: "none", border: "none" }}
+                      style={{ flex: 1, minHeight: "40px", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "6px", padding: "8px 14px", fontSize: "12.5px", fontWeight: "800", borderRadius: "10px", background: "linear-gradient(135deg, #2E6CF6 0%, #1D56E0 100%)", color: "#ffffff", textDecoration: "none", border: "none", boxShadow: "0 4px 12px rgba(29, 86, 224, 0.25)" }}
                     >
                       📞 Call +91 9793093316
                     </a>
@@ -2683,13 +2684,13 @@ export default function PatientPortal({ onClose, themeProps }) {
 
                 {/* 1. MASTER TOP HEADER BOX */}
                 <div className="profile-master-header-box" style={{
-                  background: "linear-gradient(135deg, #071927, #0B2A3D)",
-                  borderRadius: "16px",
-                  padding: "20px",
+                  background: "linear-gradient(135deg, #1E40AF 0%, #1D56E0 55%, #2E6CF6 100%)",
+                  borderRadius: "20px",
+                  padding: "22px",
                   color: "#ffffff",
                   marginBottom: "16px",
-                  boxShadow: "0 6px 20px rgba(7, 25, 39, 0.25)",
-                  border: "1px solid rgba(255, 255, 255, 0.1)",
+                  boxShadow: "0 10px 28px rgba(29, 86, 224, 0.26)",
+                  border: "1px solid rgba(255, 255, 255, 0.2)",
                   display: "flex",
                   alignItems: "center",
                   gap: "18px",
@@ -2699,24 +2700,24 @@ export default function PatientPortal({ onClose, themeProps }) {
                   <div style={{ flex: "1 1 220px", minWidth: 0 }}>
                     <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", marginBottom: "6px" }}>
                       <span style={{
-                        background: "rgba(16, 185, 129, 0.2)",
-                        color: "#34d399",
-                        border: "1px solid #059669",
+                        background: "rgba(255, 255, 255, 0.18)",
+                        color: "#ffffff",
+                        border: "1px solid rgba(255, 255, 255, 0.36)",
                         fontWeight: "800",
                         fontSize: "12.5px",
                         padding: "3px 10px",
-                        borderRadius: "6px"
+                        borderRadius: "999px"
                       }}>
                         {patientProfile?.patientId || "VPR-2026-1001"}
                       </span>
                       <span style={{
                         fontSize: "12px",
-                        background: isPatientCompleted ? "rgba(16, 185, 129, 0.25)" : "rgba(56, 189, 248, 0.15)",
-                        color: isPatientCompleted ? "#34d399" : "#38bdf8",
+                        background: isPatientCompleted ? "rgba(16, 185, 129, 0.28)" : "rgba(255, 255, 255, 0.16)",
+                        color: isPatientCompleted ? "#a7f3d0" : "#e0f2fe",
                         padding: "3px 10px",
-                        borderRadius: "6px",
+                        borderRadius: "999px",
                         fontWeight: "800",
-                        border: isPatientCompleted ? "1px solid #059669" : "none"
+                        border: isPatientCompleted ? "1px solid rgba(110, 231, 183, 0.55)" : "1px solid rgba(255,255,255,0.28)"
                       }}>
                         {isPatientCompleted ? "✅ Completed & Recovered (Discharged)" : (patientProfile?.status || "Active")}
                       </span>
@@ -2727,22 +2728,22 @@ export default function PatientPortal({ onClose, themeProps }) {
                       style={{
                         margin: "2px 0 6px 0",
                         fontSize: "24px",
-                        fontWeight: "800",
+                        fontWeight: "900",
                         color: "#ffffff",
                         letterSpacing: "-0.3px",
                         wordBreak: "break-word",
-                        textShadow: "0 2px 10px rgba(0, 0, 0, 0.6)"
+                        textShadow: "0 2px 10px rgba(0, 0, 0, 0.25)"
                       }}
                     >
                       {patientProfile?.name || "Patient"}
                     </div>
 
-                    <div style={{ fontSize: "13.5px", color: "#cbd5e1", display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                    <div style={{ fontSize: "13.5px", color: "#e2e8f0", display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
                       <span>{patientProfile?.age || "--"} Yrs • {patientProfile?.gender || "Not specified"}</span>
                       <span>•</span>
                       <a
                         href={`tel:+91${patientProfile?.phone}`}
-                        style={{ color: "#38bdf8", textDecoration: "none", fontWeight: "700", display: "inline-flex", alignItems: "center", gap: "4px" }}
+                        style={{ color: "#ffffff", textDecoration: "none", fontWeight: "800", display: "inline-flex", alignItems: "center", gap: "4px", background: "rgba(255,255,255,0.14)", padding: "2px 9px", borderRadius: "999px" }}
                       >
                         📞 +91 {patientProfile?.phone}
                       </a>
@@ -2757,20 +2758,20 @@ export default function PatientPortal({ onClose, themeProps }) {
                   gap: "12px",
                   marginBottom: "16px"
                 }}>
-                  <div className="profile-detail-card" style={{ background: "var(--bg-card, #ffffff)", border: "1.5px solid #94a3b8", borderRadius: "12px", padding: "14px 16px", boxShadow: "0 2px 8px rgba(0,0,0,0.03)" }}>
-                    <div style={{ fontSize: "11px", fontWeight: "700", color: "#64748b", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: "4px" }}>
+                  <div className="profile-detail-card" style={{ background: "var(--bg-card, #ffffff)", border: "1.5px solid #cbd5e1", borderRadius: "14px", padding: "14px 16px", boxShadow: "0 4px 14px rgba(15, 23, 42, 0.04)" }}>
+                    <div style={{ fontSize: "11px", fontWeight: "800", color: "#1D56E0", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: "4px" }}>
                       🩺 Chief Concern / Problem
                     </div>
-                    <div style={{ fontSize: "14px", fontWeight: "700", color: "var(--heading, #0f172a)" }}>
+                    <div style={{ fontSize: "14.5px", fontWeight: "800", color: "var(--heading, #0f172a)" }}>
                       {patientProfile?.firstVisitReason || patientProfile?.reasonForVisit || patientProfile?.lastDiagnosis || "Physiotherapy Rehabilitation"}
                     </div>
                   </div>
 
-                  <div className="profile-detail-card" style={{ background: "var(--bg-card, #ffffff)", border: "1.5px solid #94a3b8", borderRadius: "12px", padding: "14px 16px", boxShadow: "0 2px 8px rgba(0,0,0,0.03)" }}>
-                    <div style={{ fontSize: "11px", fontWeight: "700", color: "#64748b", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: "4px" }}>
+                  <div className="profile-detail-card" style={{ background: "var(--bg-card, #ffffff)", border: "1.5px solid #cbd5e1", borderRadius: "14px", padding: "14px 16px", boxShadow: "0 4px 14px rgba(15, 23, 42, 0.04)" }}>
+                    <div style={{ fontSize: "11px", fontWeight: "800", color: "#1D56E0", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: "4px" }}>
                       📍 Clinic / Home Address
                     </div>
-                    <div style={{ fontSize: "14px", fontWeight: "700", color: "var(--heading, #0f172a)", marginBottom: "6px" }}>
+                    <div style={{ fontSize: "14px", fontWeight: "800", color: "var(--heading, #0f172a)", marginBottom: "6px" }}>
                       {patientProfile?.address || "Vindhyachal, Mirzapur"}
                     </div>
                     <a
@@ -2779,13 +2780,13 @@ export default function PatientPortal({ onClose, themeProps }) {
                       rel="noreferrer"
                       style={{
                         display: "block",
-                        background: "#f0f9ff",
-                        border: "1px solid #38bdf8",
-                        borderRadius: "6px",
-                        padding: "6px 8px",
-                        color: "#0369a1",
+                        background: "#EFF6FF",
+                        border: "1px solid #93C5FD",
+                        borderRadius: "8px",
+                        padding: "7px 10px",
+                        color: "#1D56E0",
                         fontSize: "11.5px",
-                        fontWeight: "700",
+                        fontWeight: "800",
                         textDecoration: "none",
                         lineHeight: "1.35"
                       }}
@@ -2797,32 +2798,32 @@ export default function PatientPortal({ onClose, themeProps }) {
                     </div>
                   </div>
 
-                  <div className="profile-detail-card" style={{ background: "var(--bg-card, #ffffff)", border: "1.5px solid #94a3b8", borderRadius: "12px", padding: "14px 16px", boxShadow: "0 2px 8px rgba(0,0,0,0.03)" }}>
-                    <div style={{ fontSize: "11px", fontWeight: "700", color: "#64748b", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: "4px" }}>
+                  <div className="profile-detail-card" style={{ background: "var(--bg-card, #ffffff)", border: "1.5px solid #cbd5e1", borderRadius: "14px", padding: "14px 16px", boxShadow: "0 4px 14px rgba(15, 23, 42, 0.04)" }}>
+                    <div style={{ fontSize: "11px", fontWeight: "800", color: "#1D56E0", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: "4px" }}>
                       📱 Alternate Mobile
                     </div>
-                    <div style={{ fontSize: "14px", fontWeight: "700", color: "var(--heading, #0f172a)" }}>
+                    <div style={{ fontSize: "14.5px", fontWeight: "800", color: "var(--heading, #0f172a)" }}>
                       {patientProfile?.altPhone ? `+91 ${patientProfile.altPhone}` : "Not provided"}
                     </div>
                   </div>
 
-                  <div className="profile-detail-card" style={{ background: "var(--bg-card, #ffffff)", border: "1.5px solid #94a3b8", borderRadius: "12px", padding: "14px 16px", boxShadow: "0 2px 8px rgba(0,0,0,0.03)" }}>
-                    <div style={{ fontSize: "11px", fontWeight: "700", color: "#64748b", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: "4px" }}>
+                  <div className="profile-detail-card" style={{ background: "var(--bg-card, #ffffff)", border: "1.5px solid #cbd5e1", borderRadius: "14px", padding: "14px 16px", boxShadow: "0 4px 14px rgba(15, 23, 42, 0.04)" }}>
+                    <div style={{ fontSize: "11px", fontWeight: "800", color: "#1D56E0", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: "4px" }}>
                       📅 Registration Date
                     </div>
-                    <div style={{ fontSize: "14px", fontWeight: "700", color: "var(--heading, #0f172a)" }}>
+                    <div style={{ fontSize: "14.5px", fontWeight: "800", color: "var(--heading, #0f172a)" }}>
                       {cleanDateOnly(patientProfile?.registrationDate)}
                     </div>
                   </div>
                 </div>
 
                 {/* 3. UNIVERSAL PASSWORD INFORMATION CARD */}
-                <div className="security-card credentials-info-box" style={{ borderRadius: "14px", border: "1.5px solid var(--line, #e2e8f0)", padding: "18px 20px", marginBottom: "16px", background: "var(--bg-card, #ffffff)" }}>
+                <div className="security-card credentials-info-box" style={{ borderRadius: "16px", border: "1.5px solid #cbd5e1", padding: "18px 20px", marginBottom: "16px", background: "var(--bg-card, #ffffff)", boxShadow: "0 4px 14px rgba(15, 23, 42, 0.04)" }}>
                   <div className="pin-head">
                     <div className="pin-title-row">
                       <span className="pin-icon">🔑</span>
                       <div>
-                        <h3 style={{ margin: "0 0 4px 0", fontSize: "16px", fontWeight: "800", color: "var(--heading)" }}>Clinic Login Credentials</h3>
+                        <h3 style={{ margin: "0 0 4px 0", fontSize: "16px", fontWeight: "900", color: "var(--heading)" }}>Clinic Login Credentials</h3>
                         <p style={{ margin: 0, fontSize: "13px", color: "var(--text-secondary)" }}>
                           Your account was enrolled at Vindhy Physiotherapy & Rehab Center by Dr. Satyam Vishwakarma.
                         </p>
@@ -2831,12 +2832,12 @@ export default function PatientPortal({ onClose, themeProps }) {
                   </div>
 
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "10px", marginTop: "14px" }}>
-                    <div style={{ background: "rgba(2, 132, 199, 0.05)", padding: "10px 14px", borderRadius: "10px", border: "1px solid rgba(2, 132, 199, 0.2)" }}>
-                      <label style={{ fontSize: "11px", color: "#64748b", fontWeight: "700", display: "block", marginBottom: "2px" }}>LOGIN ID</label>
-                      <strong style={{ color: "#0284c7", fontSize: "14px" }}>+91 {patientProfile?.phone || ""} <small style={{ color: "var(--text-muted)", fontWeight: "normal" }}>({patientProfile?.patientId || "VPR"})</small></strong>
+                    <div style={{ background: "#EFF6FF", padding: "11px 14px", borderRadius: "12px", border: "1.5px solid #BFDBFE" }}>
+                      <label style={{ fontSize: "11px", color: "#1E40AF", fontWeight: "800", display: "block", marginBottom: "2px" }}>LOGIN ID</label>
+                      <strong style={{ color: "#1D56E0", fontSize: "14px" }}>+91 {patientProfile?.phone || ""} <small style={{ color: "var(--text-muted)", fontWeight: "normal" }}>({patientProfile?.patientId || "VPR"})</small></strong>
                     </div>
-                    <div style={{ background: "rgba(22, 163, 74, 0.05)", padding: "10px 14px", borderRadius: "10px", border: "1px solid rgba(22, 163, 74, 0.2)" }}>
-                      <label style={{ fontSize: "11px", color: "#64748b", fontWeight: "700", display: "block", marginBottom: "2px" }}>INITIAL DEFAULT PASSWORD</label>
+                    <div style={{ background: "rgba(22, 163, 74, 0.06)", padding: "11px 14px", borderRadius: "12px", border: "1.5px solid rgba(22, 163, 74, 0.25)" }}>
+                      <label style={{ fontSize: "11px", color: "#15803d", fontWeight: "800", display: "block", marginBottom: "2px" }}>INITIAL DEFAULT PASSWORD</label>
                       <strong style={{ fontFamily: "monospace", letterSpacing: "1px", color: "#16a34a", fontSize: "14px" }}>vindhy</strong>
                     </div>
                   </div>
@@ -2850,8 +2851,8 @@ export default function PatientPortal({ onClose, themeProps }) {
                 </div>
 
                 {/* 4. CHANGE PASSWORD FORM */}
-                <div className="security-card" style={{ borderRadius: "14px", border: "1.5px solid var(--line, #e2e8f0)", padding: "18px 20px", background: "var(--bg-card, #ffffff)" }}>
-                  <h3 style={{ margin: "0 0 6px 0", fontSize: "16px", fontWeight: "800", color: "var(--heading)" }}>Change Your Password</h3>
+                <div className="security-card" style={{ borderRadius: "16px", border: "1.5px solid #cbd5e1", padding: "18px 20px", background: "var(--bg-card, #ffffff)", boxShadow: "0 4px 14px rgba(15, 23, 42, 0.04)" }}>
+                  <h3 style={{ margin: "0 0 6px 0", fontSize: "16px", fontWeight: "900", color: "var(--heading)" }}>Change Your Password</h3>
                   <p className="card-subtext" style={{ fontSize: "13px", color: "var(--text-secondary)", marginBottom: "14px" }}>
                     Enter your current password (enter <strong>vindhy</strong> if this is your first time) and choose a new password.
                   </p>

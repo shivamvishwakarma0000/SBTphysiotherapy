@@ -141,42 +141,61 @@ export default function AppUpdateNotifier() {
 
   const handleUpdateNow = async () => {
     setIsUpdating(true);
+    const ts = Date.now();
     try {
-      // 1. Tell all waiting service workers to skip waiting and activate
-      if ("serviceWorker" in navigator) {
-        const registrations = await navigator.serviceWorker.getRegistrations();
-        for (const reg of registrations) {
-          if (reg.waiting) {
-            reg.waiting.postMessage({ type: "SKIP_WAITING" });
+      sessionStorage.removeItem("app_update_dismissed_session");
+    } catch (e) {}
+
+    // Pre-warm fresh index.html & hashed JS/CSS assets while the current UI stays visible (eliminates 2-5s blank flash)
+    const prewarmTask = (async () => {
+      try {
+        if ("serviceWorker" in navigator) {
+          const registrations = await navigator.serviceWorker.getRegistrations();
+          for (const reg of registrations) {
+            if (reg.waiting) {
+              reg.waiting.postMessage({ type: "SKIP_WAITING" });
+            }
+            reg.update().catch(() => {});
           }
-          await reg.update().catch(() => {});
         }
-      }
 
-      // 2. Purge caches to pull fresh JS/CSS/assets
-      if ("caches" in window) {
-        const keys = await caches.keys();
-        await Promise.all(keys.map((k) => caches.delete(k)));
-      }
+        const htmlRes = await fetch(`/index.html?_v=${ts}`, { cache: "no-store" }).catch(() => null);
+        if (htmlRes && htmlRes.ok) {
+          const htmlText = await htmlRes.clone().text();
+          const assetMatches = [...htmlText.matchAll(/(?:src|href)=["'](\/assets\/[^"']+)["']/gi)].map((m) => m[1]);
+          const uniqueAssets = [...new Set(assetMatches)].slice(0, 8);
+          await Promise.allSettled(
+            uniqueAssets.map((assetUrl) => fetch(assetUrl, { cache: "force-cache" }).catch(() => null))
+          );
 
-      // 3. Clear session dismiss flag
-      try {
-        sessionStorage.removeItem("app_update_dismissed_session");
-      } catch (e) {}
-    } catch (e) {
-      console.warn("Update cache clear notice:", e);
-    }
-
-    // 4. Immediate fresh cache-busting reload preserving current view/hash
-    setTimeout(() => {
-      try {
-        const url = new URL(window.location.href);
-        url.searchParams.set("_v", String(Date.now()));
-        window.location.replace(url.toString());
+          if ("caches" in window) {
+            const keys = await caches.keys();
+            const targetCache = keys.find((k) => k.startsWith("vindhy-physio-")) || "vindhy-physio-v12";
+            const cache = await caches.open(targetCache);
+            await cache.put("/index.html", htmlRes).catch(() => {});
+            await Promise.allSettled(
+              keys.filter((k) => k !== targetCache).map((k) => caches.delete(k))
+            );
+          }
+        }
       } catch (e) {
-        window.location.reload();
+        console.warn("Fast update prewarm notice:", e);
       }
-    }, 250);
+    })();
+
+    // Bound prewarm to at most 1100ms so slow networks never stall
+    await Promise.race([
+      prewarmTask,
+      new Promise((resolve) => setTimeout(resolve, 1100))
+    ]);
+
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set("_v", String(ts));
+      window.location.replace(url.toString());
+    } catch (e) {
+      window.location.reload();
+    }
   };
 
   const handleLater = () => {

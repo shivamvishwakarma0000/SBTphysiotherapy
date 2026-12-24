@@ -1644,6 +1644,13 @@ export const api = {
         if (payload.firstVisitReason || payload.reasonForVisit) {
           existing.firstVisitReason = payload.firstVisitReason || payload.reasonForVisit;
         }
+        if (payload.fee !== undefined && payload.fee !== "") {
+          existing.fee = String(payload.fee);
+        }
+        if (payload.status === "Waiting for Doctor") {
+          existing.status = "Waiting for Doctor";
+          existing.intakeTime = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
+        }
         setLocal(KEYS.PATIENTS, patients);
         try { supabaseUpsertPatient(existing).catch(() => {}); } catch (_) {}
         syncToGoogleSheets("sync_patient", existing);

@@ -19394,6 +19394,312 @@ body {
   color: #93C5FD;
 }
 
+/* =========================================================================
+   WHATSAPP REVIEW-ONLY DEEP LINK VIEW (#reviews?pt=...)
+   ========================================================================= */
+.review-only-main {
+  min-height: calc(100vh - 84px);
+  padding-top: 8px;
+  background: linear-gradient(180deg, #F4F7FC 0%, #EAF1FE 100%);
+}
+
+[data-theme="dark"] .review-only-main {
+  background: linear-gradient(180deg, #091524 0%, #0D1E32 100%);
+}
+
+.testimonials-section.is-review-only-mode {
+  padding-top: 16px !important;
+  max-width: 1120px;
+  margin: 0 auto;
+}
+
+.review-only-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.review-only-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 15px;
+  border-radius: 999px;
+  border: 1.5px solid #BFDBFE;
+  background: #FFFFFF;
+  color: #1D56E0;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(29, 86, 224, 0.12);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.review-only-back-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(29, 86, 224, 0.2);
+}
+
+.review-only-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #2E6CF6 0%, #1D56E0 100%);
+  color: #FFFFFF;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+/* =========================================================================
+   INTERACTIVE DIRECT INTAKE MODAL (WEBSITE LEAD -> WAITING QUEUE)
+   ========================================================================= */
+.direct-intake-modal-card {
+  padding: 0 !important;
+  overflow: hidden !important;
+  border-radius: 22px !important;
+  border: 1.5px solid #BFDBFE !important;
+  background: #FFFFFF !important;
+  box-shadow: 0 22px 60px rgba(15, 23, 42, 0.34) !important;
+}
+
+.direct-intake-hero-head {
+  background: linear-gradient(135deg, #1E40AF 0%, #1D56E0 55%, #2E6CF6 100%);
+  color: #FFFFFF;
+  padding: 18px 20px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.direct-intake-badge {
+  display: inline-block;
+  background: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  color: #FFFFFF;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  padding: 3px 10px;
+  border-radius: 999px;
+  margin-bottom: 6px;
+}
+
+.direct-intake-hero-head h3 {
+  margin: 0 0 4px 0;
+  font-size: 19px;
+  font-weight: 900;
+  color: #FFFFFF;
+}
+
+.direct-intake-hero-head p {
+  margin: 0;
+  font-size: 12.5px;
+  color: #DBEAFE;
+  line-height: 1.4;
+}
+
+.direct-intake-close-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.16);
+  color: #FFFFFF;
+  font-size: 16px;
+  font-weight: 900;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.direct-intake-form-body {
+  padding: 18px 20px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.di-two-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 11px;
+}
+
+@media (max-width: 560px) {
+  .di-two-col {
+    grid-template-columns: 1fr;
+  }
+}
+
+.di-field-label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #1E293B;
+}
+
+.di-field-label input {
+  width: 100%;
+  box-sizing: border-box;
+  height: 42px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1.5px solid #CBD5E1;
+  background: #F8FAFC;
+  color: #0F172A;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.di-field-label input:focus {
+  outline: none;
+  border-color: #2E6CF6;
+  background: #FFFFFF;
+  box-shadow: 0 0 0 3px rgba(46, 108, 246, 0.14);
+}
+
+.di-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.di-choice-chip {
+  flex: 1 1 auto;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1.5px solid #CBD5E1;
+  background: #FFFFFF;
+  color: #334155;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.di-choice-chip.active {
+  border-color: #1D56E0;
+  background: linear-gradient(135deg, #2E6CF6 0%, #1D56E0 100%);
+  color: #FFFFFF;
+  box-shadow: 0 4px 12px rgba(29, 86, 224, 0.25);
+}
+
+.di-fee-box {
+  background: #EFF6FF;
+  border: 1.5px solid #BFDBFE;
+  border-radius: 14px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.di-fee-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 800;
+  color: #1E3A8A;
+}
+
+.di-fee-preview {
+  background: #FFFFFF;
+  color: #1D56E0;
+  border: 1.5px solid #93C5FD;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 900;
+}
+
+.di-fee-input {
+  width: 100%;
+  box-sizing: border-box;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1.5px solid #93C5FD;
+  background: #FFFFFF;
+  color: #0F172A;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.di-actions-row {
+  display: flex;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.di-cancel-btn {
+  flex: 1;
+  height: 44px;
+  border-radius: 11px;
+  border: 1.5px solid #CBD5E1;
+  background: #F8FAFC;
+  color: #334155;
+  font-size: 13.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.di-submit-btn {
+  flex: 2;
+  height: 44px;
+  border-radius: 11px;
+  border: none;
+  background: linear-gradient(135deg, #2E6CF6 0%, #1D56E0 100%);
+  color: #FFFFFF;
+  font-size: 13.5px;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 8px 20px rgba(29, 86, 224, 0.3);
+}
+
+/* =========================================================================
+   COBALT UI POLISH FOR DOCTOR PORTAL TABS & PATIENT APPOINTMENTS / PROFILE
+   ========================================================================= */
+.patients-directory-view .mobile-patient-card,
+.waiting-queue-view .waiting-patient-card,
+.enquiries-view .enquiry-card,
+.enroll-view .enroll-form-card {
+  border-radius: 18px !important;
+  border: 1.5px solid #BFDBFE !important;
+  box-shadow: 0 8px 24px rgba(15, 47, 127, 0.08) !important;
+}
+
+.patients-directory-view .patient-id-badge,
+.waiting-queue-view .patient-id-badge {
+  background: #EFF6FF !important;
+  color: #1D56E0 !important;
+  border: 1px solid #93C5FD !important;
+}
+
+.waiting-queue-view .primary-btn,
+.enroll-view .primary-btn,
+.security-pane .patient-primary-btn {
+  background: linear-gradient(135deg, #2E6CF6 0%, #1D56E0 100%) !important;
+  border: none !important;
+  border-radius: 11px !important;
+  box-shadow: 0 6px 16px rgba(29, 86, 224, 0.28) !important;
+}
+
+.security-pane .patient-login-form input:focus,
+.appointments-pane select:focus {
+  outline: none !important;
+  border-color: #2E6CF6 !important;
+  box-shadow: 0 0 0 3px rgba(46, 108, 246, 0.14) !important;
+}
+
 
 
 

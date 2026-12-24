@@ -643,8 +643,8 @@ export default function DoctorPortal({ onClose, themeProps }) {
     reasonForVisit: "Spine & Back Pain",
     complaint: "",
     diagnosis: "Initial Physiotherapy Assessment",
-    treatmentNotes: "Physical evaluation and targeted physiotherapy therapy.",
-    fee: "₹300",
+    treatmentNotes: "Patient enrolled via website Direct Intake.",
+    fee: "200",
     followUpDate: "As Advised"
   });
   const [convertLoading, setConvertLoading] = useState(false);
@@ -2470,14 +2470,14 @@ export default function DoctorPortal({ onClose, themeProps }) {
     setConvertingLeadForm({
       name: resolvedName,
       age: enquiry.age || "",
-      gender: "Male",
+      gender: enquiry.gender || "Male",
       phone: cleanPhone || enquiry.phone || "",
-      address: "Vindhyachal, Mirzapur",
-      reasonForVisit: enquiry.painArea || "Spine & Back Pain",
-      complaint: enquiry.concern || "",
+      address: enquiry.address || "Vindhyachal, Mirzapur",
+      reasonForVisit: enquiry.painArea || enquiry.reasonForVisit || "Spine & Back Pain",
+      complaint: enquiry.concern || enquiry.duration || "",
       diagnosis: `Clinical Evaluation for ${enquiry.painArea || "Physiotherapy"}`,
-      treatmentNotes: "Patient enrolled from online website lead. Initial consultation scheduled.",
-      fee: "₹300",
+      treatmentNotes: "Patient enrolled via website Direct Intake into Waiting Queue.",
+      fee: "200",
       followUpDate: "As Advised"
     });
   };
@@ -2489,47 +2489,62 @@ export default function DoctorPortal({ onClose, themeProps }) {
       return;
     }
 
+    const cleanFee = String(convertingLeadForm.fee ?? "200").replace(/[^\d]/g, "") || "200";
     setConvertLoading(true);
     try {
-      // 1. Create or reuse Patient Record safely without duplicates
+      // 1. Create or enqueue Patient Record directly into Waiting Queue (matching manual Step 1 Intake)
       const pRes = await api.createPatient({
         name: convertingLeadForm.name.trim(),
         age: convertingLeadForm.age ? Number(convertingLeadForm.age) : 30,
         gender: convertingLeadForm.gender || "Male",
         phone: convertingLeadForm.phone.trim(),
-        address: convertingLeadForm.address.trim(),
-        reasonForVisit: convertingLeadForm.reasonForVisit,
-        complaint: convertingLeadForm.complaint,
+        address: convertingLeadForm.address.trim() || "Vindhyachal, Mirzapur",
+        reasonForVisit: convertingLeadForm.reasonForVisit || "Physiotherapy Consultation",
+        complaint: convertingLeadForm.complaint || "",
+        fee: cleanFee,
+        status: "Waiting for Doctor",
         allowExistingOnConvert: true
       });
 
-      const createdPatient = pRes.patient;
+      const createdPatient = pRes.patient || {
+        ...convertingLeadForm,
+        patientId: pRes.patientId || `VPR-${Date.now().toString().slice(-4)}`,
+        fee: cleanFee,
+        status: "Waiting for Doctor",
+        totalVisits: 0
+      };
 
-      // 2. Finalize Consultation
-      await api.finalizeConsultation(createdPatient.patientId, {
-        reason: convertingLeadForm.reasonForVisit,
-        complaint: convertingLeadForm.complaint,
-        diagnosis: convertingLeadForm.diagnosis,
-        treatmentNotes: convertingLeadForm.treatmentNotes,
-        fee: convertingLeadForm.fee,
-        followUpDate: convertingLeadForm.followUpDate
-      });
+      const queuedPatient = {
+        ...createdPatient,
+        fee: createdPatient.fee || cleanFee,
+        status: "Waiting for Doctor"
+      };
 
-      // 3. Mark Enquiry Converted and immediately remove/delete from Online Bookings
+      setPatients((prev) => [
+        queuedPatient,
+        ...prev.filter((p) => String(p.patientId || "").trim() !== String(queuedPatient.patientId || "").trim())
+      ]);
+
+      // 2. Mark Enquiry Converted and immediately remove/delete from Website Leads
       if (convertingLead && convertingLead.id) {
-        await api.updateEnquiryStatus(convertingLead.id, "Converted", createdPatient.patientId);
+        await api.updateEnquiryStatus(convertingLead.id, "Converted", queuedPatient.patientId).catch(() => {});
         await api.deleteEnquiry(convertingLead.id).catch(() => {});
-        setEnquiries(prev => prev.filter(e => String(e.id) !== String(convertingLead.id)));
+        setEnquiries(prev => prev.filter(item => String(item.id) !== String(convertingLead.id)));
       }
 
       setConvertingLead(null);
-      setLeadActionToast(`🎉 Patient ${createdPatient.name} (${createdPatient.patientId}) enrolled successfully!`);
+      setWaitingSearchQuery("");
+      setActiveTab("waiting");
+      setLeadActionToast(`✅ ${queuedPatient.name} (${queuedPatient.patientId}) added to Waiting Queue (₹${cleanFee})!`);
       setTimeout(() => setLeadActionToast(""), 5000);
 
-      await Promise.all([fetchPatients(), fetchEnquiries(), fetchStats()]);
-      openPatientProfile(createdPatient.patientId);
+      // Sync records cleanly in background
+      fetchStats();
+      fetchPatients();
+      fetchEnquiries();
+      fetchReviewQueue();
     } catch (err) {
-      alert("Failed to enroll patient: " + err.message);
+      alert("Failed to add patient to Waiting Queue: " + err.message);
     } finally {
       setConvertLoading(false);
     }
@@ -4702,13 +4717,13 @@ _(Saved in patient clinic records)_`;
                   className="primary-btn"
                   onClick={() => setActiveTab("new-patient")}
                   style={{
-                    background: "linear-gradient(135deg, #0284c7, #0369a1)",
+                    background: "linear-gradient(135deg, #2E6CF6 0%, #1D56E0 100%)",
                   color: "#ffffff",
                   fontWeight: "800",
                   padding: "8px 16px",
-                  borderRadius: "8px",
-                  border: "none",
-                  boxShadow: "0 2px 8px rgba(2, 132, 199, 0.3)",
+                  borderRadius: "10px",
+                  border: "1px solid rgba(255,255,255,0.22)",
+                  boxShadow: "0 4px 12px rgba(29, 86, 224, 0.3)",
                   whiteSpace: "nowrap",
                   fontSize: "13px"
                 }}
@@ -5270,14 +5285,14 @@ _(Saved in patient clinic records)_`;
             </div>
 
             {leadActionToast && (
-              <div className="doctor-toast-alert" style={{ background: "#0878C9", color: "#ffffff", padding: "12px 18px", borderRadius: "10px", marginBottom: "16px", fontWeight: "700", display: "flex", alignItems: "center", justifyContent: "space-between", boxShadow: "0 4px 14px rgba(8,120,201,0.3)" }}>
+              <div className="doctor-toast-alert" style={{ background: "linear-gradient(135deg, #2E6CF6 0%, #1D56E0 100%)", color: "#ffffff", padding: "12px 18px", borderRadius: "12px", marginBottom: "16px", fontWeight: "700", display: "flex", alignItems: "center", justifyContent: "space-between", boxShadow: "0 6px 18px rgba(29, 86, 224, 0.3)" }}>
                 <span>{leadActionToast}</span>
                 <button onClick={() => setLeadActionToast("")} style={{ background: "none", border: "none", color: "#fff", cursor: "pointer", fontSize: "16px" }}>✕</button>
               </div>
             )}
 
             {/* Segmented Leads Navigation Sub-Tabs */}
-            <div className="enquiry-subtabs-bar" style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "16px", background: "var(--card-bg, #ffffff)", padding: "6px", borderRadius: "12px", border: "1px solid var(--border-color, #e2e8f0)" }}>
+            <div className="enquiry-subtabs-bar" style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "16px", background: "var(--card-bg, #ffffff)", padding: "6px", borderRadius: "14px", border: "1.5px solid #cbd5e1", boxShadow: "0 2px 10px rgba(15, 23, 42, 0.05)" }}>
               {(() => {
                 const activeCount = enquiries.filter(e => e.status !== "Hidden" && e.status !== "Hidden / Spam" && e.status !== "Completed" && !isEnquiryEnrolled(e)).length;
                 const convertedCount = enquiries.filter(e => isEnquiryEnrolled(e) || e.status === "Completed").length;
@@ -5291,12 +5306,12 @@ _(Saved in patient clinic records)_`;
                       onClick={() => setEnquirySubTab("active")}
                       style={{
                         padding: "8px 16px",
-                        borderRadius: "8px",
+                        borderRadius: "10px",
                         border: "none",
-                        fontWeight: "700",
+                        fontWeight: "800",
                         fontSize: "13px",
                         cursor: "pointer",
-                        background: enquirySubTab === "active" ? "#0878C9" : "transparent",
+                        background: enquirySubTab === "active" ? "linear-gradient(135deg, #2E6CF6 0%, #1D56E0 100%)" : "transparent",
                         color: enquirySubTab === "active" ? "#ffffff" : "var(--text-secondary, #475569)",
                         transition: "all 0.2s ease"
                       }}
@@ -5687,21 +5702,22 @@ _(Saved in patient clinic records)_`;
                               onClick={() => openQuickConvertModal(e)}
                               style={{
                                 flex: "1 1 auto",
-                                padding: "8px 12px",
-                                borderRadius: "8px",
+                                padding: "9px 13px",
+                                borderRadius: "10px",
                                 border: "none",
-                                background: "#0878C9",
+                                background: "linear-gradient(135deg, #2E6CF6 0%, #1D56E0 100%)",
                                 color: "#ffffff",
-                                fontWeight: "700",
+                                fontWeight: "800",
                                 fontSize: "12.5px",
                                 cursor: "pointer",
                                 display: "inline-flex",
                                 alignItems: "center",
                                 justifyContent: "center",
-                                gap: "4px"
+                                gap: "5px",
+                                boxShadow: "0 4px 12px rgba(29, 86, 224, 0.28)"
                               }}
                             >
-                              ⚡ Direct Add Patient
+                              📥 Direct Intake
                             </button>
                           )}
 
@@ -5774,33 +5790,48 @@ _(Saved in patient clinic records)_`;
               );
             })()}
 
-            {/* Direct Quick Add / Convert Lead to Patient Modal */}
+            {/* Interactive Direct Intake Modal (Website Lead -> Waiting Queue with ₹200 Default) */}
             {convertingLead && (
               <div className="patient-submodal-overlay" onClick={() => setConvertingLead(null)}>
-                <div className="patient-submodal-card" onClick={(e) => e.stopPropagation()} style={{ maxWidth: "560px", width: "95%" }}>
-                  <div className="submodal-head">
-                    <h3>⚡ Direct Convert Lead to Registered Patient</h3>
-                    <button className="submodal-close" onClick={() => setConvertingLead(null)}>✕</button>
+                <div className="patient-submodal-card direct-intake-modal-card" onClick={(e) => e.stopPropagation()} style={{ maxWidth: "560px", width: "95%" }}>
+                  <div className="direct-intake-hero-head">
+                    <div>
+                      <span className="direct-intake-badge">⏳ WEBSITE LEAD → WAITING QUEUE</span>
+                      <h3>📥 Direct Intake Patient</h3>
+                      <p>Review details below, set consultation fee (Default ₹200), and send directly to Waiting Queue.</p>
+                    </div>
+                    <button type="button" className="direct-intake-close-btn" onClick={() => setConvertingLead(null)} aria-label="Close Direct Intake">✕</button>
                   </div>
-                  <p className="submodal-desc">
-                    Instantly enroll <strong>{convertingLeadForm.name}</strong> as an official clinic patient, create their consultation file, and activate their patient portal.
-                  </p>
 
-                  <form onSubmit={handleDirectEnrollSubmit} style={{ display: "flex", flexDirection: "column", gap: "12px", marginTop: "12px" }}>
-                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
-                      <label style={{ display: "flex", flexDirection: "column", gap: "4px", fontSize: "13px", fontWeight: "700" }}>
-                        Patient Full Name *
+                  <form onSubmit={handleDirectEnrollSubmit} className="direct-intake-form-body">
+                    <div className="di-two-col">
+                      <label className="di-field-label">
+                        <span>Patient Full Name *</span>
                         <input
                           type="text"
                           required
                           value={convertingLeadForm.name}
                           onChange={(e) => setConvertingLeadForm({ ...convertingLeadForm, name: e.target.value })}
-                          style={{ padding: "8px 12px", borderRadius: "8px", border: "1px solid #cbd5e1" }}
+                          placeholder="Full name"
                         />
                       </label>
 
-                      <label style={{ display: "flex", flexDirection: "column", gap: "4px", fontSize: "13px", fontWeight: "700" }}>
-                        Patient Age (Years) *
+                      <label className="di-field-label">
+                        <span>Mobile Number *</span>
+                        <input
+                          type="tel"
+                          required
+                          maxLength="10"
+                          value={convertingLeadForm.phone}
+                          onChange={(e) => setConvertingLeadForm({ ...convertingLeadForm, phone: e.target.value.replace(/\D/g, "").slice(-10) })}
+                          placeholder="10-digit mobile"
+                        />
+                      </label>
+                    </div>
+
+                    <div className="di-two-col">
+                      <label className="di-field-label">
+                        <span>Age (Years) *</span>
                         <input
                           type="number"
                           required
@@ -5809,99 +5840,100 @@ _(Saved in patient clinic records)_`;
                           placeholder="e.g. 35"
                           value={convertingLeadForm.age}
                           onChange={(e) => setConvertingLeadForm({ ...convertingLeadForm, age: e.target.value })}
-                          style={{ padding: "8px 12px", borderRadius: "8px", border: "1px solid #cbd5e1" }}
                           autoFocus={!convertingLeadForm.age}
                         />
                       </label>
+
+                      <div className="di-field-label">
+                        <span>Gender *</span>
+                        <div className="di-chip-row">
+                          {["Male", "Female", "Other"].map((gOpt) => (
+                            <button
+                              key={gOpt}
+                              type="button"
+                              className={`di-choice-chip ${convertingLeadForm.gender === gOpt ? "active" : ""}`}
+                              onClick={() => setConvertingLeadForm({ ...convertingLeadForm, gender: gOpt })}
+                            >
+                              {gOpt}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
                     </div>
 
-                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
-                      <label style={{ display: "flex", flexDirection: "column", gap: "4px", fontSize: "13px", fontWeight: "700" }}>
-                        Mobile Number *
+                    <div className="di-two-col">
+                      <label className="di-field-label">
+                        <span>Pain Area / Condition *</span>
                         <input
-                          type="tel"
+                          type="text"
                           required
-                          maxLength="10"
-                          value={convertingLeadForm.phone}
-                          onChange={(e) => setConvertingLeadForm({ ...convertingLeadForm, phone: e.target.value })}
-                          style={{ padding: "8px 12px", borderRadius: "8px", border: "1px solid #cbd5e1" }}
+                          value={convertingLeadForm.reasonForVisit}
+                          onChange={(e) => setConvertingLeadForm({ ...convertingLeadForm, reasonForVisit: e.target.value })}
+                          placeholder="e.g. Lower Back & Sciatica"
                         />
                       </label>
 
-                      <label style={{ display: "flex", flexDirection: "column", gap: "4px", fontSize: "13px", fontWeight: "700" }}>
-                        Gender *
-                        <select
-                          value={convertingLeadForm.gender}
-                          onChange={(e) => setConvertingLeadForm({ ...convertingLeadForm, gender: e.target.value })}
-                          style={{ padding: "8px 12px", borderRadius: "8px", border: "1px solid #cbd5e1" }}
-                        >
-                          <option value="Male">Male</option>
-                          <option value="Female">Female</option>
-                          <option value="Other">Other</option>
-                        </select>
-                      </label>
-                    </div>
-
-                    <label style={{ display: "flex", flexDirection: "column", gap: "4px", fontSize: "13px", fontWeight: "700" }}>
-                      Address / City
-                      <input
-                        type="text"
-                        value={convertingLeadForm.address}
-                        onChange={(e) => setConvertingLeadForm({ ...convertingLeadForm, address: e.target.value })}
-                        style={{ padding: "8px 12px", borderRadius: "8px", border: "1px solid #cbd5e1" }}
-                      />
-                    </label>
-
-                    <label style={{ display: "flex", flexDirection: "column", gap: "4px", fontSize: "13px", fontWeight: "700" }}>
-                      Clinical Condition / Reason *
-                      <input
-                        type="text"
-                        required
-                        value={convertingLeadForm.reasonForVisit}
-                        onChange={(e) => setConvertingLeadForm({ ...convertingLeadForm, reasonForVisit: e.target.value })}
-                        style={{ padding: "8px 12px", borderRadius: "8px", border: "1px solid #cbd5e1" }}
-                      />
-                    </label>
-
-                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
-                      <label style={{ display: "flex", flexDirection: "column", gap: "4px", fontSize: "13px", fontWeight: "700" }}>
-                        Consultation Fee
+                      <label className="di-field-label">
+                        <span>Address / City</span>
                         <input
                           type="text"
-                          value={convertingLeadForm.fee}
-                          onChange={(e) => setConvertingLeadForm({ ...convertingLeadForm, fee: e.target.value })}
-                          placeholder="₹300"
-                          style={{ padding: "8px 12px", borderRadius: "8px", border: "1px solid #cbd5e1" }}
-                        />
-                      </label>
-
-                      <label style={{ display: "flex", flexDirection: "column", gap: "4px", fontSize: "13px", fontWeight: "700" }}>
-                        Initial Diagnosis
-                        <input
-                          type="text"
-                          value={convertingLeadForm.diagnosis}
-                          onChange={(e) => setConvertingLeadForm({ ...convertingLeadForm, diagnosis: e.target.value })}
-                          style={{ padding: "8px 12px", borderRadius: "8px", border: "1px solid #cbd5e1" }}
+                          value={convertingLeadForm.address}
+                          onChange={(e) => setConvertingLeadForm({ ...convertingLeadForm, address: e.target.value })}
+                          placeholder="Vindhyachal, Mirzapur"
                         />
                       </label>
                     </div>
 
-                    <div style={{ display: "flex", gap: "10px", marginTop: "8px" }}>
+                    <div className="di-fee-box">
+                      <div className="di-fee-top">
+                        <span>💳 Consultation Fee (₹)</span>
+                        <strong className="di-fee-preview">₹{String(convertingLeadForm.fee ?? "200").replace(/[^\d]/g, "") || "200"}</strong>
+                      </div>
+                      <div className="di-chip-row">
+                        {[
+                          { val: "200", label: "₹200 (Default)" },
+                          { val: "300", label: "₹300" },
+                          { val: "500", label: "₹500" },
+                          { val: "0", label: "₹0 (Free)" }
+                        ].map((chip) => {
+                          const numericCur = String(convertingLeadForm.fee ?? "").replace(/[^\d]/g, "");
+                          return (
+                            <button
+                              key={chip.val}
+                              type="button"
+                              className={`di-choice-chip ${numericCur === chip.val ? "active" : ""}`}
+                              onClick={() => setConvertingLeadForm({ ...convertingLeadForm, fee: chip.val })}
+                            >
+                              {chip.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <input
+                        type="number"
+                        min="0"
+                        max="50000"
+                        value={String(convertingLeadForm.fee ?? "").replace(/[^\d]/g, "")}
+                        onChange={(e) => setConvertingLeadForm({ ...convertingLeadForm, fee: e.target.value.replace(/[^\d]/g, "") })}
+                        placeholder="200"
+                        className="di-fee-input"
+                      />
+                    </div>
+
+                    <div className="di-actions-row">
                       <button
                         type="button"
-                        className="secondary-btn"
+                        className="di-cancel-btn"
                         onClick={() => setConvertingLead(null)}
-                        style={{ flex: "1" }}
                       >
                         Cancel
                       </button>
                       <button
                         type="submit"
-                        className="primary-btn"
+                        className="di-submit-btn"
                         disabled={convertLoading}
-                        style={{ flex: "2", background: "#0878C9" }}
                       >
-                        {convertLoading ? "Enrolling Patient..." : "⚡ Complete Direct Enrollment →"}
+                        {convertLoading ? "⏳ Adding to Waiting Queue..." : "📥 Confirm & Add to Waiting Queue →"}
                       </button>
                     </div>
                   </form>

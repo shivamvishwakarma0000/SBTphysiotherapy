@@ -1,5 +1,5 @@
 // Vindhy Physio Official Service Worker (Instant Cache Boot + Offline Full Shell Support)
-const CACHE_NAME = 'vindhy-physio-v11';
+const CACHE_NAME = 'vindhy-physio-v12';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -66,6 +66,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith((async () => {
       const cache = await caches.open(CACHE_NAME);
       const cached = await cache.match('/index.html');
+      const isForceUpdate = url.includes('_v=');
       const netFetch = fetch(new Request(event.request.url, { cache: 'no-store' }))
         .then((response) => {
           if (response && response.status === 200) {
@@ -74,6 +75,11 @@ self.addEventListener('fetch', (event) => {
           return response;
         })
         .catch(() => null);
+
+      if (isForceUpdate) {
+        const netResp = await netFetch;
+        if (netResp) return netResp;
+      }
 
       if (cached) {
         event.waitUntil(netFetch);

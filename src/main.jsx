@@ -11,6 +11,7 @@ import AppUpdateNotifier from "./AppUpdateNotifier";
 import ClinicLeafletMap, { CLINIC_SHARE_URL, CLINIC_EXACT_LOCATION } from "./ClinicLeafletMap";
 import { EXERCISE_CATEGORIES } from "./exerciseLibraryData";
 import ExerciseSessionModal from "./ExerciseSessionModal";
+import RefreshCircleIcon from "./RefreshCircleIcon";
 
 const phonePrimary = "9793093316";
 const phoneWhatsApp = "9793093316";
@@ -234,11 +235,14 @@ function Header({ onOpenDoctorPortal, onOpenPatientPortal, onOpenExercisePortal,
       if ("serviceWorker" in navigator) {
         navigator.serviceWorker.getRegistration().then(r => r && r.update().catch(() => {})).catch(() => {});
       }
-      await fastCloudSync().catch(() => {});
+      await Promise.all([
+        fastCloudSync().catch(() => {}),
+        new Promise((resolve) => setTimeout(resolve, 480))
+      ]);
       window.dispatchEvent(new CustomEvent("patient-records-updated"));
       window.dispatchEvent(new CustomEvent("vindhy-reviews-updated"));
       setQuickSyncState("done");
-      setTimeout(() => setQuickSyncState("idle"), 1600);
+      setTimeout(() => setQuickSyncState("idle"), 2000);
     } catch (e) {
       setQuickSyncState("idle");
     }
@@ -265,15 +269,15 @@ function Header({ onOpenDoctorPortal, onOpenPatientPortal, onOpenExercisePortal,
           <div className="header-actions-group">
             <button
               type="button"
-              className="header-rect-btn header-refresh-pill"
+              className={`header-rect-btn header-refresh-pill vindhy-refresh-btn ${quickSyncState === "syncing" ? "is-syncing" : ""} ${quickSyncState === "done" ? "is-refresh-done" : ""}`}
               onClick={handleHeaderQuickRefresh}
               disabled={quickSyncState === "syncing"}
               title="Fast Refresh & Check for App Updates"
             >
-              <span className={`portal-rect-icon ${quickSyncState === "syncing" ? "spin-svg" : ""}`}>
-                {quickSyncState === "done" ? <SvgIcon name="check" size={16} /> : <SvgIcon name="refresh" size={16} />}
+              <span className="portal-rect-icon">
+                <RefreshCircleIcon syncing={quickSyncState === "syncing"} done={quickSyncState === "done"} size={16} />
               </span>
-              <span className="rect-btn-text">{quickSyncState === "syncing" ? "Syncing..." : quickSyncState === "done" ? "Synced" : "Refresh"}</span>
+              <span className="rect-btn-text">{quickSyncState === "syncing" ? "Syncing..." : quickSyncState === "done" ? "Synced!" : "Refresh"}</span>
             </button>
 
             <button
@@ -381,30 +385,15 @@ function Header({ onOpenDoctorPortal, onOpenPatientPortal, onOpenExercisePortal,
               </button>
               <button
                 type="button"
-                className="mobile-drawer-btn refresh-sync-btn"
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  try {
-                    localStorage.setItem("active_portal", "closed");
-                  } catch (e) { }
-                  if (typeof window !== "undefined") {
-                    if ("caches" in window) {
-                      caches.keys().then((names) => {
-                        names.forEach((name) => caches.delete(name));
-                      });
-                    }
-                    if (navigator.serviceWorker) {
-                      navigator.serviceWorker.getRegistrations().then((regs) => {
-                        regs.forEach((r) => r.unregister());
-                      });
-                    }
-                    window.location.reload(true);
-                  }
+                className={`mobile-drawer-btn refresh-sync-btn vindhy-refresh-btn ${quickSyncState === "syncing" ? "is-syncing" : ""} ${quickSyncState === "done" ? "is-refresh-done" : ""}`}
+                onClick={async () => {
+                  await handleHeaderQuickRefresh();
+                  setTimeout(() => setMobileMenuOpen(false), 700);
                 }}
-                title="Force refresh app and clear cache for latest updates"
+                title="Refresh clinic data and check latest app updates"
               >
-                <SvgIcon name="refresh" size={17} />
-                <span>Refresh App &amp; Sync Updates</span>
+                <RefreshCircleIcon syncing={quickSyncState === "syncing"} done={quickSyncState === "done"} size={17} />
+                <span>{quickSyncState === "syncing" ? "Syncing App..." : quickSyncState === "done" ? "App Synced!" : "Refresh App & Sync Updates"}</span>
               </button>
             </div>
           </div>
@@ -3668,7 +3657,7 @@ function App() {
     };
   }, [isMobileDevice, isAppInstalled, showDoctorPortal, showPatientPortal]);
 
-  // Automatic Quick Consultation Form Pop-up on First Scroll (only once per visitor session)
+  // Mandatory 1-Time "Download Vindhy Physio App" Pop-up after visitor scrolls 1-2 times (stays quiet once closed)
   useEffect(() => {
     const isStandalone = typeof window !== "undefined" && (
       window.matchMedia("(display-mode: standalone)").matches ||
@@ -3676,29 +3665,34 @@ function App() {
       localStorage.getItem("vindhy_app_installed") === "true"
     );
     if (isStandalone || isAppInstalled) return;
+    if (showDoctorPortal || showPatientPortal || showExercisePortal || isReviewDeepLinkUrl()) return;
 
-    const hasDoctorAccount = !!localStorage.getItem("doctor_token") || localStorage.getItem("doctorLoggedIn") === "true";
-    const hasPatientAccount = !!localStorage.getItem("vindhy_patient_token") || !!localStorage.getItem("vindhy_patient_profile");
-    if (hasDoctorAccount || hasPatientAccount) return;
+    const alreadyDismissed =
+      sessionStorage.getItem("vindhy_download_prompt_dismissed") === "true" ||
+      localStorage.getItem("vindhy_download_prompt_dismissed") === "true";
+    if (alreadyDismissed) return;
 
-    if (showDoctorPortal || showPatientPortal || isReviewDeepLinkUrl()) return;
-
-    const hasDismissed = sessionStorage.getItem("vindhy_auto_enquiry_dismissed") === "true";
-    if (hasDismissed) return;
-
+    let scrollCount = 0;
+    let lastScrollY = window.scrollY || 0;
     let triggered = false;
-    const handleScroll = () => {
+
+    const handleScrollPrompt = () => {
       if (triggered || isReviewDeepLinkUrl()) return;
-      if (window.scrollY > 140) {
+      const curY = window.scrollY || 0;
+      if (curY > lastScrollY + 25) {
+        scrollCount += 1;
+        lastScrollY = curY;
+      }
+      if ((scrollCount >= 2 && curY > 140) || curY > 260) {
         triggered = true;
-        setShowAutoEnquiry(true);
-        window.removeEventListener("scroll", handleScroll);
+        setShowDownloadModal(true);
+        window.removeEventListener("scroll", handleScrollPrompt);
       }
     };
 
-    window.addEventListener("scroll", handleScroll, { passive: true });
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, [showDoctorPortal, showPatientPortal]);
+    window.addEventListener("scroll", handleScrollPrompt, { passive: true });
+    return () => window.removeEventListener("scroll", handleScrollPrompt);
+  }, [isAppInstalled, showDoctorPortal, showPatientPortal, showExercisePortal]);
 
   const handleCloseAutoEnquiry = () => {
     try {
@@ -3708,7 +3702,10 @@ function App() {
   };
 
   const handleDismissDownload = () => {
-    sessionStorage.setItem('vindhy_download_prompt_dismissed', 'true');
+    try {
+      sessionStorage.setItem("vindhy_download_prompt_dismissed", "true");
+      localStorage.setItem("vindhy_download_prompt_dismissed", "true");
+    } catch (e) { }
     setShowDownloadModal(false);
   };
 
@@ -3863,6 +3860,16 @@ function App() {
       <AutoEnquiryModal
         isOpen={showAutoEnquiry && !showDoctorPortal && !showPatientPortal && !showExercisePortal}
         onClose={handleCloseAutoEnquiry}
+      />
+
+      <AppDownloadModal
+        isOpen={showDownloadModal && !showDoctorPortal && !showPatientPortal && !showExercisePortal}
+        onClose={handleDismissDownload}
+        deferredPrompt={deferredPrompt}
+        onInstalled={() => {
+          setIsAppInstalled(true);
+          setShowDownloadModal(false);
+        }}
       />
 
       {/* Dedicated Exercise Library Portal */}

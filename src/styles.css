@@ -16200,8 +16200,29 @@ body {
   to { transform: rotate(360deg); }
 }
 
-.spin-svg svg {
-  animation: spinSvg 0.9s linear infinite;
+.spin-svg svg,
+.vindhy-refresh-icon.is-spinning {
+  animation: spinSvg 0.72s linear infinite !important;
+  transform-origin: center center !important;
+}
+
+.vindhy-refresh-btn {
+  transition: background 220ms ease, border-color 220ms ease, color 220ms ease, box-shadow 220ms ease, transform 140ms ease !important;
+}
+
+.vindhy-refresh-btn.is-syncing {
+  cursor: wait !important;
+  box-shadow: 0 0 0 3px rgba(46, 108, 246, 0.25) !important;
+}
+
+.vindhy-refresh-btn.is-refresh-done,
+.header-refresh-pill.is-refresh-done,
+.vindhy-refresh-btn.is-refresh-done:hover {
+  background: linear-gradient(135deg, #10B981 0%, #059669 100%) !important;
+  border-color: #6EE7B7 !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 6px 18px rgba(16, 185, 129, 0.42) !important;
+  transform: scale(1.03);
 }
 
 /* Tight Section Spacing (No Extra Empty White Voids) */

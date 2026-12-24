@@ -8,6 +8,7 @@ import PatientVisitCalendar from "./PatientVisitCalendar";
 import ClinicLeafletMap, { CLINIC_SHARE_URL, CLINIC_EXACT_LOCATION } from "./ClinicLeafletMap";
 import { matchPatientExercises } from "./exerciseLibraryData";
 import ExerciseSessionModal from "./ExerciseSessionModal";
+import RefreshCircleIcon from "./RefreshCircleIcon";
 
 export default function PatientPortal({ onClose, themeProps }) {
   const handleToggleTheme = () => {
@@ -303,13 +304,16 @@ export default function PatientPortal({ onClose, themeProps }) {
     setPatientRefreshDone(false);
     try {
       window.dispatchEvent(new CustomEvent("check-app-update"));
-      await loadPatientData(true);
+      await Promise.all([
+        loadPatientData(true),
+        new Promise((resolve) => setTimeout(resolve, 480))
+      ]);
       setPatientRefreshDone(true);
-      setTimeout(() => setPatientRefreshDone(false), 1800);
+      setTimeout(() => setPatientRefreshDone(false), 2000);
     } catch (e) {
       console.warn("Patient refresh error:", e);
       setPatientRefreshDone(true);
-      setTimeout(() => setPatientRefreshDone(false), 1800);
+      setTimeout(() => setPatientRefreshDone(false), 2000);
     } finally {
       setIsManualRefreshing(false);
     }
@@ -794,33 +798,32 @@ export default function PatientPortal({ onClose, themeProps }) {
           </div>
 
           <button
-            className="portal-refresh-btn"
+            className={`portal-refresh-btn vindhy-refresh-btn ${isManualRefreshing ? "is-syncing" : ""} ${patientRefreshDone ? "is-refresh-done" : ""}`}
             onClick={handlePatientRefresh}
             disabled={isManualRefreshing}
             title="Refresh clinical records & visits"
             style={{
-              background: isManualRefreshing
-                ? "rgba(2, 132, 199, 0.22)"
-                : patientRefreshDone
-                  ? "rgba(16, 185, 129, 0.2)"
-                  : "rgba(2, 132, 199, 0.12)",
-              border: patientRefreshDone ? "1px solid #10b981" : "1px solid rgba(2, 132, 199, 0.35)",
-              color: patientRefreshDone ? "#10b981" : "#0284c7",
-              borderRadius: "8px",
+              background: patientRefreshDone
+                ? "linear-gradient(135deg, #10b981 0%, #059669 100%)"
+                : isManualRefreshing
+                  ? "rgba(46, 108, 246, 0.22)"
+                  : "rgba(46, 108, 246, 0.12)",
+              border: patientRefreshDone ? "1.5px solid #10b981" : "1.5px solid rgba(46, 108, 246, 0.42)",
+              color: patientRefreshDone ? "#ffffff" : "#1D56E0",
+              borderRadius: "10px",
               padding: "6px 12px",
               cursor: isManualRefreshing ? "wait" : "pointer",
               display: "inline-flex",
               alignItems: "center",
               gap: "6px",
               fontSize: "12px",
-              fontWeight: "700",
-              transition: "all 0.2s ease"
+              fontWeight: "800",
+              transition: "all 0.2s ease",
+              boxShadow: patientRefreshDone ? "0 4px 14px rgba(16, 185, 129, 0.35)" : "none"
             }}
           >
-            <span style={{ display: "inline-flex", alignItems: "center" }}>
-              {patientRefreshDone ? "✅" : isManualRefreshing ? <span className="spinning-hourglass">⏳</span> : "🔄"}
-            </span>
-            <span>{isManualRefreshing ? "Syncing..." : (patientRefreshDone ? "Done!" : "Refresh")}</span>
+            <RefreshCircleIcon syncing={isManualRefreshing} done={patientRefreshDone} size={15} />
+            <span>{isManualRefreshing ? "Syncing..." : (patientRefreshDone ? "Synced!" : "Refresh")}</span>
           </button>
           <button className="portal-exit-btn" onClick={handleLogout} title="Sign Out">
             <span className="btn-icon">🚪</span>
@@ -1135,6 +1138,7 @@ export default function PatientPortal({ onClose, themeProps }) {
                     </span>
                     <button
                       type="button"
+                      className={`vindhy-refresh-btn ${isManualRefreshing ? "is-syncing" : ""} ${patientRefreshDone ? "is-refresh-done" : ""}`}
                       onClick={handlePatientRefresh}
                       disabled={isManualRefreshing}
                       style={{
@@ -1142,7 +1146,7 @@ export default function PatientPortal({ onClose, themeProps }) {
                           ? "linear-gradient(135deg, #10b981, #059669)"
                           : "linear-gradient(135deg, #1E3A8A, #2563EB)",
                         color: "#ffffff",
-                        border: "1px solid rgba(255,255,255,0.35)",
+                        border: patientRefreshDone ? "1.5px solid #6EE7B7" : "1px solid rgba(255,255,255,0.35)",
                         borderRadius: "10px",
                         padding: "5px 12px",
                         minHeight: "30px",
@@ -1152,12 +1156,12 @@ export default function PatientPortal({ onClose, themeProps }) {
                         display: "inline-flex",
                         alignItems: "center",
                         gap: "5px",
-                        boxShadow: "0 2px 8px rgba(2, 132, 199, 0.35)"
+                        boxShadow: patientRefreshDone ? "0 4px 14px rgba(16, 185, 129, 0.42)" : "0 2px 8px rgba(2, 132, 199, 0.35)"
                       }}
                       title="Refresh visits, receipts & check updates"
                     >
-                      <span>{patientRefreshDone ? "✅" : isManualRefreshing ? <span className="spinning-hourglass">⏳</span> : "🔄"}</span>
-                      <span>{isManualRefreshing ? "Syncing..." : (patientRefreshDone ? "Updated!" : "Refresh")}</span>
+                      <RefreshCircleIcon syncing={isManualRefreshing} done={patientRefreshDone} size={14} />
+                      <span>{isManualRefreshing ? "Syncing..." : (patientRefreshDone ? "Synced!" : "Refresh")}</span>
                     </button>
                   </div>
                   <div className="mobile-hero-brand">

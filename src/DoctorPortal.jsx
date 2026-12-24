@@ -43,6 +43,7 @@ import { useTheme } from "./useTheme";
 import { PatientAvatar } from "./PatientAvatar";
 import PatientVisitCalendar from "./PatientVisitCalendar";
 import ClinicLeafletMap, { CLINIC_SHARE_URL, CLINIC_EXACT_LOCATION } from "./ClinicLeafletMap";
+import RefreshCircleIcon from "./RefreshCircleIcon";
 
 
 // =============================================================================
@@ -1740,23 +1741,28 @@ export default function DoctorPortal({ onClose, themeProps }) {
         }
       } catch (_) {}
 
-      // 2. Fast single-round-trip authoritative Google Sheet sync (syncing reviews too so all devices stay identical)
-      if (isGoogleSheetsPrimaryMode() && getWebhookUrl()) {
-        await Promise.all([
-          restoreFromGoogleSheets().catch(() => {}),
-          syncPublicReviewsFromCloud().catch(() => [])
-        ]);
-      } else {
-        await fastCloudSync().catch(() => {});
-      }
-
-      // 3. Refresh active UI state immediately
       await Promise.all([
-        fetchStats(),
-        fetchPatients(),
-        fetchTodayVisits(),
-        fetchAllVisits(),
-        fetchEnquiries()
+        (async () => {
+          // 2. Fast single-round-trip authoritative Google Sheet sync (syncing reviews too so all devices stay identical)
+          if (isGoogleSheetsPrimaryMode() && getWebhookUrl()) {
+            await Promise.all([
+              restoreFromGoogleSheets().catch(() => {}),
+              syncPublicReviewsFromCloud().catch(() => [])
+            ]);
+          } else {
+            await fastCloudSync().catch(() => {});
+          }
+
+          // 3. Refresh active UI state immediately
+          await Promise.all([
+            fetchStats(),
+            fetchPatients(),
+            fetchTodayVisits(),
+            fetchAllVisits(),
+            fetchEnquiries()
+          ]);
+        })(),
+        new Promise((resolve) => setTimeout(resolve, 480))
       ]);
 
       if (selectedPatient?.patientId) {
@@ -1768,7 +1774,7 @@ export default function DoctorPortal({ onClose, themeProps }) {
       }
 
       setDoctorRefreshDone(true);
-      setTimeout(() => setDoctorRefreshDone(false), 1800);
+      setTimeout(() => setDoctorRefreshDone(false), 2000);
     } catch (err) {
       console.error("Refresh error:", err);
       setDoctorRefreshDone(true);
@@ -3404,7 +3410,7 @@ _(Saved in patient clinic records)_`;
               <span>Unlocked ({getDoctorSessionDaysRemaining()}d)</span>
             </span>
             <button
-              className="doctor-refresh-btn"
+              className={`doctor-refresh-btn vindhy-refresh-btn ${isDoctorRefreshing ? "is-syncing" : ""} ${doctorRefreshDone ? "is-refresh-done" : ""}`}
               onClick={handleDoctorFullRefresh}
               disabled={isDoctorRefreshing}
               title="Refresh clinic data directly from Google Sheets"
@@ -3412,24 +3418,23 @@ _(Saved in patient clinic records)_`;
                 display: "inline-flex",
                 alignItems: "center",
                 gap: "6px",
-                background: isDoctorRefreshing 
-                  ? "rgba(2, 132, 199, 0.25)" 
-                  : doctorRefreshDone 
-                    ? "rgba(16, 185, 129, 0.2)" 
-                    : "rgba(2, 132, 199, 0.12)",
-                border: doctorRefreshDone ? "1px solid #10b981" : "1px solid rgba(2, 132, 199, 0.45)",
-                color: doctorRefreshDone ? "#10b981" : "#0284c7",
+                background: doctorRefreshDone
+                  ? "linear-gradient(135deg, #10b981 0%, #059669 100%)"
+                  : isDoctorRefreshing
+                    ? "rgba(46, 108, 246, 0.16)"
+                    : "rgba(46, 108, 246, 0.12)",
+                border: doctorRefreshDone ? "1.5px solid #10b981" : "1.5px solid rgba(46, 108, 246, 0.45)",
+                color: doctorRefreshDone ? "#ffffff" : "#1D56E0",
                 padding: "6px 12px",
-                borderRadius: "8px",
+                borderRadius: "10px",
                 fontSize: "12px",
-                fontWeight: "700",
+                fontWeight: "800",
                 cursor: isDoctorRefreshing ? "wait" : "pointer",
-                transition: "all 0.2s ease"
+                transition: "all 0.2s ease",
+                boxShadow: doctorRefreshDone ? "0 4px 14px rgba(16, 185, 129, 0.35)" : "none"
               }}
             >
-              <span style={{ display: "inline-flex", alignItems: "center" }}>
-                {doctorRefreshDone ? "✅" : isDoctorRefreshing ? <span className="spinning-hourglass">⏳</span> : "🔄"}
-              </span>
+              <RefreshCircleIcon syncing={isDoctorRefreshing} done={doctorRefreshDone} size={15} />
               <span>{isDoctorRefreshing ? "Syncing..." : (doctorRefreshDone ? "Synced!" : "Refresh")}</span>
             </button>
             <button className="logout-btn" onClick={handleLogout} title="Logout">
@@ -3528,16 +3533,17 @@ _(Saved in patient clinic records)_`;
                 <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
                   <button
                     type="button"
+                    className={`vindhy-refresh-btn ${isDoctorRefreshing ? "is-syncing" : ""} ${doctorRefreshDone ? "is-refresh-done" : ""}`}
                     onClick={handleDoctorFullRefresh}
                     disabled={isDoctorRefreshing}
                     style={{
                       background: doctorRefreshDone
-                        ? "linear-gradient(135deg, #10b981, #059669)"
+                        ? "linear-gradient(135deg, #10b981 0%, #059669 100%)"
                         : "linear-gradient(135deg, #1E3A8A, #2563EB)",
                       color: "#ffffff",
-                      border: "1px solid rgba(255,255,255,0.35)",
+                      border: doctorRefreshDone ? "1.5px solid #6EE7B7" : "1px solid rgba(255,255,255,0.35)",
                       borderRadius: "10px",
-                      padding: "5px 11px",
+                      padding: "5px 12px",
                       minHeight: "30px",
                       fontSize: "11.5px",
                       fontWeight: "800",
@@ -3545,11 +3551,11 @@ _(Saved in patient clinic records)_`;
                       display: "inline-flex",
                       alignItems: "center",
                       gap: "5px",
-                      boxShadow: "0 2px 8px rgba(2, 132, 199, 0.35)"
+                      boxShadow: doctorRefreshDone ? "0 4px 14px rgba(16, 185, 129, 0.42)" : "0 2px 8px rgba(2, 132, 199, 0.35)"
                     }}
                     title="Fast sync clinic records & check app updates"
                   >
-                    <span>{doctorRefreshDone ? "✅" : isDoctorRefreshing ? <span className="spinning-hourglass">⏳</span> : "🔄"}</span>
+                    <RefreshCircleIcon syncing={isDoctorRefreshing} done={doctorRefreshDone} size={14} />
                     <span>{isDoctorRefreshing ? "Syncing..." : (doctorRefreshDone ? "Synced!" : "Refresh")}</span>
                   </button>
                   <button
@@ -4198,12 +4204,23 @@ _(Saved in patient clinic records)_`;
               <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
                 <button
                   type="button"
-                  className="secondary-btn"
+                  className={`secondary-btn vindhy-refresh-btn ${isDoctorRefreshing ? "is-syncing" : ""} ${doctorRefreshDone ? "is-refresh-done" : ""}`}
                   onClick={handleDoctorFullRefresh}
                   disabled={isDoctorRefreshing}
-                  style={{ padding: "8px 12px", fontSize: "12.5px", fontWeight: "700", display: "inline-flex", alignItems: "center", gap: "5px" }}
+                  style={{
+                    padding: "8px 13px",
+                    fontSize: "12.5px",
+                    fontWeight: "800",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "6px",
+                    background: doctorRefreshDone ? "linear-gradient(135deg, #10b981 0%, #059669 100%)" : undefined,
+                    color: doctorRefreshDone ? "#ffffff" : undefined,
+                    borderColor: doctorRefreshDone ? "#6EE7B7" : undefined
+                  }}
                 >
-                  {doctorRefreshDone ? "✅ Synced!" : isDoctorRefreshing ? <><span className="spinning-hourglass">⏳</span><span>Syncing...</span></> : "🔄 Refresh"}
+                  <RefreshCircleIcon syncing={isDoctorRefreshing} done={doctorRefreshDone} size={15} />
+                  <span>{doctorRefreshDone ? "Synced!" : isDoctorRefreshing ? "Syncing..." : "Refresh"}</span>
                 </button>
                 <button className="primary-btn" onClick={() => setActiveTab("new-patient")}>
                   ➕ Intake Patient
@@ -4804,12 +4821,23 @@ _(Saved in patient clinic records)_`;
               <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
                 <button
                   type="button"
-                  className="secondary-btn"
+                  className={`secondary-btn vindhy-refresh-btn ${isDoctorRefreshing ? "is-syncing" : ""} ${doctorRefreshDone ? "is-refresh-done" : ""}`}
                   onClick={handleDoctorFullRefresh}
                   disabled={isDoctorRefreshing}
-                  style={{ padding: "8px 12px", fontSize: "12.5px", fontWeight: "700", display: "inline-flex", alignItems: "center", gap: "5px" }}
+                  style={{
+                    padding: "8px 13px",
+                    fontSize: "12.5px",
+                    fontWeight: "800",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "6px",
+                    background: doctorRefreshDone ? "linear-gradient(135deg, #10b981 0%, #059669 100%)" : undefined,
+                    color: doctorRefreshDone ? "#ffffff" : undefined,
+                    borderColor: doctorRefreshDone ? "#6EE7B7" : undefined
+                  }}
                 >
-                  {doctorRefreshDone ? "✅ Synced!" : isDoctorRefreshing ? <><span className="spinning-hourglass">⏳</span><span>Syncing...</span></> : "🔄 Refresh"}
+                  <RefreshCircleIcon syncing={isDoctorRefreshing} done={doctorRefreshDone} size={15} />
+                  <span>{doctorRefreshDone ? "Synced!" : isDoctorRefreshing ? "Syncing..." : "Refresh"}</span>
                 </button>
                 <button
                   className="primary-btn"
@@ -6212,12 +6240,21 @@ _(Saved in patient clinic records)_`;
                 </button>
                 <button
                   type="button"
-                  className="primary-btn"
+                  className={`primary-btn vindhy-refresh-btn ${isDoctorRefreshing ? "is-syncing" : ""} ${doctorRefreshDone ? "is-refresh-done" : ""}`}
                   onClick={handleDoctorFullRefresh}
                   disabled={isDoctorRefreshing}
-                  style={{ padding: "6px 14px", fontSize: "12.5px", fontWeight: "700", display: "inline-flex", alignItems: "center", gap: "5px" }}
+                  style={{
+                    padding: "7px 14px",
+                    fontSize: "12.5px",
+                    fontWeight: "800",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "6px",
+                    background: doctorRefreshDone ? "linear-gradient(135deg, #10b981 0%, #059669 100%)" : undefined
+                  }}
                 >
-                  {doctorRefreshDone ? "✅ Synced!" : isDoctorRefreshing ? <><span className="spinning-hourglass">⏳</span><span>Syncing...</span></> : "🔄 Refresh"}
+                  <RefreshCircleIcon syncing={isDoctorRefreshing} done={doctorRefreshDone} size={15} />
+                  <span>{doctorRefreshDone ? "Synced!" : isDoctorRefreshing ? "Syncing..." : "Refresh"}</span>
                 </button>
               </div>
             </div>
@@ -10879,7 +10916,7 @@ _(Saved in patient clinic records)_`;
 
               <button
                 type="button"
-                className="doctor-more-feature-tile refresh"
+                className={`doctor-more-feature-tile refresh vindhy-refresh-btn ${isDoctorRefreshing ? "is-syncing" : ""} ${doctorRefreshDone ? "is-refresh-done" : ""}`}
                 disabled={isDoctorRefreshing}
                 onClick={() => {
                   setShowDoctorMore(false);
@@ -10887,7 +10924,7 @@ _(Saved in patient clinic records)_`;
                 }}
               >
                 <span className="tile-emoji">
-                  {doctorRefreshDone ? "✅" : isDoctorRefreshing ? <span className="spinning-hourglass">⏳</span> : "🔄"}
+                  <RefreshCircleIcon syncing={isDoctorRefreshing} done={doctorRefreshDone} size={22} />
                 </span>
                 <div>
                   <strong style={{ display: "block" }}>

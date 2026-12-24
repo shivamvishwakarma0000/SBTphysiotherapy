@@ -178,7 +178,7 @@ export function setReviewUrl(url) {
   }
 }
 
-// Helper: Generate short, warm & professional WhatsApp review message (omits "today", 100% UTF-8 & Emoji Safe)
+// Helper: Generate short, warm & professional WhatsApp review message (rich OG logo card at top + direct #reviews deep link)
 export function generateReviewWhatsAppMessage(patientName, customReviewUrl = "") {
   let activeUrl = (customReviewUrl || getReviewUrl() || getAppDirectReviewUrl()).trim();
   const pName = (patientName || "Patient").trim();
@@ -188,16 +188,19 @@ export function generateReviewWhatsAppMessage(patientName, customReviewUrl = "")
     }
   } catch (_) {}
 
-  return `Namaste *${pName} ji* \u{1F64F}
+  return `${activeUrl}
 
-Thank you for visiting *Vindhy Physiotherapy & Rehab Center* for your physiotherapy care. \u{1FA7A}\u{1F33F}
+🏥 *Vindhy Physiotherapy & Rehab Center*
+Namaste *${pName} ji* 🙏
 
-Kindly take 10 seconds to tap a star rating (feedback note optional):
-\u{2B50} \u{1F449} ${activeUrl}
+Thank you for visiting *Vindhy Physiotherapy & Rehab Center* for your physiotherapy care. 🩺🌿
 
-Wishing you a healthy & pain-free recovery! \u{1F4AA}\u{2728}
+Kindly tap the link above (10 seconds) to rate your experience:
+⭐ *Tap Stars & Review*
+
+Wishing you a healthy & pain-free recovery! 💪✨
 *Dr. Satyam Vishwakarma (PT)*
-\u{1F4DE} +91 9793093316`;
+📞 +91 9793093316`;
 }
 
 export function getReviewWhatsAppUrl(phone, patientName, customReviewUrl = "") {

@@ -19177,36 +19177,84 @@ body {
 .ex-set-sparkle-popup {
   position: absolute;
   left: 50%;
-  top: -16px;
+  top: -26px;
   transform: translate(-50%, 0);
-  z-index: 12;
+  z-index: 20;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 10px;
   white-space: nowrap;
-  padding: 5px 12px;
+  padding: 9px 15px;
   border-radius: 999px;
-  background: linear-gradient(135deg, #059669 0%, #10B981 100%);
+  background: linear-gradient(135deg, #047857 0%, #10B981 55%, #059669 100%);
   color: #FFFFFF;
-  font-size: 11.5px;
-  box-shadow: 0 8px 20px rgba(5, 150, 105, 0.35);
-  border: 1.5px solid #A7F3D0;
-  animation: exSetPopupIn 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  font-size: 13px;
+  box-shadow: 0 12px 28px rgba(5, 150, 105, 0.42), 0 0 0 4px rgba(16, 185, 129, 0.16);
+  border: 2px solid #A7F3D0;
+  animation: exSetPopupIn 260ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
   pointer-events: none;
 }
 
 .ex-set-sparkle-popup.is-all-done {
   background: linear-gradient(135deg, #1D56E0 0%, #10B981 100%);
   border-color: #BAE6FD;
+  box-shadow: 0 14px 32px rgba(29, 86, 224, 0.42), 0 0 0 4px rgba(46, 108, 246, 0.18);
 }
 
-.ex-set-sparkle-popup strong {
+.ex-done-circle {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  color: #059669;
+  font-size: 16px;
   font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.18);
 }
 
-.ex-set-sparkle-popup span:last-child {
+.ex-popup-copy {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.18;
+}
+
+.ex-popup-copy strong {
+  font-size: 13.5px;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+}
+
+.ex-popup-copy span {
+  font-size: 11px;
   font-weight: 700;
-  opacity: 0.94;
+  opacity: 0.95;
+}
+
+.ex-done-status-pill {
+  background: rgba(255, 255, 255, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+}
+
+.ex-completed-circle-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #DCFCE7;
+  color: #15803D;
+  border: 1.5px solid #4ADE80;
+  font-size: 11px;
+  font-weight: 900;
 }
 
 .ex-sparkle-particles {
@@ -19219,19 +19267,24 @@ body {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 6px;
-  height: 6px;
+  width: 8px;
+  height: 8px;
   border-radius: 999px;
   background: #FDE047;
-  animation: exSparkleFly 650ms ease-out forwards;
+  box-shadow: 0 0 8px rgba(253, 224, 71, 0.85);
+  animation: exSparkleFly 780ms ease-out forwards;
 }
 
-.ex-sparkle-particles i:nth-child(1) { --sx: -48px; --sy: -20px; background: #FDE047; }
-.ex-sparkle-particles i:nth-child(2) { --sx: -24px; --sy: -28px; background: #FFFFFF; }
-.ex-sparkle-particles i:nth-child(3) { --sx: 26px;  --sy: -26px; background: #FDE047; }
-.ex-sparkle-particles i:nth-child(4) { --sx: 50px;  --sy: -16px; background: #6EE7B7; }
-.ex-sparkle-particles i:nth-child(5) { --sx: -36px; --sy: 14px;  background: #93C5FD; }
-.ex-sparkle-particles i:nth-child(6) { --sx: 40px;  --sy: 16px;  background: #FDE047; }
+.ex-sparkle-particles i:nth-child(1) { --sx: -64px; --sy: -26px; background: #FDE047; }
+.ex-sparkle-particles i:nth-child(2) { --sx: -36px; --sy: -38px; background: #FFFFFF; }
+.ex-sparkle-particles i:nth-child(3) { --sx: 36px;  --sy: -36px; background: #FDE047; }
+.ex-sparkle-particles i:nth-child(4) { --sx: 66px;  --sy: -22px; background: #6EE7B7; }
+.ex-sparkle-particles i:nth-child(5) { --sx: -52px; --sy: 20px;  background: #93C5FD; }
+.ex-sparkle-particles i:nth-child(6) { --sx: 54px;  --sy: 22px;  background: #FDE047; }
+.ex-sparkle-particles i:nth-child(7) { --sx: 0px;   --sy: -42px; background: #FDE047; }
+.ex-sparkle-particles i:nth-child(8) { --sx: -76px; --sy: -4px;  background: #A7F3D0; }
+.ex-sparkle-particles i:nth-child(9) { --sx: 76px;  --sy: -2px;  background: #FFFFFF; }
+.ex-sparkle-particles i:nth-child(10){ --sx: 16px;  --sy: 26px;  background: #93C5FD; }
 
 .ex-set-pill.is-active-set {
   border-color: #2E6CF6;
@@ -19481,10 +19534,26 @@ body {
 /* =========================================================================
    WHATSAPP REVIEW-ONLY DEEP LINK VIEW (#reviews?pt=...)
    ========================================================================= */
-.review-only-main {
-  min-height: calc(100vh - 84px);
+.review-only-main,
+.review-first-main {
   padding-top: 8px;
-  background: linear-gradient(180deg, #F4F7FC 0%, #EAF1FE 100%);
+}
+
+.testimonials-section.is-review-first-mode {
+  padding-top: 16px !important;
+}
+
+.review-scroll-hint-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #EFF6FF;
+  border: 1.5px solid #BFDBFE;
+  color: #1D56E0;
+  font-size: 11.5px;
+  font-weight: 800;
 }
 
 [data-theme="dark"] .review-only-main {

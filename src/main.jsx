@@ -2635,17 +2635,11 @@ function Testimonials({ isReviewOnlyMode = false, onExitReviewOnly }) {
     : filteredReviews;
 
   return (
-    <section id="reviews" className={`section testimonials-section google-reviews-section ${isReviewOnlyMode ? "is-review-only-mode" : ""}`}>
-      {isReviewOnlyMode && typeof onExitReviewOnly === "function" && (
+    <section id="reviews" className={`section testimonials-section google-reviews-section ${isReviewOnlyMode ? "is-review-first-mode" : ""}`}>
+      {isReviewOnlyMode && (
         <div className="review-only-top-bar">
-          <button
-            type="button"
-            className="review-only-back-btn"
-            onClick={onExitReviewOnly}
-          >
-            ← Visit Vindhy Clinic Home
-          </button>
-          <span className="review-only-pill">⭐ Official Patient Review Link</span>
+          <span className="review-only-pill">⭐ Patient Review &amp; Feedback</span>
+          <span className="review-scroll-hint-pill">↓ Scroll down anytime to browse Clinic Website</span>
         </div>
       )}
       <div className="gr-section-top">
@@ -3480,11 +3474,12 @@ function App() {
       setShowExercisePortal(false);
       setShowAutoEnquiry(false);
       const scrollToReviews = () => {
+        window.scrollTo({ top: 0, behavior: "instant" });
         const el = document.getElementById("reviews");
         if (el) el.scrollIntoView({ behavior: "instant", block: "start" });
       };
-      setTimeout(scrollToReviews, 60);
-      setTimeout(scrollToReviews, 220);
+      setTimeout(scrollToReviews, 40);
+      setTimeout(scrollToReviews, 180);
     };
     focusReviewSectionIfLinked();
     window.addEventListener("hashchange", focusReviewSectionIfLinked);
@@ -3834,9 +3829,17 @@ function App() {
         onOpenDownloadApp={() => setShowDownloadModal(true)}
         themeProps={themeProps}
       />
-      <main className={isReviewOnlyMode ? "review-only-main" : undefined}>
+      <main className={isReviewOnlyMode ? "review-first-main" : undefined}>
         {isReviewOnlyMode ? (
-          <Testimonials isReviewOnlyMode onExitReviewOnly={exitReviewOnlyMode} />
+          <>
+            <Testimonials isReviewOnlyMode onExitReviewOnly={exitReviewOnlyMode} />
+            <Hero />
+            <CareProcess />
+            <Treatments />
+            <BodyMap />
+            <ClinicBookingSection />
+            <DoctorVisitingCard />
+          </>
         ) : (
           <>
             <Hero />
@@ -3849,13 +3852,11 @@ function App() {
           </>
         )}
       </main>
-      {!isReviewOnlyMode && (
-        <Footer
-          onOpenDoctorPortal={openDoctorPortal}
-          onOpenPatientPortal={openPatientPortal}
-          isDark={themeProps.isDark}
-        />
-      )}
+      <Footer
+        onOpenDoctorPortal={openDoctorPortal}
+        onOpenPatientPortal={openPatientPortal}
+        isDark={themeProps.isDark}
+      />
 
       <WhatsAppFloating />
 

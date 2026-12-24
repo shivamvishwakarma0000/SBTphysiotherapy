@@ -43,13 +43,14 @@ export default function ExerciseSessionModal({ card, onClose }) {
     if (popupTimerRef.current) clearTimeout(popupTimerRef.current);
     setSetPopup({
       key: Date.now() + doneSetNum,
-      title: allDone ? `🏆 All ${totalSets} Sets Complete!` : `✨ Set ${doneSetNum} Done!`,
-      sub: allDone ? "Great job! Session completed." : `Set ${doneSetNum + 1} auto-started`,
+      title: allDone ? `All ${totalSets} Sets Completed!` : `Set ${doneSetNum} Done!`,
+      sub: allDone ? "Session Complete" : `Set ${doneSetNum + 1} Auto-Started ⚡`,
+      badge: allDone ? "Completed" : "Done",
       isAllDone: allDone
     });
     popupTimerRef.current = setTimeout(() => {
       setSetPopup(null);
-    }, allDone ? 2200 : 1400);
+    }, allDone ? 2600 : 1700);
   };
 
   useEffect(() => {
@@ -114,14 +115,18 @@ export default function ExerciseSessionModal({ card, onClose }) {
         </div>
 
         <div className="ex-session-coach">
-          <div className={`ex-timer-card ${setPopup ? "has-set-sparkle" : ""}`}>
+          <div className={`ex-timer-card ${setPopup ? "has-set-sparkle" : ""} ${completedSets >= totalSets ? "is-session-completed" : ""}`}>
             {setPopup && (
               <div key={setPopup.key} className={`ex-set-sparkle-popup ${setPopup.isAllDone ? "is-all-done" : ""}`} role="status">
                 <span className="ex-sparkle-particles" aria-hidden="true">
-                  <i /><i /><i /><i /><i /><i />
+                  <i /><i /><i /><i /><i /><i /><i /><i /><i /><i />
                 </span>
-                <strong>{setPopup.title}</strong>
-                <span>{setPopup.sub}</span>
+                <span className="ex-done-circle" aria-hidden="true">✓</span>
+                <div className="ex-popup-copy">
+                  <strong>{setPopup.title}</strong>
+                  <span>{setPopup.sub}</span>
+                </div>
+                <span className="ex-done-status-pill">{setPopup.badge}</span>
               </div>
             )}
 
@@ -129,7 +134,12 @@ export default function ExerciseSessionModal({ card, onClose }) {
               <span className="ex-timer-label">
                 GUIDED TIMER • {completedSets >= totalSets ? "COMPLETE ✓" : `SET ${activeSetNum} OF ${totalSets}`}
               </span>
-              <strong className="ex-timer-clock">{mins}:{secs}</strong>
+              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                {completedSets >= totalSets && (
+                  <span className="ex-completed-circle-badge">✓ Done</span>
+                )}
+                <strong className="ex-timer-clock">{mins}:{secs}</strong>
+              </div>
             </div>
             <div className="ex-timer-actions">
               <button

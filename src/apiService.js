@@ -944,12 +944,13 @@ export async function syncToGoogleSheets(action, data) {
     const payload = JSON.stringify({ action, data: cleanData });
     try {
       const controller = new AbortController();
-      const tId = setTimeout(() => controller.abort(), 8500);
+      const tId = setTimeout(() => controller.abort(), 9500);
       const res = await fetch(webhookUrl, {
         method: "POST",
         headers: { "Content-Type": "text/plain;charset=utf-8" },
         body: payload,
-        keepalive: true,
+        credentials: "omit",
+        redirect: "follow",
         signal: controller.signal
       });
       clearTimeout(tId);
@@ -961,14 +962,15 @@ export async function syncToGoogleSheets(action, data) {
         return { ok: true };
       }
     } catch (_) {
-      // Fallback to no-cors if redirect/CORS throws on restricted browsers — await completion cleanly
+      // Fallback to no-cors if redirect/CORS throws on restricted browsers (never use keepalive with redirect POST in Safari)
       try {
         await fetch(webhookUrl, {
           method: "POST",
           headers: { "Content-Type": "text/plain;charset=utf-8" },
           body: payload,
           mode: "no-cors",
-          keepalive: true
+          credentials: "omit",
+          redirect: "follow"
         });
       } catch (_) {}
       return { ok: true, noCorsFallback: true };
@@ -3810,6 +3812,8 @@ export async function syncPublicReviewsFromCloud() {
     const res = await fetch(`${webhookUrl}${sep}action=get_reviews&_t=${Date.now()}`, {
       method: "GET",
       cache: "no-store",
+      credentials: "omit",
+      redirect: "follow",
       signal: controller.signal
     });
     clearTimeout(tId);
@@ -3987,7 +3991,7 @@ export async function submitPublicReview({ name, contact, email, condition, quot
     if (res && (res.ok === false || res.success === false) && String(res.error || res.errorCode || "").toUpperCase() === "DUPLICATE_REVIEW") {
       throw new Error(res.message || "Only 1 review is allowed per device/browser or email.");
     }
-    if (res && (res.ok || res.success) && !res.timedOut) {
+    if (res && (res.ok || res.success) && !res.timedOut && !res.noCorsFallback) {
       cloudConfirmed = true;
     }
   } catch (err) {

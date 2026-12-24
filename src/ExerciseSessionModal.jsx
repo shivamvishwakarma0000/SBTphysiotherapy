@@ -49,7 +49,7 @@ export default function ExerciseSessionModal({ card, onClose }) {
       <div className="ex-session-dialog" onClick={(e) => e.stopPropagation()}>
         <div className="ex-session-head">
           <div className="ex-session-brand">
-            <img src="/vindhy-circle-logo.png" alt="Vindhy Logo" className="ex-portal-logo" />
+            <img src="/vindhy-symbol.png" alt="Vindhy Logo" className="ex-portal-logo" />
             <div>
               <h3>{card.title}</h3>
               <div className="ex-card-tags">

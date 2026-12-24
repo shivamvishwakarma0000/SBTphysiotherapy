@@ -2617,7 +2617,7 @@ export default function PatientPortal({ onClose, themeProps }) {
 
                   {!primaryCat ? (
                     <div className="ex-no-match-box">
-                      <img src="/vindhy-circle-logo.png" alt="Vindhy Physiotherapy Logo" className="ex-empty-circle-logo" />
+                      <img src="/vindhy-symbol.png" alt="Vindhy Physiotherapy Logo" className="ex-empty-circle-logo" />
                       <h3>No Exercise Found</h3>
                       <p>
                         {patientProblemText
@@ -2629,7 +2629,7 @@ export default function PatientPortal({ onClose, themeProps }) {
                     <>
                       <div className="patient-ex-match-banner">
                         <div className="pem-left-brand">
-                          <img src="/vindhy-circle-logo.png" alt="Vindhy Circle Logo" className="ex-portal-logo" />
+                          <img src="/vindhy-symbol.png" alt="Vindhy Circle Logo" className="ex-portal-logo" />
                           <div className="pem-left">
                             <span className="pem-badge">
                               {matchResult.matchType === "exact" ? "🎯 EXACT MATCH FOR YOUR PROBLEM" : "✨ SIMILAR RECOVERY EXERCISES"}

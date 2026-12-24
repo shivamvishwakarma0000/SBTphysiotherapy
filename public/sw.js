@@ -1,5 +1,5 @@
 // Vindhy Physio Official Service Worker (Instant Cache Boot + Offline Full Shell Support)
-const CACHE_NAME = 'vindhy-physio-v10';
+const CACHE_NAME = 'vindhy-physio-v11';
 const STATIC_ASSETS = [
   '/',
   '/index.html',

@@ -1744,7 +1744,7 @@ function ExercisePortal({ onClose }) {
         <div className="ex-portal-header-inner">
           <div className="ex-portal-brand">
             <img
-              src="/vindhy-circle-logo.png"
+              src="/vindhy-symbol.png"
               alt="Vindhy Physiotherapy Logo"
               className="ex-portal-logo"
             />
@@ -1798,7 +1798,7 @@ function ExercisePortal({ onClose }) {
 
         {groupedSections.length === 0 ? (
           <div className="ex-no-match-box">
-            <img src="/vindhy-circle-logo.png" alt="Vindhy Logo" className="ex-empty-circle-logo" />
+            <img src="/vindhy-symbol.png" alt="Vindhy Logo" className="ex-empty-circle-logo" />
             <h3>No Exercise Found</h3>
             <p>No exercise matched "{searchQuery}". Clear search or select another problem from the dropdown above.</p>
             <button type="button" className="ex-reset-filter-btn" onClick={() => { setSelectedCatId("all"); setSearchQuery(""); }}>
@@ -2559,16 +2559,11 @@ function Testimonials() {
     if (submittingReview) return;
     setReviewErrorMsg("");
     setReviewSubmittedMsg("");
-    const reviewerName = String(feedbackForm.name || "").trim();
-    if (!reviewerName) {
-      setReviewErrorMsg("Please enter your name so your name appears with your review.");
-      return;
-    }
+    const reviewerName = String(feedbackForm.name || "").trim() || "Clinic Patient";
     setSubmittingReview(true);
     try {
       const res = await submitPublicReview({
         name: reviewerName,
-        email: feedbackForm.email,
         rating: feedbackForm.rating,
         quote: feedbackForm.quote
       });
@@ -2577,10 +2572,10 @@ function Testimonials() {
       }
       setDeviceLock(getReviewDeviceLock());
       const starsCount = Math.min(5, Math.max(1, Number(feedbackForm.rating) || 5));
-      setReviewSubmittedMsg(`✅ Thank you, ${reviewerName}! Your ${starsCount}★ ${feedbackForm.quote.trim() ? "review & feedback" : "star rating"} is saved to cloud & live across devices.`);
-      setFeedbackForm({ name: reviewerName, email: feedbackForm.email, quote: "", rating: 5 });
+      setReviewSubmittedMsg(`✅ Thank you${reviewerName !== "Clinic Patient" ? `, ${reviewerName}` : ""}! Your ${starsCount}★ ${feedbackForm.quote.trim() ? "review & feedback" : "star rating"} is saved live.`);
+      setFeedbackForm({ name: "", email: "", quote: "", rating: 5 });
     } catch (err) {
-      setReviewErrorMsg(err.message || "Unable to submit review. Only 1 review per device/email is allowed.");
+      setReviewErrorMsg(err.message || "Unable to submit review. Only 1 review per device is allowed.");
     } finally {
       setSubmittingReview(false);
     }
@@ -2722,7 +2717,6 @@ function Testimonials() {
           ) : (
             <>
               <div className="gr-star-picker-card">
-                <div className="gr-composer-prompt">1. Tap a Star Rating:</div>
                 <div className="star-rating" role="radiogroup" aria-label="Select Star Rating">
                   <div className="star-rating-stars">
                     {[1, 2, 3, 4, 5].map((star) => (
@@ -2743,36 +2737,24 @@ function Testimonials() {
 
               <div className="gr-name-email-grid">
                 <label className="gr-review-name-label">
-                  2. Your Name *
+                  Your Name
                   <input
                     type="text"
                     name="reviewerName"
-                    required
                     value={feedbackForm.name}
                     onChange={(e) => { setReviewErrorMsg(""); setFeedbackForm({ ...feedbackForm, name: e.target.value }); }}
-                    placeholder="Enter your full name *"
-                  />
-                </label>
-
-                <label className="gr-review-name-label">
-                  Email ID (Optional)
-                  <input
-                    type="email"
-                    name="reviewerEmail"
-                    value={feedbackForm.email}
-                    onChange={(e) => { setReviewErrorMsg(""); setFeedbackForm({ ...feedbackForm, email: e.target.value }); }}
-                    placeholder="name@gmail.com (optional)"
+                    placeholder="Enter your name"
                   />
                 </label>
               </div>
 
               <label className="gr-review-textarea-label">
-                3. Enter Your Review / Recovery Feedback
+                Enter Your Review / Recovery Feedback
                 <textarea
                   name="quote"
                   value={feedbackForm.quote}
                   onChange={(e) => { setReviewErrorMsg(""); setFeedbackForm({ ...feedbackForm, quote: e.target.value }); }}
-                  placeholder="Write your review or recovery experience here... (Optional — leave blank for stars only)"
+                  placeholder="Write your review or recovery experience here..."
                   rows="3"
                 />
               </label>

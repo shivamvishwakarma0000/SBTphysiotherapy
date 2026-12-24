@@ -2240,7 +2240,12 @@ function Testimonials() {
   const [feedback, setFeedback] = useState(() => getPublicReviewsLocal());
   const [deviceLock, setDeviceLock] = useState(() => getReviewDeviceLock());
   const [autoIdentity] = useState(() => getOrCreateAutoReviewerIdentity());
-  const [feedbackForm, setFeedbackForm] = useState({ quote: "", rating: 5 });
+  const [feedbackForm, setFeedbackForm] = useState(() => ({
+    name: autoIdentity?.name && !/^verified patient/i.test(autoIdentity.name) ? autoIdentity.name : "",
+    quote: "",
+    rating: 5
+  }));
+  const [fixLockName, setFixLockName] = useState("");
   const [reviewFilter, setReviewFilter] = useState("all");
   const [reviewSubmittedMsg, setReviewSubmittedMsg] = useState("");
   const [reviewErrorMsg, setReviewErrorMsg] = useState("");
@@ -2249,7 +2254,7 @@ function Testimonials() {
   const [isReviewHighlighted, setIsReviewHighlighted] = useState(() => {
     if (typeof window === "undefined") return false;
     const h = String(window.location.hash || "").toLowerCase();
-    return h === "#reviews" || h === "#review" || h === "#feedback" || String(window.location.search || "").toLowerCase().includes("review=1");
+    return h.startsWith("#reviews") || h.startsWith("#review") || h.startsWith("#feedback") || String(window.location.search || "").toLowerCase().includes("review=1");
   });
   const allReviewsNormalized = [
     ...testimonials.map(([name, condition, quote, rating]) => ({
@@ -2278,7 +2283,7 @@ function Testimonials() {
   useEffect(() => {
     const checkReviewHighlight = () => {
       const h = String(window.location.hash || "").toLowerCase();
-      if (h === "#reviews" || h === "#review" || h === "#feedback" || String(window.location.search || "").toLowerCase().includes("review=1")) {
+      if (h.startsWith("#reviews") || h.startsWith("#review") || h.startsWith("#feedback") || String(window.location.search || "").toLowerCase().includes("review=1")) {
         setIsReviewHighlighted(true);
         setTimeout(() => setIsReviewHighlighted(false), 4500);
       }
@@ -2293,9 +2298,15 @@ function Testimonials() {
     if (submittingReview) return;
     setReviewErrorMsg("");
     setReviewSubmittedMsg("");
+    const reviewerName = String(feedbackForm.name || "").trim();
+    if (!reviewerName) {
+      setReviewErrorMsg("Please enter your name so your name appears with your review.");
+      return;
+    }
     setSubmittingReview(true);
     try {
       const res = await submitPublicReview({
+        name: reviewerName,
         rating: feedbackForm.rating,
         quote: feedbackForm.quote
       });
@@ -2304,13 +2315,32 @@ function Testimonials() {
       }
       setDeviceLock(getReviewDeviceLock());
       const starsCount = Math.min(5, Math.max(1, Number(feedbackForm.rating) || 5));
-      setReviewSubmittedMsg(`✅ Thank you! Your ${starsCount}★ ${feedbackForm.quote.trim() ? "review & feedback" : "star rating"} is now live.`);
-      setFeedbackForm({ quote: "", rating: 5 });
+      setReviewSubmittedMsg(`✅ Thank you, ${reviewerName}! Your ${starsCount}★ ${feedbackForm.quote.trim() ? "review & feedback" : "star rating"} is now live.`);
+      setFeedbackForm({ name: reviewerName, quote: "", rating: 5 });
     } catch (err) {
       setReviewErrorMsg(err.message || "Unable to submit review. Only 1 review per user is allowed.");
     } finally {
       setSubmittingReview(false);
     }
+  };
+
+  const handleRenameLockedReview = (e) => {
+    e.preventDefault();
+    const cleaned = String(fixLockName || "").trim();
+    if (!cleaned || !deviceLock) return;
+    const updatedReviews = feedback.map((r) =>
+      String(r.contactKey || "").toLowerCase() === String(deviceLock.contactKey || "").toLowerCase()
+        ? { ...r, name: cleaned }
+        : r
+    );
+    setFeedback(updatedReviews);
+    try {
+      localStorage.setItem("vindhy_public_reviews_v1", JSON.stringify(updatedReviews));
+      const nextLock = { ...deviceLock, name: cleaned };
+      localStorage.setItem("vindhy_review_device_lock_v1", JSON.stringify(nextLock));
+      setDeviceLock(nextLock);
+    } catch (_) {}
+    setReviewSubmittedMsg(`✅ Name updated to ${cleaned}!`);
   };
 
   const activeRatingNum = Math.min(5, Math.max(1, Number(feedbackForm.rating) || 5));
@@ -2411,9 +2441,28 @@ function Testimonials() {
             <div className="feedback-already-reviewed-card" role="status">
               <div className="far-title">✅ Your Review is Recorded</div>
               <p className="far-desc">
-                Thank you, <strong>{deviceLock.name || "Verified Patient"}</strong>! You rated{" "}
+                Thank you, <strong>{deviceLock.name || "Patient"}</strong>! You rated{" "}
                 <strong>{deviceLock.rating || 5}★</strong>. Only <strong>1 review</strong> per user/device is permitted.
               </p>
+              {/^verified patient/i.test(String(deviceLock.name || "")) && (
+                <div className="far-rename-row" style={{ marginTop: "10px", display: "flex", gap: "8px" }}>
+                  <input
+                    type="text"
+                    value={fixLockName}
+                    onChange={(e) => setFixLockName(e.target.value)}
+                    placeholder="Enter your real name..."
+                    style={{ flex: 1, height: "38px", padding: "0 10px", borderRadius: "10px", border: "1.5px solid #2563EB", fontSize: "14px" }}
+                  />
+                  <button
+                    type="button"
+                    onClick={handleRenameLockedReview}
+                    className="gr-post-btn"
+                    style={{ padding: "0 14px", height: "38px", width: "auto" }}
+                  >
+                    Save Name
+                  </button>
+                </div>
+              )}
             </div>
           ) : (
             <>
@@ -2437,8 +2486,20 @@ function Testimonials() {
                 </div>
               </div>
 
+              <label className="gr-review-name-label">
+                2. Your Name *
+                <input
+                  type="text"
+                  name="reviewerName"
+                  required
+                  value={feedbackForm.name}
+                  onChange={(e) => { setReviewErrorMsg(""); setFeedbackForm({ ...feedbackForm, name: e.target.value }); }}
+                  placeholder="Enter your full name *"
+                />
+              </label>
+
               <label className="gr-review-textarea-label">
-                2. Enter Your Review / Recovery Feedback
+                3. Enter Your Review / Recovery Feedback
                 <textarea
                   name="quote"
                   value={feedbackForm.quote}

@@ -180,8 +180,13 @@ export function setReviewUrl(url) {
 
 // Helper: Generate short, warm & professional WhatsApp review message (omits "today", 100% UTF-8 & Emoji Safe)
 export function generateReviewWhatsAppMessage(patientName, customReviewUrl = "") {
-  const activeUrl = (customReviewUrl || getReviewUrl() || getAppDirectReviewUrl()).trim();
+  let activeUrl = (customReviewUrl || getReviewUrl() || getAppDirectReviewUrl()).trim();
   const pName = (patientName || "Patient").trim();
+  try {
+    if (pName && pName !== "Patient" && /#reviews\b/i.test(activeUrl) && !/[?&](pt|rev_name)=/i.test(activeUrl)) {
+      activeUrl = `${activeUrl}${activeUrl.includes("?") ? "&" : "?"}pt=${encodeURIComponent(pName)}`;
+    }
+  } catch (_) {}
 
   return `Namaste *${pName} ji* \u{1F64F}
 
@@ -3671,6 +3676,25 @@ export function normalizeReviewerContact(raw) {
 }
 
 export function getOrCreateAutoReviewerIdentity() {
+  // 0. Auto-detect personalized WhatsApp review link parameter (?pt=Name or #reviews?pt=Name)
+  try {
+    if (typeof window !== "undefined") {
+      const qpSearch = new URLSearchParams(window.location.search || "");
+      const hashQuery = String(window.location.hash || "").includes("?") ? String(window.location.hash || "").split("?")[1] : "";
+      const qpHash = new URLSearchParams(hashQuery);
+      const urlName = String(qpSearch.get("pt") || qpHash.get("pt") || qpSearch.get("rev_name") || qpHash.get("rev_name") || "").trim();
+      if (urlName && !/^patient$/i.test(urlName)) {
+        const slug = urlName.toLowerCase().replace(/[^a-z0-9]+/g, "_");
+        return {
+          name: urlName,
+          contactKey: `ptlink:${slug}`,
+          source: "whatsapp_link",
+          label: `Welcome, ${urlName}`
+        };
+      }
+    }
+  } catch (_) {}
+
   // 1. Auto-detect logged-in Patient Portal user if present on this device
   try {
     const rawPt = localStorage.getItem(PATIENT_PROFILE_KEY);
@@ -3705,7 +3729,25 @@ export function getOrCreateAutoReviewerIdentity() {
     }
   } catch (_) {}
 
-  // 3. Automatic browser/device verification ID (no manual typing required)
+  // 3. Auto-detect last quick consultation booking name on this device if present
+  try {
+    const rawBook = localStorage.getItem("vindhy_hero_booked_v1");
+    if (rawBook) {
+      const b = JSON.parse(rawBook);
+      if (b && b.name && String(b.name).trim()) {
+        const bName = String(b.name).trim();
+        const bPhone = String(b.phone || "").replace(/\D/g, "").slice(-10);
+        return {
+          name: bName,
+          contactKey: bPhone ? `phone:${bPhone}` : `book:${bName.toLowerCase().replace(/[^a-z0-9]+/g, "_")}`,
+          source: "booking",
+          label: `Booking Name: ${bName}`
+        };
+      }
+    }
+  } catch (_) {}
+
+  // 4. Automatic browser/device verification ID (with manual name entry)
   let uid = "";
   try {
     uid = String(localStorage.getItem(AUTO_DEVICE_UID_KEY) || "").trim();
@@ -3725,7 +3767,7 @@ export function getOrCreateAutoReviewerIdentity() {
   }
 
   return {
-    name: "Verified Patient",
+    name: "",
     contactKey: `device:${uid}`,
     source: "device",
     label: "Auto-verified device (1 review per user)"
@@ -3788,7 +3830,7 @@ export async function submitPublicReview({ name, contact, condition, quote, rati
   }
 
   const resolvedContactKey = explicitNorm ? explicitNorm.key : auto.contactKey;
-  const resolvedName = String(name || "").trim() || auto.name || "Verified Patient";
+  const resolvedName = String(name || "").trim() || String(auto.name || "").trim() || "Clinic Patient";
 
   // Pull latest cloud reviews first (capped at 1200ms so posting stays fast)
   const existingReviews = await Promise.race([
@@ -3806,9 +3848,7 @@ export async function submitPublicReview({ name, contact, condition, quote, rati
   const numericRating = Math.min(5, Math.max(1, Number(rating) || 5));
   const cleanQuote = String(quote || "").trim();
   const reviewType = cleanQuote ? "written_review" : "star_only";
-  const displayName = resolvedName === "Verified Patient"
-    ? `Verified Patient #${existingReviews.length + 1}`
-    : resolvedName;
+  const displayName = resolvedName;
 
   const newReview = {
     id: `REV-${Date.now()}-${Math.floor(Math.random() * 1000)}`,

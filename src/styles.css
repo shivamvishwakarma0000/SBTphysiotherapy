@@ -16707,7 +16707,8 @@ body {
   }
 }
 
-/* 5. Make Review Text Input Box Prominent Inside Review Section Top Card */
+/* 5. Make Review Name + Text Input Box Prominent Inside Review Section Top Card */
+.gr-review-name-label,
 .gr-review-textarea-label {
   display: flex;
   flex-direction: column;
@@ -16717,8 +16718,27 @@ body {
   color: #1E293B;
 }
 
+[data-theme="dark"] .gr-review-name-label,
 [data-theme="dark"] .gr-review-textarea-label {
   color: #E2E8F0;
+}
+
+.gr-unified-composer input[name="reviewerName"] {
+  border: 2px solid #2563EB !important;
+  background: #FFFFFF !important;
+  color: #0F172A !important;
+  border-radius: 12px !important;
+  height: 44px !important;
+  padding: 0 14px !important;
+  font-size: 16px !important;
+  font-weight: 700 !important;
+  box-sizing: border-box !important;
+  width: 100% !important;
+}
+
+[data-theme="dark"] .gr-unified-composer input[name="reviewerName"] {
+  background: #0B1528 !important;
+  color: #F8FAFC !important;
 }
 
 .gr-unified-composer textarea {

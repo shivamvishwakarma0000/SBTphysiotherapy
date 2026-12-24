@@ -1230,8 +1230,9 @@ export async function restoreFromGoogleSheets() {
         getLocal(KEYS.ENQUIRIES, []).forEach(le => {
           const eid = le ? String(le.id || le.enquiryId || "").trim() : "";
           const altId = le ? String(le.enquiryId || le.id || "").trim() : "";
-          if (eid && !deletedEnquiryIds.has(eid) && (!altId || !deletedEnquiryIds.has(altId))) {
-            if (recentOps.upserts[eid]) {
+          const isActivelyDeleting = Boolean((eid && recentOps.deletes[eid]) || (altId && recentOps.deletes[altId]));
+          if (eid && !isActivelyDeleting && !deletedEnquiryIds.has(eid) && (!altId || !deletedEnquiryIds.has(altId))) {
+            if (recentOps.upserts[eid] && (eMap.has(eid) || !prevConfirmed.enquiries.has(eid))) {
               eMap.set(eid, { ...(eMap.get(eid) || {}), ...le, id: eid });
             } else if (!eMap.has(eid) && !prevConfirmed.enquiries.has(eid) && le._pendingCloudSync) {
               eMap.set(eid, { ...le, id: eid });
@@ -2567,7 +2568,12 @@ export const api = {
   },
 
   // 5. ENQUIRIES
-  async getEnquiries() {
+  async getEnquiries(forceSheetSync = false) {
+    if (forceSheetSync && isGoogleSheetsPrimaryMode() && getWebhookUrl()) {
+      try {
+        await restoreFromGoogleSheets();
+      } catch (_) {}
+    }
     if (!isGoogleSheetsPrimaryMode()) {
       await syncDeletedTombstones();
     }
@@ -2702,18 +2708,39 @@ export const api = {
     return { ok: true, enquiry: newEnquiry };
   },
 
-  async deleteEnquiry(enquiryId) {
-    const cleanId = String(enquiryId || "").trim();
+  async deleteEnquiry(enquiryId, extraMeta = {}) {
+    const cleanId = String(enquiryId || extraMeta?.enquiryId || extraMeta?.id || "").trim();
+    const altIdMeta = String(extraMeta?.altId || "").trim();
+    const cleanPhone = String(extraMeta?.phone || "").replace(/\D/g, "").slice(-10);
     const deletedEnquiryIds = new Set(getLocal(KEYS.DELETED_ENQUIRY_IDS, []).map(id => String(id).trim()));
-    if (cleanId) deletedEnquiryIds.add(cleanId);
+    if (cleanId) {
+      deletedEnquiryIds.add(cleanId);
+      markRecentSheetOp("delete", cleanId);
+    }
+    if (altIdMeta) {
+      deletedEnquiryIds.add(altIdMeta);
+      markRecentSheetOp("delete", altIdMeta);
+    }
 
     const enquiries = getLocal(KEYS.ENQUIRIES, []);
     const matchedEnqs = enquiries.filter(e =>
-      e && (String(e.id || "").trim() === cleanId || String(e.enquiryId || "").trim() === cleanId)
+      e && (
+        String(e.id || "").trim() === cleanId ||
+        String(e.enquiryId || "").trim() === cleanId ||
+        (altIdMeta && (String(e.id || "").trim() === altIdMeta || String(e.enquiryId || "").trim() === altIdMeta))
+      )
     );
     matchedEnqs.forEach(me => {
-      if (me.id) deletedEnquiryIds.add(String(me.id).trim());
-      if (me.enquiryId) deletedEnquiryIds.add(String(me.enquiryId).trim());
+      if (me.id) {
+        const mid = String(me.id).trim();
+        deletedEnquiryIds.add(mid);
+        markRecentSheetOp("delete", mid);
+      }
+      if (me.enquiryId) {
+        const meid = String(me.enquiryId).trim();
+        deletedEnquiryIds.add(meid);
+        markRecentSheetOp("delete", meid);
+      }
     });
 
     setLocal(KEYS.DELETED_ENQUIRY_IDS, Array.from(deletedEnquiryIds));
@@ -2750,12 +2777,22 @@ export const api = {
       }
     }
 
-    // Delete from Google Sheets permanently and await briefly so Refresh doesn't race it
-    await Promise.race([
-      syncToGoogleSheets("delete_enquiry", { enquiryId: cleanId, id: cleanId }),
-      new Promise(r => setTimeout(r, 1500))
-    ]);
-    return { ok: true, message: "Online booking permanently deleted from all records." };
+    // Permanently delete directly from Google Sheets (await full completion + 1 retry if needed so every device stays synced)
+    let cloudSynced = false;
+    if (getWebhookUrl()) {
+      const payload = { enquiryId: cleanId, id: cleanId, phone: cleanPhone };
+      let res = await syncToGoogleSheets("delete_enquiry", payload);
+      if (!res || res.ok === false) {
+        await new Promise(r => setTimeout(r, 350));
+        res = await syncToGoogleSheets("delete_enquiry", payload);
+      }
+      cloudSynced = Boolean(res && res.ok !== false);
+      try {
+        await restoreFromGoogleSheets();
+      } catch (_) {}
+    }
+
+    return { ok: true, cloudSynced, message: "Online booking permanently deleted from Google Sheet & all records." };
   },
 
   // 6. EXPORT CSV

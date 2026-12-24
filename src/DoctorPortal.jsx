@@ -1014,7 +1014,7 @@ export default function DoctorPortal({ onClose, themeProps }) {
       if (document.hidden && !force) return; // Save bandwidth if tab is in background
       try {
         const now = Date.now();
-        if (getWebhookUrl() && (force || now - lastSheetSyncAt > 10000)) {
+        if (getWebhookUrl() && (force || now - lastSheetSyncAt > 2500)) {
           lastSheetSyncAt = now;
           await restoreFromGoogleSheets().catch(() => {});
         }
@@ -1033,11 +1033,12 @@ export default function DoctorPortal({ onClose, themeProps }) {
       fetchEnquiries();
     };
 
-    // 1. Instant sync when browser tab is opened / focused / synced from Sheet
+    // 1. Instant sync when browser tab is opened / focused / resumed on phone or laptop
     const handleWindowFocus = () => {
-      performLiveSync(false);
+      if (!document.hidden) performLiveSync(true);
     };
     window.addEventListener("focus", handleWindowFocus);
+    window.addEventListener("pageshow", handleWindowFocus);
     window.addEventListener("online", handleWindowFocus);
     window.addEventListener("vindhy-sheet-synced", handleSheetSyncedEvent);
     document.addEventListener("visibilitychange", handleWindowFocus);
@@ -1055,6 +1056,7 @@ export default function DoctorPortal({ onClose, themeProps }) {
       clearInterval(syncInterval);
       clearInterval(driveBackupTimer);
       window.removeEventListener("focus", handleWindowFocus);
+      window.removeEventListener("pageshow", handleWindowFocus);
       window.removeEventListener("online", handleWindowFocus);
       window.removeEventListener("vindhy-sheet-synced", handleSheetSyncedEvent);
       document.removeEventListener("visibilitychange", handleWindowFocus);
@@ -1784,9 +1786,9 @@ export default function DoctorPortal({ onClose, themeProps }) {
     }
   };
 
-  const fetchEnquiries = async () => {
+  const fetchEnquiries = async (forceSheetSync = false) => {
     try {
-      const data = await api.getEnquiries();
+      const data = await api.getEnquiries(forceSheetSync);
       if (data.ok) {
         // Auto-detect and sync any leads that have already been enrolled as patients
         const cleanPtMap = new Map();
@@ -2543,20 +2545,28 @@ export default function DoctorPortal({ onClose, themeProps }) {
   };
 
   const handleDeleteEnquiry = async (enquiry) => {
-    if (!enquiry || !enquiry.id) return;
-    const confirmDelete = window.confirm(`Are you sure you want to permanently delete the lead from "${enquiry.name || 'Patient'}"? This lead will never show again.`);
+    const targetEnqId = String(enquiry?.id || enquiry?.enquiryId || "").trim();
+    if (!enquiry || !targetEnqId) return;
+    const confirmDelete = window.confirm(`Are you sure you want to permanently delete the lead from "${enquiry.name || 'Patient'}"? This will remove it from Google Sheet across all devices.`);
     if (!confirmDelete) return;
 
-    setEnquiries(prev => prev.filter(e => String(e.id) !== String(enquiry.id)));
-    setLeadActionToast("Lead permanently deleted.");
-    setTimeout(() => setLeadActionToast(""), 3000);
+    setEnquiries(prev => prev.filter(e => String(e.id || "").trim() !== targetEnqId && String(e.enquiryId || "").trim() !== targetEnqId));
+    setLeadActionToast("⏳ Deleting lead permanently from Google Sheet...");
 
     try {
-      await api.deleteEnquiry(enquiry.id);
+      const delRes = await api.deleteEnquiry(targetEnqId, { phone: enquiry.phone, altId: enquiry.enquiryId });
+      setLeadActionToast(
+        delRes && delRes.cloudSynced === false
+          ? "⚠️ Deleted locally — check internet to sync Google Sheet."
+          : "✅ Lead permanently deleted from Google Sheet & all devices."
+      );
+      setTimeout(() => setLeadActionToast(""), 3500);
       fetchEnquiries();
     } catch (err) {
       console.error("Failed to delete enquiry:", err);
-      fetchEnquiries();
+      setLeadActionToast("⚠️ Could not confirm Sheet delete — please tap Refresh.");
+      setTimeout(() => setLeadActionToast(""), 3500);
+      fetchEnquiries(true);
     }
   };
 
@@ -2629,11 +2639,12 @@ export default function DoctorPortal({ onClose, themeProps }) {
         ...prev.filter((p) => String(p.patientId || "").trim() !== String(queuedPatient.patientId || "").trim())
       ]);
 
-      // 2. Mark Enquiry Converted and immediately remove/delete from Website Leads
-      if (convertingLead && convertingLead.id) {
-        await api.updateEnquiryStatus(convertingLead.id, "Converted", queuedPatient.patientId).catch(() => {});
-        await api.deleteEnquiry(convertingLead.id).catch(() => {});
-        setEnquiries(prev => prev.filter(item => String(item.id) !== String(convertingLead.id)));
+      // 2. Mark Enquiry Converted and immediately remove/delete from Website Leads & Google Sheet
+      if (convertingLead && (convertingLead.id || convertingLead.enquiryId)) {
+        const leadId = convertingLead.id || convertingLead.enquiryId;
+        await api.updateEnquiryStatus(leadId, "Converted", queuedPatient.patientId).catch(() => {});
+        await api.deleteEnquiry(leadId, { phone: convertingLead.phone, altId: convertingLead.enquiryId }).catch(() => {});
+        setEnquiries(prev => prev.filter(item => String(item.id || item.enquiryId) !== String(leadId)));
       }
 
       setConvertingLead(null);
@@ -2664,7 +2675,7 @@ export default function DoctorPortal({ onClose, themeProps }) {
 
     try {
       await api.updateEnquiryStatus(enquiry.id, status, targetPatient.patientId);
-      await api.deleteEnquiry(enquiry.id).catch(() => {});
+      await api.deleteEnquiry(enquiry.id, { phone: enquiry.phone, altId: enquiry.enquiryId }).catch(() => {});
       fetchEnquiries();
       alert(`✓ Enquiry linked successfully to ${targetPatient.name} (${targetPatient.patientId}) without creating duplicate records.`);
     } catch (err) {
@@ -3472,7 +3483,7 @@ _(Saved in patient clinic records)_`;
             <span className="nav-tab-desktop">📅 5. Today's Visits ({todayVisits.length})</span>
             <span className="nav-tab-mobile">📅 Today ({todayVisits.length})</span>
           </button>
-          <button className={activeTab === "enquiries" ? "active" : ""} onClick={() => { selectDoctorTab("enquiries"); fetchEnquiries(); }}>
+          <button className={activeTab === "enquiries" ? "active" : ""} onClick={() => { selectDoctorTab("enquiries"); fetchEnquiries(true); }}>
             <span className="nav-tab-desktop">📩 6. Online Bookings</span>
             <span className="nav-tab-mobile">📩 Bookings</span>
             {enquiries.filter(e => e.status !== "Hidden" && e.status !== "Hidden / Spam" && e.status !== "Completed" && !isEnquiryEnrolled(e)).length > 0 && (
@@ -3643,7 +3654,7 @@ _(Saved in patient clinic records)_`;
                 <span className="card-count-badge green">{todayVisits.length} Today</span>
               </div>
 
-              <div className="mobile-app-card" onClick={() => { selectDoctorTab("enquiries"); fetchEnquiries(); }}>
+              <div className="mobile-app-card" onClick={() => { selectDoctorTab("enquiries"); fetchEnquiries(true); }}>
                 <div className="card-icon-bubble purple">📩</div>
                 <strong className="card-title">Online Bookings</strong>
                 <span className="card-count-badge purple">
@@ -5404,6 +5415,16 @@ _(Saved in patient clinic records)_`;
                 );
               })()}
               <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap", marginBottom: "14px" }}>
+                <button
+                  type="button"
+                  className={`secondary-btn vindhy-refresh-btn ${isDoctorRefreshing ? "is-syncing" : ""} ${doctorRefreshDone ? "is-refresh-done" : ""}`}
+                  onClick={handleDoctorFullRefresh}
+                  disabled={isDoctorRefreshing}
+                  style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}
+                >
+                  <RefreshCircleIcon syncing={isDoctorRefreshing} done={doctorRefreshDone} size={15} />
+                  <span>{isDoctorRefreshing ? "Syncing..." : doctorRefreshDone ? "Synced!" : "Sync Sheet"}</span>
+                </button>
                 <button className="secondary-btn" onClick={() => handleExportCSV("enquiries")}>
                   📥 Export Leads (CSV)
                 </button>

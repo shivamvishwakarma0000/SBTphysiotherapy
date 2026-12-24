@@ -10,6 +10,7 @@ import ThemeToggle from "./ThemeToggle";
 import AppUpdateNotifier from "./AppUpdateNotifier";
 import ClinicLeafletMap, { CLINIC_SHARE_URL, CLINIC_EXACT_LOCATION } from "./ClinicLeafletMap";
 import { EXERCISE_CATEGORIES } from "./exerciseLibraryData";
+import ExerciseSessionModal from "./ExerciseSessionModal";
 
 const phonePrimary = "9793093316";
 const phoneWhatsApp = "9793093316";
@@ -1670,23 +1671,26 @@ function ExercisePortal({ onClose }) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [zoomImg, onClose]);
 
-  const visibleCards = useMemo(() => {
+  const groupedSections = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const cats = selectedCatId === "all"
       ? EXERCISE_CATEGORIES
       : EXERCISE_CATEGORIES.filter((c) => c.id === selectedCatId);
 
-    const out = [];
+    const groups = [];
     for (const cat of cats) {
       const catMatchesQuery = q && (cat.label.toLowerCase().includes(q) || cat.keywords.some((k) => k.includes(q) || q.includes(k)));
-      for (const card of cat.cards) {
-        if (!q || catMatchesQuery || card.title.toLowerCase().includes(q) || card.focus.toLowerCase().includes(q)) {
-          out.push({ ...card, categoryLabel: cat.shortTitle, categoryNum: cat.num });
-        }
+      const matchingCards = cat.cards.filter((card) =>
+        !q || catMatchesQuery || card.title.toLowerCase().includes(q) || card.focus.toLowerCase().includes(q)
+      );
+      if (matchingCards.length > 0) {
+        groups.push({ ...cat, matchingCards });
       }
     }
-    return out;
+    return groups;
   }, [selectedCatId, searchQuery]);
+
+  const totalVisibleCount = groupedSections.reduce((sum, g) => sum + g.matchingCards.length, 0);
 
   return (
     <div
@@ -1747,11 +1751,11 @@ function ExercisePortal({ onClose }) {
               onChange={(e) => setSearchQuery(e.target.value)}
               aria-label="Search exercises"
             />
-            <span className="ex-count-pill">{visibleCards.length} {visibleCards.length === 1 ? "Exercise" : "Exercises"}</span>
+            <span className="ex-count-pill">{totalVisibleCount} {totalVisibleCount === 1 ? "Exercise" : "Exercises"}</span>
           </div>
         </div>
 
-        {visibleCards.length === 0 ? (
+        {groupedSections.length === 0 ? (
           <div className="ex-no-match-box">
             <img src="/vindhy-circle-logo.png" alt="Vindhy Logo" className="ex-empty-circle-logo" />
             <h3>No Exercise Found</h3>
@@ -1761,69 +1765,62 @@ function ExercisePortal({ onClose }) {
             </button>
           </div>
         ) : (
-          <div className="exercise-library-grid">
-            {visibleCards.map((card) => (
-              <div
-                key={card.src}
-                className="ex-card-tile"
-                onClick={() => setZoomImg(card)}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setZoomImg(card); } }}
-                aria-label={`${card.title} exercise chart`}
-              >
-                <div className="ex-card-thumb">
-                  <img
-                    src={card.thumbSrc || card.src}
-                    alt={card.alt}
-                    width="680"
-                    height="384"
-                    loading="lazy"
-                    decoding="async"
-                  />
-                </div>
-                <div className="ex-card-meta">
-                  <h3>{card.title}</h3>
-                  <div className="ex-card-tags">
-                    <span className={`ex-tag ex-tag-focus focus-${card.focus.toLowerCase()}`}>{card.focus}</span>
-                    <span className={`ex-tag ex-tag-level level-${card.level.toLowerCase()}`}>{card.level}</span>
+          <div className="ex-cat-sections-wrap">
+            {groupedSections.map((group) => (
+              <section key={group.id} className="ex-cat-section" aria-label={group.label}>
+                <div className="ex-cat-section-head">
+                  <div className="ex-cat-section-title">
+                    <span className="ex-cat-num-badge">{group.num}</span>
+                    <h3>{group.shortTitle}</h3>
                   </div>
-                  <p className="ex-card-dosage">{card.dosage}</p>
-                  <button
-                    type="button"
-                    className="ex-start-btn"
-                    onClick={(e) => { e.stopPropagation(); setZoomImg(card); }}
-                  >
-                    Start
-                  </button>
+                  <span className="ex-cat-sub-count">{group.matchingCards.length} Exercises</span>
                 </div>
-              </div>
+                <div className="exercise-library-grid">
+                  {group.matchingCards.map((card) => (
+                    <div
+                      key={card.src}
+                      className="ex-card-tile"
+                      onClick={() => setZoomImg(card)}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setZoomImg(card); } }}
+                      aria-label={`${card.title} guided exercise`}
+                    >
+                      <div className="ex-card-thumb">
+                        <img
+                          src={card.thumbSrc || card.src}
+                          alt={card.alt}
+                          width="680"
+                          height="384"
+                          loading="lazy"
+                          decoding="async"
+                        />
+                      </div>
+                      <div className="ex-card-meta">
+                        <h3>{card.title}</h3>
+                        <div className="ex-card-tags">
+                          <span className={`ex-tag ex-tag-focus focus-${card.focus.toLowerCase()}`}>{card.focus}</span>
+                          <span className={`ex-tag ex-tag-level level-${card.level.toLowerCase()}`}>{card.level}</span>
+                        </div>
+                        <p className="ex-card-dosage">{card.dosage}</p>
+                        <button
+                          type="button"
+                          className="ex-start-btn"
+                          onClick={(e) => { e.stopPropagation(); setZoomImg(card); }}
+                        >
+                          <span className="ex-start-tri">▶</span> Start Exercise
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </section>
             ))}
           </div>
         )}
       </div>
 
-      {zoomImg && (
-        <div
-          className="ex-zoom-overlay"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Exercise chart full view"
-          onClick={() => setZoomImg(null)}
-        >
-          <div className="ex-zoom-dialog" onClick={(e) => e.stopPropagation()}>
-            <button
-              type="button"
-              className="ex-zoom-close"
-              onClick={() => setZoomImg(null)}
-              aria-label="Close exercise preview"
-            >
-              ✕ Close
-            </button>
-            <img src={zoomImg.src} alt={zoomImg.alt} loading="lazy" />
-          </div>
-        </div>
-      )}
+      <ExerciseSessionModal card={zoomImg} onClose={() => setZoomImg(null)} />
     </div>
   );
 }

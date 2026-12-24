@@ -7,6 +7,7 @@ import ErrorBoundary from "./ErrorBoundary";
 import PatientVisitCalendar from "./PatientVisitCalendar";
 import ClinicLeafletMap, { CLINIC_SHARE_URL, CLINIC_EXACT_LOCATION } from "./ClinicLeafletMap";
 import { matchPatientExercises } from "./exerciseLibraryData";
+import ExerciseSessionModal from "./ExerciseSessionModal";
 
 export default function PatientPortal({ onClose, themeProps }) {
   const handleToggleTheme = () => {
@@ -2602,7 +2603,7 @@ export default function PatientPortal({ onClose, themeProps }) {
                       className="ex-start-btn"
                       onClick={(e) => { e.stopPropagation(); setZoomExerciseImg(card); }}
                     >
-                      Start
+                      <span className="ex-start-tri">▶</span> Start Exercise
                     </button>
                   </div>
                 </div>
@@ -2666,26 +2667,7 @@ export default function PatientPortal({ onClose, themeProps }) {
                     </p>
                   </div>
 
-                  {zoomExerciseImg && (
-                    <div
-                      className="ex-zoom-overlay"
-                      role="dialog"
-                      aria-modal="true"
-                      aria-label="Exercise guide full view"
-                      onClick={() => setZoomExerciseImg(null)}
-                    >
-                      <div className="ex-zoom-dialog" onClick={(e) => e.stopPropagation()}>
-                        <button
-                          type="button"
-                          className="ex-zoom-close"
-                          onClick={() => setZoomExerciseImg(null)}
-                        >
-                          ✕ Close
-                        </button>
-                        <img src={zoomExerciseImg.src} alt={zoomExerciseImg.alt} loading="lazy" />
-                      </div>
-                    </div>
-                  )}
+                  <ExerciseSessionModal card={zoomExerciseImg} onClose={() => setZoomExerciseImg(null)} />
                 </div>
               );
             })()}

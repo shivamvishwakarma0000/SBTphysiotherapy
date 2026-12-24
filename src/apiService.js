@@ -3748,27 +3748,9 @@ export function getOrCreateAutoReviewerIdentity() {
   } catch (_) {}
 
   // 4. Automatic browser/device verification ID (with manual name entry)
-  let uid = "";
-  try {
-    uid = String(localStorage.getItem(AUTO_DEVICE_UID_KEY) || "").trim();
-    if (!uid && typeof document !== "undefined") {
-      const m = document.cookie.match(/(?:^|;\s*)vindhy_rev_uid=([^;]+)/);
-      if (m) uid = decodeURIComponent(m[1]);
-    }
-    if (!uid) {
-      uid = `dev_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
-    }
-    localStorage.setItem(AUTO_DEVICE_UID_KEY, uid);
-    if (typeof document !== "undefined") {
-      document.cookie = `vindhy_rev_uid=${encodeURIComponent(uid)}; path=/; max-age=31536000; SameSite=Lax`;
-    }
-  } catch (_) {
-    uid = `dev_mem_${Date.now().toString(36)}`;
-  }
-
   return {
     name: "",
-    contactKey: `device:${uid}`,
+    contactKey: getReviewDeviceKey(),
     source: "device",
     label: "Auto-verified device (1 review per user)"
   };
@@ -3787,6 +3769,27 @@ export function getReviewDeviceLock() {
   }
 }
 
+export function getReviewDeviceKey() {
+  let uid = "";
+  try {
+    uid = String(localStorage.getItem(AUTO_DEVICE_UID_KEY) || "").trim();
+    if (!uid && typeof document !== "undefined") {
+      const m = document.cookie.match(/(?:^|;\s*)vindhy_rev_uid=([^;]+)/);
+      if (m) uid = decodeURIComponent(m[1]);
+    }
+    if (!uid) {
+      uid = `dev_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+    }
+    localStorage.setItem(AUTO_DEVICE_UID_KEY, uid);
+    if (typeof document !== "undefined") {
+      document.cookie = `vindhy_rev_uid=${encodeURIComponent(uid)}; path=/; max-age=31536000; SameSite=Lax`;
+    }
+  } catch (_) {
+    uid = `dev_mem_${Date.now().toString(36)}`;
+  }
+  return `device:${uid}`;
+}
+
 export async function syncPublicReviewsFromCloud() {
   const local = getPublicReviewsLocal();
   const webhookUrl = getWebhookUrl();
@@ -3794,55 +3797,124 @@ export async function syncPublicReviewsFromCloud() {
   try {
     const sep = webhookUrl.includes("?") ? "&" : "?";
     const controller = new AbortController();
-    const tId = setTimeout(() => controller.abort(), 5000);
+    const tId = setTimeout(() => controller.abort(), 7500);
     const res = await fetch(`${webhookUrl}${sep}action=get_reviews&_t=${Date.now()}`, {
       method: "GET",
       signal: controller.signal
     });
     clearTimeout(tId);
     const json = await res.json().catch(() => null);
-    if (json && json.ok && Array.isArray(json.reviews)) {
+    const cloudList = Array.isArray(json?.reviews) ? json.reviews : (Array.isArray(json?.data?.reviews) ? json.data.reviews : null);
+    if (json && (json.ok || json.success) && Array.isArray(cloudList)) {
       const mergedMap = new Map();
-      [...json.reviews, ...local].forEach((rev) => {
+      // Authoritative cloud list first, plus any pending local review not yet mirrored on server
+      [...cloudList, ...local.filter(r => r && r._pendingCloudSync)].forEach((rev) => {
         if (!rev || !rev.name) return;
-        const k = String(rev.contactKey || rev.id || `${rev.name}-${rev.rating}`).toLowerCase();
-        if (!mergedMap.has(k)) mergedMap.set(k, rev);
+        const k = String(rev.contactKey || rev.deviceKey || rev.id || `${rev.name}-${rev.rating}`).toLowerCase();
+        if (!mergedMap.has(k)) {
+          const cleanRev = { ...rev };
+          delete cleanRev._pendingCloudSync;
+          mergedMap.set(k, cleanRev);
+        }
       });
       const merged = Array.from(mergedMap.values());
       setLocal(KEYS.PUBLIC_REVIEWS, merged);
+
+      // Reconcile device lock from cloud so same Chrome/browser stays locked to 1 review even across reloads
+      try {
+        const myDev = getReviewDeviceKey().toLowerCase();
+        const myMatch = merged.find(
+          (r) => String(r.deviceKey || "").toLowerCase() === myDev || String(r.contactKey || "").toLowerCase() === myDev
+        );
+        if (myMatch) {
+          localStorage.setItem(
+            KEYS.REVIEW_DEVICE_LOCK,
+            JSON.stringify({
+              contactKey: myMatch.contactKey || myDev,
+              deviceKey: myMatch.deviceKey || myDev,
+              emailKey: myMatch.emailKey || "",
+              name: myMatch.name,
+              rating: Number(myMatch.rating || 5),
+              reviewType: myMatch.reviewType || "star_only",
+              submittedAt: myMatch.createdAt || new Date().toISOString()
+            })
+          );
+        }
+      } catch (_) {}
+
       return merged;
     }
   } catch (_) {}
   return local;
 }
 
-export async function submitPublicReview({ name, contact, condition, quote, rating } = {}) {
+export async function updatePublicReviewName(newName) {
+  const cleanName = String(newName || "").trim();
+  const lock = getReviewDeviceLock();
+  if (!cleanName || !lock) return { ok: false };
+  const updated = getPublicReviewsLocal().map((r) =>
+    String(r.contactKey || "").toLowerCase() === String(lock.contactKey || "").toLowerCase() ||
+    (lock.deviceKey && String(r.deviceKey || "").toLowerCase() === String(lock.deviceKey).toLowerCase())
+      ? { ...r, name: cleanName }
+      : r
+  );
+  setLocal(KEYS.PUBLIC_REVIEWS, updated);
+  try {
+    localStorage.setItem(KEYS.REVIEW_DEVICE_LOCK, JSON.stringify({ ...lock, name: cleanName }));
+  } catch (_) {}
+  try {
+    await syncToGoogleSheets("update_review", {
+      name: cleanName,
+      contactKey: lock.contactKey || "",
+      deviceKey: lock.deviceKey || getReviewDeviceKey()
+    });
+  } catch (_) {}
+  return { ok: true, reviews: updated };
+}
+
+export async function submitPublicReview({ name, contact, email, condition, quote, rating } = {}) {
   const deviceLock = getReviewDeviceLock();
   if (deviceLock && deviceLock.contactKey) {
-    throw new Error("Only 1 review is allowed per user/device. Your review is already recorded.");
+    throw new Error("Only 1 review is allowed per device/browser or email. Your review is already recorded.");
   }
 
-  // Use explicit identity if passed programmatically/in tests, otherwise auto-detect silently
   const auto = getOrCreateAutoReviewerIdentity();
-  const explicitNorm = contact ? normalizeReviewerContact(contact) : null;
-  if (contact && !explicitNorm) {
+  const explicitEmailNorm = email ? normalizeReviewerContact(email) : null;
+  if (email && String(email).trim() && (!explicitEmailNorm || !explicitEmailNorm.key.startsWith("email:"))) {
+    throw new Error("Please enter a valid email address (or leave it blank).");
+  }
+  const explicitContactNorm = contact ? normalizeReviewerContact(contact) : null;
+  if (contact && !explicitContactNorm) {
     throw new Error("Invalid phone or email identifier.");
   }
 
-  const resolvedContactKey = explicitNorm ? explicitNorm.key : auto.contactKey;
+  const deviceKey = getReviewDeviceKey().toLowerCase();
+  const emailKey = explicitEmailNorm
+    ? explicitEmailNorm.key
+    : (auto.contactKey.startsWith("email:") ? auto.contactKey : "");
+  const resolvedContactKey = explicitContactNorm
+    ? explicitContactNorm.key
+    : (emailKey || auto.contactKey || deviceKey);
   const resolvedName = String(name || "").trim() || String(auto.name || "").trim() || "Clinic Patient";
 
-  // Pull latest cloud reviews first (capped at 1200ms so posting stays fast)
+  // Pull latest cloud reviews first so cross-device / cross-email duplicates are caught live
   const existingReviews = await Promise.race([
     syncPublicReviewsFromCloud(),
-    new Promise((r) => setTimeout(() => r(getPublicReviewsLocal()), 1200))
+    new Promise((r) => setTimeout(() => r(getPublicReviewsLocal()), 2500))
   ]);
 
-  const duplicate = existingReviews.find(
-    (r) => String(r.contactKey || "").trim().toLowerCase() === resolvedContactKey
-  );
+  const duplicate = existingReviews.find((r) => {
+    const c = String(r.contactKey || "").trim().toLowerCase();
+    const d = String(r.deviceKey || "").trim().toLowerCase();
+    const e = String(r.emailKey || "").trim().toLowerCase();
+    return (
+      c === resolvedContactKey ||
+      (deviceKey && (d === deviceKey || c === deviceKey)) ||
+      (emailKey && (e === emailKey || c === emailKey))
+    );
+  });
   if (duplicate) {
-    throw new Error("Only 1 review is allowed per user/device. Your review was already submitted.");
+    throw new Error("Only 1 review is allowed per device/browser or email.");
   }
 
   const numericRating = Math.min(5, Math.max(1, Number(rating) || 5));
@@ -3854,6 +3926,8 @@ export async function submitPublicReview({ name, contact, condition, quote, rati
     id: `REV-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
     name: displayName,
     contactKey: resolvedContactKey,
+    deviceKey,
+    emailKey,
     reviewType,
     condition: String(condition || "").trim() || (reviewType === "written_review" ? "Patient Feedback" : "Star Rating"),
     quote: cleanQuote || `Rated ${numericRating}/5 ★ for Physiotherapy & Rehab Care.`,
@@ -3861,13 +3935,17 @@ export async function submitPublicReview({ name, contact, condition, quote, rati
     createdAt: new Date().toISOString()
   };
 
+  let cloudConfirmed = false;
   try {
     const res = await Promise.race([
       syncToGoogleSheets("submit_review", newReview),
-      new Promise((r) => setTimeout(() => r({ ok: true }), 1500))
+      new Promise((r) => setTimeout(() => r({ ok: true, timedOut: true }), 6500))
     ]);
-    if (res && res.ok === false && String(res.error || "").toUpperCase() === "DUPLICATE_REVIEW") {
-      throw new Error(res.message || "Only 1 review is allowed per user.");
+    if (res && (res.ok === false || res.success === false) && String(res.error || res.errorCode || "").toUpperCase() === "DUPLICATE_REVIEW") {
+      throw new Error(res.message || "Only 1 review is allowed per device/browser or email.");
+    }
+    if (res && (res.ok || res.success) && !res.timedOut) {
+      cloudConfirmed = true;
     }
   } catch (err) {
     if (err && /only 1 review|already/i.test(err.message)) {
@@ -3875,13 +3953,19 @@ export async function submitPublicReview({ name, contact, condition, quote, rati
     }
   }
 
-  const nextList = [newReview, ...existingReviews.filter((r) => String(r.contactKey || "").toLowerCase() !== resolvedContactKey)];
+  const storedReview = cloudConfirmed ? newReview : { ...newReview, _pendingCloudSync: true };
+  const nextList = [
+    storedReview,
+    ...existingReviews.filter((r) => String(r.contactKey || "").toLowerCase() !== resolvedContactKey)
+  ];
   setLocal(KEYS.PUBLIC_REVIEWS, nextList);
   try {
     localStorage.setItem(
       KEYS.REVIEW_DEVICE_LOCK,
       JSON.stringify({
         contactKey: resolvedContactKey,
+        deviceKey,
+        emailKey,
         name: newReview.name,
         rating: numericRating,
         reviewType,

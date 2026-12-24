@@ -16723,7 +16723,20 @@ body {
   color: #E2E8F0;
 }
 
-.gr-unified-composer input[name="reviewerName"] {
+.gr-name-email-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (max-width: 560px) {
+  .gr-name-email-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.gr-unified-composer input[name="reviewerName"],
+.gr-unified-composer input[name="reviewerEmail"] {
   border: 2px solid #2563EB !important;
   background: #FFFFFF !important;
   color: #0F172A !important;
@@ -16736,7 +16749,8 @@ body {
   width: 100% !important;
 }
 
-[data-theme="dark"] .gr-unified-composer input[name="reviewerName"] {
+[data-theme="dark"] .gr-unified-composer input[name="reviewerName"],
+[data-theme="dark"] .gr-unified-composer input[name="reviewerEmail"] {
   background: #0B1528 !important;
   color: #F8FAFC !important;
 }
@@ -17235,40 +17249,6 @@ body {
   mask-image: linear-gradient(to left, rgba(0, 0, 0, 0.95) 25%, rgba(0, 0, 0, 0) 100%) !important;
   -webkit-mask-image: linear-gradient(to left, rgba(0, 0, 0, 0.95) 25%, rgba(0, 0, 0, 0) 100%) !important;
   z-index: 0 !important;
-  animation: watermarkDrift 7s ease-in-out infinite alternate;
-}
-
-.treatment-card-compact .treatment-icon-wrap {
-  animation: iconFloatGentle 3.2s ease-in-out infinite;
-}
-
-.treatment-card-compact::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.55) 50%, transparent 70%);
-  transform: translateX(-110%);
-  pointer-events: none;
-  z-index: 1;
-}
-
-.treatment-card-compact.is-inview::after {
-  animation: treatmentShine 5.5s ease-in-out infinite;
-}
-
-@keyframes iconFloatGentle {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-4px); }
-}
-
-@keyframes watermarkDrift {
-  0% { transform: scale(1) translateX(0); }
-  100% { transform: scale(1.07) translateX(-4px); }
-}
-
-@keyframes treatmentShine {
-  0%, 65% { transform: translateX(-110%); }
-  100% { transform: translateX(120%); }
 }
 
 .tc-compact-content {
@@ -17869,73 +17849,51 @@ body {
   }
 }
 
-/* Noticeable Smooth Dynamic Scroll Reveal Animations (Distinct Keyframe Families Across All 3 Groups) */
+/* Smooth, Calm Zero-Fluctuation Scroll Reveal Animations (Distinct Styles Across All 3 Groups) */
 .scroll-reveal-el {
-  opacity: 0.08;
-  transform: translateY(26px);
-  transition: opacity 420ms ease var(--reveal-delay, 0ms), transform 520ms ease var(--reveal-delay, 0ms);
+  opacity: 0.12;
+  transform: translate3d(0, 22px, 0);
+  transition: transform 620ms cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms),
+              opacity 520ms cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms);
   will-change: transform, opacity;
 }
 
+/* Group 1 (First 4 Boxes — Care Process): Smooth Directional Step Glides */
+.scroll-reveal-el[data-reveal="cp-0"] { transform: translate3d(-24px, 0, 0); }
+.scroll-reveal-el[data-reveal="cp-1"] { transform: translate3d(0, 26px, 0); }
+.scroll-reveal-el[data-reveal="cp-2"] { transform: translate3d(0, 32px, 0); }
+.scroll-reveal-el[data-reveal="cp-3"] { transform: translate3d(24px, 0, 0); }
+
+/* Group 2 (Second 4 Boxes — Specialized Treatments): Clean Smooth Bloom & Lift */
+.scroll-reveal-el[data-reveal="tr-0"] { transform: translate3d(0, 24px, 0) scale(0.95); }
+.scroll-reveal-el[data-reveal="tr-1"] { transform: translate3d(0, 28px, 0) scale(0.95); }
+.scroll-reveal-el[data-reveal="tr-2"] { transform: translate3d(-18px, 18px, 0) scale(0.96); }
+.scroll-reveal-el[data-reveal="tr-3"] { transform: translate3d(18px, 18px, 0) scale(0.96); }
+
+/* Group 3 (Last 12 Boxes — Body Map Pain Areas): Smooth Varied Card Glides (Zero Wobble) */
+.scroll-reveal-el[data-reveal="bm-0"]  { transform: translate3d(0, 24px, 0); }
+.scroll-reveal-el[data-reveal="bm-1"]  { transform: translate3d(-20px, 16px, 0); }
+.scroll-reveal-el[data-reveal="bm-2"]  { transform: translate3d(20px, 16px, 0); }
+.scroll-reveal-el[data-reveal="bm-3"]  { transform: translate3d(0, 26px, 0) scale(0.96); }
+.scroll-reveal-el[data-reveal="bm-4"]  { transform: translate3d(-22px, 0, 0); }
+.scroll-reveal-el[data-reveal="bm-5"]  { transform: translate3d(22px, 0, 0); }
+.scroll-reveal-el[data-reveal="bm-6"]  { transform: translate3d(0, 28px, 0); }
+.scroll-reveal-el[data-reveal="bm-7"]  { transform: translate3d(-18px, 18px, 0) scale(0.97); }
+.scroll-reveal-el[data-reveal="bm-8"]  { transform: translate3d(18px, 18px, 0) scale(0.97); }
+.scroll-reveal-el[data-reveal="bm-9"]  { transform: translate3d(0, 24px, 0) scale(0.95); }
+.scroll-reveal-el[data-reveal="bm-10"] { transform: translate3d(-20px, 12px, 0); }
+.scroll-reveal-el[data-reveal="bm-11"] { transform: translate3d(20px, 12px, 0); }
+
 .scroll-reveal-el.is-inview {
   opacity: 1 !important;
-  transform: none !important;
+  transform: translate3d(0, 0, 0) scale(1) !important;
 }
-
-/* Group 1 (First 4 Boxes — Care Process): Tilt-Slide, 3D Flip-X, Spring-Drop, Swing-Right */
-.scroll-reveal-el[data-reveal="cp-0"].is-inview { animation: cpAnim0 680ms cubic-bezier(0.22, 1.25, 0.36, 1) var(--reveal-delay, 0ms) both; }
-.scroll-reveal-el[data-reveal="cp-1"].is-inview { animation: cpAnim1 680ms cubic-bezier(0.22, 1.25, 0.36, 1) var(--reveal-delay, 0ms) both; }
-.scroll-reveal-el[data-reveal="cp-2"].is-inview { animation: cpAnim2 680ms cubic-bezier(0.22, 1.25, 0.36, 1) var(--reveal-delay, 0ms) both; }
-.scroll-reveal-el[data-reveal="cp-3"].is-inview { animation: cpAnim3 680ms cubic-bezier(0.22, 1.25, 0.36, 1) var(--reveal-delay, 0ms) both; }
-
-/* Group 2 (Second 4 Boxes — Specialized Treatments): Diagonal Skew & 3D Door Swing */
-.scroll-reveal-el[data-reveal="tr-0"].is-inview { animation: trAnim0 700ms cubic-bezier(0.16, 1, 0.3, 1) var(--reveal-delay, 0ms) both; }
-.scroll-reveal-el[data-reveal="tr-1"].is-inview { animation: trAnim1 700ms cubic-bezier(0.16, 1, 0.3, 1) var(--reveal-delay, 0ms) both; }
-.scroll-reveal-el[data-reveal="tr-2"].is-inview { animation: trAnim2 700ms cubic-bezier(0.16, 1, 0.3, 1) var(--reveal-delay, 0ms) both; }
-.scroll-reveal-el[data-reveal="tr-3"].is-inview { animation: trAnim3 700ms cubic-bezier(0.16, 1, 0.3, 1) var(--reveal-delay, 0ms) both; }
-
-/* Group 3 (Last 12 Boxes — Body Map Pain Areas): 12 Varied Scenic Showcase Entrances */
-.scroll-reveal-el[data-reveal="bm-0"].is-inview  { animation: bmAnim0 700ms cubic-bezier(0.22, 1.2, 0.36, 1) var(--reveal-delay, 0ms) both; }
-.scroll-reveal-el[data-reveal="bm-1"].is-inview  { animation: bmAnim1 700ms cubic-bezier(0.22, 1.2, 0.36, 1) var(--reveal-delay, 0ms) both; }
-.scroll-reveal-el[data-reveal="bm-2"].is-inview  { animation: bmAnim2 700ms cubic-bezier(0.22, 1.2, 0.36, 1) var(--reveal-delay, 0ms) both; }
-.scroll-reveal-el[data-reveal="bm-3"].is-inview  { animation: bmAnim3 700ms cubic-bezier(0.22, 1.2, 0.36, 1) var(--reveal-delay, 0ms) both; }
-.scroll-reveal-el[data-reveal="bm-4"].is-inview  { animation: bmAnim4 700ms cubic-bezier(0.22, 1.2, 0.36, 1) var(--reveal-delay, 0ms) both; }
-.scroll-reveal-el[data-reveal="bm-5"].is-inview  { animation: bmAnim5 700ms cubic-bezier(0.22, 1.2, 0.36, 1) var(--reveal-delay, 0ms) both; }
-.scroll-reveal-el[data-reveal="bm-6"].is-inview  { animation: bmAnim6 700ms cubic-bezier(0.22, 1.2, 0.36, 1) var(--reveal-delay, 0ms) both; }
-.scroll-reveal-el[data-reveal="bm-7"].is-inview  { animation: bmAnim7 700ms cubic-bezier(0.22, 1.2, 0.36, 1) var(--reveal-delay, 0ms) both; }
-.scroll-reveal-el[data-reveal="bm-8"].is-inview  { animation: bmAnim8 700ms cubic-bezier(0.22, 1.2, 0.36, 1) var(--reveal-delay, 0ms) both; }
-.scroll-reveal-el[data-reveal="bm-9"].is-inview  { animation: bmAnim9 700ms cubic-bezier(0.22, 1.2, 0.36, 1) var(--reveal-delay, 0ms) both; }
-.scroll-reveal-el[data-reveal="bm-10"].is-inview { animation: bmAnim10 700ms cubic-bezier(0.22, 1.2, 0.36, 1) var(--reveal-delay, 0ms) both; }
-.scroll-reveal-el[data-reveal="bm-11"].is-inview { animation: bmAnim11 700ms cubic-bezier(0.22, 1.2, 0.36, 1) var(--reveal-delay, 0ms) both; }
-
-@keyframes cpAnim0 { from { opacity: 0.1; transform: translate(-48px, -16px) rotateZ(-3deg); } to { opacity: 1; transform: none; } }
-@keyframes cpAnim1 { from { opacity: 0.1; transform: perspective(900px) rotateX(26deg) translateY(34px); } to { opacity: 1; transform: none; } }
-@keyframes cpAnim2 { from { opacity: 0.1; transform: translateY(48px) scale(0.86); } to { opacity: 1; transform: none; } }
-@keyframes cpAnim3 { from { opacity: 0.1; transform: translate(48px, 16px) rotateZ(3deg); } to { opacity: 1; transform: none; } }
-
-@keyframes trAnim0 { from { opacity: 0.1; transform: translateX(-50px) skewX(-6deg) scale(0.92); } to { opacity: 1; transform: none; } }
-@keyframes trAnim1 { from { opacity: 0.1; transform: translateX(50px) skewX(6deg) scale(0.92); } to { opacity: 1; transform: none; } }
-@keyframes trAnim2 { from { opacity: 0.1; transform: perspective(900px) rotateY(-20deg) scale(0.9); } to { opacity: 1; transform: none; } }
-@keyframes trAnim3 { from { opacity: 0.1; transform: perspective(900px) rotateY(20deg) scale(0.9); } to { opacity: 1; transform: none; } }
-
-@keyframes bmAnim0  { from { opacity: 0.1; transform: perspective(1000px) rotateX(22deg) translateY(40px); } to { opacity: 1; transform: none; } }
-@keyframes bmAnim1  { from { opacity: 0.1; transform: translate(-46px, 24px) rotateZ(-3deg); } to { opacity: 1; transform: none; } }
-@keyframes bmAnim2  { from { opacity: 0.1; transform: translate(46px, 24px) rotateZ(3deg); } to { opacity: 1; transform: none; } }
-@keyframes bmAnim3  { from { opacity: 0.1; transform: perspective(1000px) rotateY(-22deg) scale(0.9); } to { opacity: 1; transform: none; } }
-@keyframes bmAnim4  { from { opacity: 0.1; transform: perspective(1000px) rotateY(22deg) scale(0.9); } to { opacity: 1; transform: none; } }
-@keyframes bmAnim5  { from { opacity: 0.1; transform: scale(0.8) translateY(36px); } to { opacity: 1; transform: none; } }
-@keyframes bmAnim6  { from { opacity: 0.1; transform: translateX(-52px) skewY(3deg); } to { opacity: 1; transform: none; } }
-@keyframes bmAnim7  { from { opacity: 0.1; transform: translateX(52px) skewY(-3deg); } to { opacity: 1; transform: none; } }
-@keyframes bmAnim8  { from { opacity: 0.1; transform: perspective(1000px) rotateX(-20deg) translateY(40px); } to { opacity: 1; transform: none; } }
-@keyframes bmAnim9  { from { opacity: 0.1; transform: scale(0.86) rotateZ(-4deg) translateY(32px); } to { opacity: 1; transform: none; } }
-@keyframes bmAnim10 { from { opacity: 0.1; transform: scale(0.86) rotateZ(4deg) translateY(32px); } to { opacity: 1; transform: none; } }
-@keyframes bmAnim11 { from { opacity: 0.1; transform: translateY(52px) scale(0.84); } to { opacity: 1; transform: none; } }
 
 .care-process-card.is-inview:hover,
 .treatment-card-compact.is-inview:hover,
 .body-card-visual-only.is-inview:hover {
-  transform: translateY(-4px) scale(1.015) !important;
-  box-shadow: 0 18px 34px rgba(30, 58, 95, 0.18) !important;
+  transform: translate3d(0, -3px, 0) scale(1.01) !important;
+  box-shadow: 0 14px 28px rgba(30, 58, 95, 0.16) !important;
 }
 
 /* Dual Connected Floating Contact Dock (Call Top + WhatsApp Bottom Touching Cleanly) */

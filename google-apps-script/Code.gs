@@ -110,6 +110,14 @@ function setupDatabase() {
   ];
   ensureSheetHeaders(auditSheet, auditHeaders, "#071927", "#94a3b8");
 
+  // Tab 9: REVIEWS (Cross-Device Verified Reviews: 1 per device/Chrome + email)
+  var reviewSheet = ss.getSheetByName("REVIEWS") || ss.insertSheet("REVIEWS");
+  var reviewHeaders = [
+    "reviewId", "name", "contactKey", "condition", "quote",
+    "rating", "createdAt", "deviceKey", "emailKey", "reviewType"
+  ];
+  ensureSheetHeaders(reviewSheet, reviewHeaders, "#1E3A5F", "#fde68a");
+
   var defaultSheet = ss.getSheetByName("Sheet1");
   if (defaultSheet && ss.getSheets().length > 1 && defaultSheet.getLastRow() === 0) {
     try { ss.deleteSheet(defaultSheet); } catch (e) {}
@@ -332,6 +340,10 @@ function doPost(e) {
 
     if (action === "submit_review") {
       return handleSubmitPublicReview(ss, data);
+    }
+
+    if (action === "update_review") {
+      return handleUpdatePublicReview(ss, data);
     }
 
     if (action === "patient_login") {
@@ -1609,7 +1621,9 @@ function collectSheetSnapshotData_(ss) {
     });
   }
 
-  return { patients: patients, visits: visits, enquiries: enquiries };
+  var reviews = readReviewsFromSheet_(ss);
+
+  return { patients: patients, visits: visits, enquiries: enquiries, reviews: reviews };
 }
 
 function handleDoctorFetchAll(ss) {
@@ -1826,60 +1840,84 @@ function handleDoctorGetBackupStatus(ss) {
 }
 
 // =============================================================================
-// 12. VERIFIED PUBLIC REVIEWS (1 REVIEW PER PHONE / EMAIL)
+// 12. VERIFIED CROSS-DEVICE PUBLIC REVIEWS (1 REVIEW PER DEVICE / CHROME / EMAIL)
 // =============================================================================
 function getOrCreateReviewsSheet_(ss) {
-  var sheet = ss.getSheetByName("REVIEWS");
-  if (!sheet) {
-    sheet = ss.insertSheet("REVIEWS");
-    sheet.appendRow([
-      "reviewId",
-      "name",
-      "contactKey",
-      "condition",
-      "quote",
-      "rating",
-      "createdAt"
-    ]);
-  }
+  var sheet = ss.getSheetByName("REVIEWS") || ss.insertSheet("REVIEWS");
+  var headers = [
+    "reviewId",
+    "name",
+    "contactKey",
+    "condition",
+    "quote",
+    "rating",
+    "createdAt",
+    "deviceKey",
+    "emailKey",
+    "reviewType"
+  ];
+  ensureSheetHeaders(sheet, headers, "#1E3A5F", "#fde68a");
   return sheet;
 }
 
-function handleGetPublicReviews(ss) {
+function readReviewsFromSheet_(ss) {
   var sheet = ss.getSheetByName("REVIEWS");
   var reviews = [];
   if (sheet && sheet.getLastRow() > 1) {
-    var rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, 7).getValues();
+    var colCount = Math.max(sheet.getLastColumn(), 7);
+    var rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, colCount).getValues();
     rows.forEach(function(r) {
       if (r[0] || r[1]) {
+        var q = String(r[4] || "");
+        var rType = colCount >= 10 && r[9]
+          ? String(r[9])
+          : (q && !/^Rated \d\/5/i.test(q) ? "written_review" : "star_only");
         reviews.push({
           id: String(r[0] || ""),
-          name: String(r[1] || "Verified Patient"),
+          name: String(r[1] || "Clinic Patient"),
           contactKey: String(r[2] || ""),
           condition: String(r[3] || "Physiotherapy Care"),
-          quote: String(r[4] || ""),
+          quote: q,
           rating: String(r[5] || "5"),
-          createdAt: String(r[6] || "")
+          createdAt: String(r[6] || ""),
+          deviceKey: colCount >= 8 ? String(r[7] || "") : "",
+          emailKey: colCount >= 9 ? String(r[8] || "") : "",
+          reviewType: rType
         });
       }
     });
   }
-  return successResponse({ reviews: reviews.reverse() }, "Reviews retrieved.");
+  return reviews.reverse();
+}
+
+function handleGetPublicReviews(ss) {
+  var reviews = readReviewsFromSheet_(ss);
+  return successResponse({ reviews: reviews }, "Reviews retrieved.");
 }
 
 function handleSubmitPublicReview(ss, data) {
   var name = String(data.name || "").trim();
   var contactKey = String(data.contactKey || "").trim().toLowerCase();
+  var deviceKey = String(data.deviceKey || "").trim().toLowerCase();
+  var emailKey = String(data.emailKey || "").trim().toLowerCase();
   var ratingNum = Math.min(5, Math.max(1, Number(data.rating) || 5));
-  if (!name || !contactKey) {
-    return errorResponse("INVALID_REVIEW", "Name and phone or email are required.");
+  if (!name || (!contactKey && !deviceKey && !emailKey)) {
+    return errorResponse("INVALID_REVIEW", "Name and device or email identifier are required.");
   }
   var sheet = getOrCreateReviewsSheet_(ss);
   if (sheet.getLastRow() > 1) {
-    var existing = sheet.getRange(2, 3, sheet.getLastRow() - 1, 1).getValues();
+    var colCount = Math.max(sheet.getLastColumn(), 7);
+    var existing = sheet.getRange(2, 1, sheet.getLastRow() - 1, colCount).getValues();
     for (var i = 0; i < existing.length; i++) {
-      if (String(existing[i][0] || "").trim().toLowerCase() === contactKey) {
-        return errorResponse("DUPLICATE_REVIEW", "Only 1 review is allowed per phone number or email ID.");
+      var exContact = String(existing[i][2] || "").trim().toLowerCase();
+      var exDevice = colCount >= 8 ? String(existing[i][7] || "").trim().toLowerCase() : "";
+      var exEmail = colCount >= 9 ? String(existing[i][8] || "").trim().toLowerCase() : "";
+      if (
+        (contactKey && (exContact === contactKey || exDevice === contactKey || exEmail === contactKey)) ||
+        (deviceKey && (exDevice === deviceKey || exContact === deviceKey)) ||
+        (emailKey && (exEmail === emailKey || exContact === emailKey))
+      ) {
+        return errorResponse("DUPLICATE_REVIEW", "Only 1 review is allowed per device/browser or email.");
       }
     }
   }
@@ -1887,16 +1925,55 @@ function handleSubmitPublicReview(ss, data) {
   var condition = String(data.condition || "Physiotherapy Care").trim() || "Physiotherapy Care";
   var quote = String(data.quote || ("Rated " + ratingNum + "/5 for Physiotherapy & Rehab Care.")).trim();
   var createdAt = String(data.createdAt || new Date().toISOString());
-  sheet.appendRow([reviewId, name, contactKey, condition, quote, String(ratingNum), createdAt]);
+  var reviewType = String(data.reviewType || (/^Rated \d\/5/i.test(quote) ? "star_only" : "written_review"));
+  sheet.appendRow([
+    reviewId,
+    name,
+    contactKey || deviceKey || emailKey,
+    condition,
+    quote,
+    String(ratingNum),
+    createdAt,
+    deviceKey,
+    emailKey,
+    reviewType
+  ]);
   return successResponse({
     review: {
       id: reviewId,
       name: name,
-      contactKey: contactKey,
+      contactKey: contactKey || deviceKey || emailKey,
+      deviceKey: deviceKey,
+      emailKey: emailKey,
+      reviewType: reviewType,
       condition: condition,
       quote: quote,
       rating: String(ratingNum),
       createdAt: createdAt
-    }
+    },
+    reviews: readReviewsFromSheet_(ss)
   }, "Review recorded.");
+}
+
+function handleUpdatePublicReview(ss, data) {
+  var name = String(data.name || "").trim();
+  var contactKey = String(data.contactKey || "").trim().toLowerCase();
+  var deviceKey = String(data.deviceKey || "").trim().toLowerCase();
+  if (!name || (!contactKey && !deviceKey)) {
+    return errorResponse("INVALID_REVIEW", "Name and identifier required.");
+  }
+  var sheet = getOrCreateReviewsSheet_(ss);
+  if (sheet.getLastRow() > 1) {
+    var colCount = Math.max(sheet.getLastColumn(), 7);
+    var rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, colCount).getValues();
+    for (var i = 0; i < rows.length; i++) {
+      var exContact = String(rows[i][2] || "").trim().toLowerCase();
+      var exDevice = colCount >= 8 ? String(rows[i][7] || "").trim().toLowerCase() : "";
+      if ((contactKey && exContact === contactKey) || (deviceKey && exDevice === deviceKey)) {
+        sheet.getRange(i + 2, 2).setValue(name);
+        return successResponse({ reviews: readReviewsFromSheet_(ss) }, "Review name updated.");
+      }
+    }
+  }
+  return errorResponse("NOT_FOUND", "Matching review not found.");
 }

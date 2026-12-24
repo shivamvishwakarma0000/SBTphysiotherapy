@@ -4,7 +4,7 @@ import "./styles.css";
 import DoctorPortal from "./DoctorPortal";
 import PatientPortal from "./PatientPortal";
 import ErrorBoundary from "./ErrorBoundary";
-import { api, fastCloudSync, isDoctorSessionValid, getPublicReviewsLocal, getReviewDeviceLock, syncPublicReviewsFromCloud, submitPublicReview, getOrCreateAutoReviewerIdentity } from "./apiService";
+import { api, fastCloudSync, isDoctorSessionValid, getPublicReviewsLocal, getReviewDeviceLock, syncPublicReviewsFromCloud, submitPublicReview, updatePublicReviewName, getOrCreateAutoReviewerIdentity } from "./apiService";
 import { useTheme } from "./useTheme";
 import ThemeToggle from "./ThemeToggle";
 import AppUpdateNotifier from "./AppUpdateNotifier";
@@ -2242,6 +2242,7 @@ function Testimonials() {
   const [autoIdentity] = useState(() => getOrCreateAutoReviewerIdentity());
   const [feedbackForm, setFeedbackForm] = useState(() => ({
     name: autoIdentity?.name && !/^verified patient/i.test(autoIdentity.name) ? autoIdentity.name : "",
+    email: autoIdentity?.source === "google" && autoIdentity?.contactKey?.startsWith("email:") ? autoIdentity.contactKey.replace(/^email:/, "") : "",
     quote: "",
     rating: 5
   }));
@@ -2307,6 +2308,7 @@ function Testimonials() {
     try {
       const res = await submitPublicReview({
         name: reviewerName,
+        email: feedbackForm.email,
         rating: feedbackForm.rating,
         quote: feedbackForm.quote
       });
@@ -2315,31 +2317,24 @@ function Testimonials() {
       }
       setDeviceLock(getReviewDeviceLock());
       const starsCount = Math.min(5, Math.max(1, Number(feedbackForm.rating) || 5));
-      setReviewSubmittedMsg(`✅ Thank you, ${reviewerName}! Your ${starsCount}★ ${feedbackForm.quote.trim() ? "review & feedback" : "star rating"} is now live.`);
-      setFeedbackForm({ name: reviewerName, quote: "", rating: 5 });
+      setReviewSubmittedMsg(`✅ Thank you, ${reviewerName}! Your ${starsCount}★ ${feedbackForm.quote.trim() ? "review & feedback" : "star rating"} is saved to cloud & live across devices.`);
+      setFeedbackForm({ name: reviewerName, email: feedbackForm.email, quote: "", rating: 5 });
     } catch (err) {
-      setReviewErrorMsg(err.message || "Unable to submit review. Only 1 review per user is allowed.");
+      setReviewErrorMsg(err.message || "Unable to submit review. Only 1 review per device/email is allowed.");
     } finally {
       setSubmittingReview(false);
     }
   };
 
-  const handleRenameLockedReview = (e) => {
+  const handleRenameLockedReview = async (e) => {
     e.preventDefault();
     const cleaned = String(fixLockName || "").trim();
     if (!cleaned || !deviceLock) return;
-    const updatedReviews = feedback.map((r) =>
-      String(r.contactKey || "").toLowerCase() === String(deviceLock.contactKey || "").toLowerCase()
-        ? { ...r, name: cleaned }
-        : r
-    );
-    setFeedback(updatedReviews);
-    try {
-      localStorage.setItem("vindhy_public_reviews_v1", JSON.stringify(updatedReviews));
-      const nextLock = { ...deviceLock, name: cleaned };
-      localStorage.setItem("vindhy_review_device_lock_v1", JSON.stringify(nextLock));
-      setDeviceLock(nextLock);
-    } catch (_) {}
+    const res = await updatePublicReviewName(cleaned);
+    if (res && Array.isArray(res.reviews)) {
+      setFeedback(res.reviews);
+    }
+    setDeviceLock(getReviewDeviceLock());
     setReviewSubmittedMsg(`✅ Name updated to ${cleaned}!`);
   };
 
@@ -2486,17 +2481,30 @@ function Testimonials() {
                 </div>
               </div>
 
-              <label className="gr-review-name-label">
-                2. Your Name *
-                <input
-                  type="text"
-                  name="reviewerName"
-                  required
-                  value={feedbackForm.name}
-                  onChange={(e) => { setReviewErrorMsg(""); setFeedbackForm({ ...feedbackForm, name: e.target.value }); }}
-                  placeholder="Enter your full name *"
-                />
-              </label>
+              <div className="gr-name-email-grid">
+                <label className="gr-review-name-label">
+                  2. Your Name *
+                  <input
+                    type="text"
+                    name="reviewerName"
+                    required
+                    value={feedbackForm.name}
+                    onChange={(e) => { setReviewErrorMsg(""); setFeedbackForm({ ...feedbackForm, name: e.target.value }); }}
+                    placeholder="Enter your full name *"
+                  />
+                </label>
+
+                <label className="gr-review-name-label">
+                  Email ID (Optional)
+                  <input
+                    type="email"
+                    name="reviewerEmail"
+                    value={feedbackForm.email}
+                    onChange={(e) => { setReviewErrorMsg(""); setFeedbackForm({ ...feedbackForm, email: e.target.value }); }}
+                    placeholder="name@gmail.com (optional)"
+                  />
+                </label>
+              </div>
 
               <label className="gr-review-textarea-label">
                 3. Enter Your Review / Recovery Feedback
@@ -3427,25 +3435,24 @@ function App() {
     };
   }, [showDoctorPortal, showPatientPortal]);
 
-  // Dynamic Scroll-Reveal Observer + Scroll Check for landing page sections & cards (animates smoothly both scrolling down and up)
+  // Smooth Zero-Fluctuation Scroll-Reveal Observer: reveals each box smoothly ONCE as you scroll without flickering
   useEffect(() => {
     if (showDoctorPortal || showPatientPortal || typeof window === "undefined") return;
     const els = Array.from(document.querySelectorAll(".scroll-reveal-el"));
     if (!els.length) return;
 
-    const checkVisible = () => {
+    const revealInViewport = () => {
       const vh = window.innerHeight || 800;
       els.forEach((el) => {
+        if (el.classList.contains("is-inview")) return;
         const r = el.getBoundingClientRect();
-        if (r.top < vh * 0.96 && r.bottom > 16) {
+        if (r.top < vh * 0.94 && r.bottom > 10) {
           el.classList.add("is-inview");
-        } else if (r.top > vh + 80 || r.bottom < -80) {
-          el.classList.remove("is-inview");
         }
       });
     };
 
-    checkVisible();
+    revealInViewport();
 
     let obs;
     if (typeof IntersectionObserver !== "undefined") {
@@ -3454,23 +3461,21 @@ function App() {
           entries.forEach((entry) => {
             if (entry.isIntersecting) {
               entry.target.classList.add("is-inview");
-            } else {
-              const rect = entry.boundingClientRect;
-              if (rect.top > (window.innerHeight || 800) + 80 || rect.bottom < -80) {
-                entry.target.classList.remove("is-inview");
-              }
+              obs.unobserve(entry.target);
             }
           });
         },
-        { threshold: 0.04, rootMargin: "0px 0px -10px 0px" }
+        { threshold: 0.06, rootMargin: "0px 0px -18px 0px" }
       );
-      els.forEach((el) => obs.observe(el));
+      els.forEach((el) => {
+        if (!el.classList.contains("is-inview")) obs.observe(el);
+      });
     }
 
-    window.addEventListener("scroll", checkVisible, { passive: true });
+    window.addEventListener("scroll", revealInViewport, { passive: true });
     return () => {
       if (obs) obs.disconnect();
-      window.removeEventListener("scroll", checkVisible);
+      window.removeEventListener("scroll", revealInViewport);
     };
   }, [showDoctorPortal, showPatientPortal]);
 

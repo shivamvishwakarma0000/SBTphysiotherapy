@@ -147,28 +147,28 @@ export const EXERCISE_CATEGORIES = [
     similarGroupId: "06-lower-back-sciatica",
     cards: [
       {
-        title: "Seated Thoracic Extension", focus: "Extension", level: "Beginner", dosage: "2 sets × 10 reps",
-        shortTip: "Sit tall, clasp hands behind head, gently arch upper back.",
-        shortBenefit: "Opens slouched upper back", shortCaution: "Keep neck neutral",
-        thumbSrc: "/exercises/05-upper-back-thoracic/thumb-01-seated-thoracic-extension.webp", src: "/exercises/05-upper-back-thoracic/01-seated-thoracic-extension.webp", alt: "01 Seated Thoracic Extension physiotherapy exercise chart"
+        title: "Upper Back Stretch", focus: "Flexibility", level: "Beginner", dosage: "2–3 sets × 10–15 reps",
+        shortTip: "Interlock hands gently and reach forward widening upper back.",
+        shortBenefit: "Stretches tight upper back", shortCaution: "Avoid sharp pinching",
+        thumbSrc: "/exercises/05-upper-back-thoracic/thumb-01-upper-back-stretch.webp", src: "/exercises/05-upper-back-thoracic/01-upper-back-stretch.webp", alt: "01 Upper Back Stretch physiotherapy exercise chart"
       },
       {
-        title: "Seated Thoracic Rotation", focus: "Mobility", level: "Beginner", dosage: "2 sets × 10 reps/side",
-        shortTip: "Cross arms over chest and rotate upper torso smoothly left/right.",
-        shortBenefit: "Relieves mid-spine stiffness", shortCaution: "Keep hips steady on chair",
-        thumbSrc: "/exercises/05-upper-back-thoracic/thumb-02-seated-thoracic-rotation.webp", src: "/exercises/05-upper-back-thoracic/02-seated-thoracic-rotation.webp", alt: "02 Seated Thoracic Rotation physiotherapy exercise chart"
+        title: "Wall Push-Up", focus: "Strength", level: "Beginner", dosage: "2–3 sets × 10–15 reps",
+        shortTip: "Place palms flat on wall, bend elbows slowly toward wall.",
+        shortBenefit: "Strengthens upper back & shoulders", shortCaution: "Avoid excessive strain",
+        thumbSrc: "/exercises/05-upper-back-thoracic/thumb-02-wall-push-up.webp", src: "/exercises/05-upper-back-thoracic/02-wall-push-up.webp", alt: "02 Wall Push-Up physiotherapy exercise chart"
       },
       {
-        title: "Scapular Retraction Squeeze", focus: "Stability", level: "Beginner", dosage: "2–3 sets × 12 reps",
-        shortTip: "Gently pinch shoulder blades down and back together for 5 sec.",
-        shortBenefit: "Fixes desk posture alignment", shortCaution: "Do not shrug neck up",
-        thumbSrc: "/exercises/05-upper-back-thoracic/thumb-03-scapular-retraction-squeeze.webp", src: "/exercises/05-upper-back-thoracic/03-scapular-retraction-squeeze.webp", alt: "03 Scapular Retraction Squeeze physiotherapy exercise chart"
+        title: "Thoracic Rotation", focus: "Mobility", level: "Beginner", dosage: "2–3 sets × 10–15 reps",
+        shortTip: "Sit upright hands behind head, rotate upper torso slowly sideways.",
+        shortBenefit: "Improves mid-spine rotation", shortCaution: "Avoid painful twisting",
+        thumbSrc: "/exercises/05-upper-back-thoracic/thumb-03-thoracic-rotation.webp", src: "/exercises/05-upper-back-thoracic/03-thoracic-rotation.webp", alt: "03 Thoracic Rotation physiotherapy exercise chart"
       },
       {
-        title: "Cat-Cow Thoracic Mobility", focus: "Mobility", level: "Beginner", dosage: "2 sets × 10–12 cycles",
-        shortTip: "On all fours, gently round upper back then softly dip chest.",
-        shortBenefit: "Restores smooth spine glide", shortCaution: "Move slowly with breath",
-        thumbSrc: "/exercises/05-upper-back-thoracic/thumb-04-cat-cow-thoracic.webp", src: "/exercises/05-upper-back-thoracic/04-cat-cow-thoracic.webp", alt: "04 Cat-Cow Thoracic Mobility physiotherapy exercise chart"
+        title: "Cat-Camel Stretch", focus: "Mobility", level: "Beginner", dosage: "2–3 sets × 10–15 reps",
+        shortTip: "On hands and knees, arch spine gently upward then dip smoothly.",
+        shortBenefit: "Improves full spinal flexibility", shortCaution: "Move slowly without pain",
+        thumbSrc: "/exercises/05-upper-back-thoracic/thumb-04-cat-camel-stretch.webp", src: "/exercises/05-upper-back-thoracic/04-cat-camel-stretch.webp", alt: "04 Cat-Camel Stretch physiotherapy exercise chart"
       }
     ]
   },

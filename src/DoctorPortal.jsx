@@ -716,15 +716,11 @@ export default function DoctorPortal({ onClose, themeProps }) {
     if (!p) return false;
     const st = String(p.status || "").trim().toLowerCase();
     if (st.includes("wait")) return true;
-    if (st.includes("complete")) return false;
-    const pid = String(p.patientId || "").trim();
+    // Never auto-demote Active or Completed patients back into Waiting Queue
+    if (st.includes("active") || st.includes("complete")) return false;
     const hasRecordedVisit = (Number(p.totalVisits) || 0) > 0 ||
       (allVisits || []).some(v => doesVisitBelongToPatient(v, p)) ||
       (todayVisits || []).some(v => doesVisitBelongToPatient(v, p));
-    if (st === "active" && !hasRecordedVisit && !String(p.lastDiagnosis || "").trim()) {
-      return true;
-    }
-    if (st === "active") return false;
     return !hasRecordedVisit;
   };
 
@@ -1073,13 +1069,18 @@ export default function DoctorPortal({ onClose, themeProps }) {
 
   const handleSendReviewWhatsApp = (item) => {
     if (!item) return;
+    const cleanPhone = String(item.phone || "").replace(/\D/g, "").slice(-10);
+    if (cleanPhone.length < 10) {
+      setShareFeedback("⚠️ Patient does not have a valid 10-digit WhatsApp number.");
+      setTimeout(() => setShareFeedback(""), 4000);
+      return false;
+    }
     const targetName = item.patientName || item.name || "Patient";
-    const url = getReviewWhatsAppUrl(item.phone, targetName, reviewUrlInput);
-    window.open(url, "_blank", "noopener,noreferrer");
     markPatientReviewSent(item);
     fetchReviewQueue();
     setShareFeedback(`📲 WhatsApp Review message launched for ${targetName}! Moved to Already Sent.`);
     setTimeout(() => setShareFeedback(""), 4500);
+    return true;
   };
 
   const handleDismissReview = (itemOrId) => {
@@ -1220,12 +1221,14 @@ export default function DoctorPortal({ onClose, themeProps }) {
       const qItem = (pidKey && queueByPid.get(pidKey)) || (ph10.length === 10 && queueByPhone.get(ph10)) || null;
       const entry = buildEntry(p, qItem);
 
+      if (entry.status === "dismissed") return;
+
       if (entry.status === "sent") {
         sentOut.push(entry);
       } else {
-        // Keep ALL non-sent enrolled/active patients listed in the first box ("Have to Send")
+        // Keep ALL non-sent/non-dismissed enrolled/active patients listed in "Have to Send"
         pendingOut.push(entry);
-        if (entry.status !== "dismissed" && (entry.twoHourElapsed || entry.isNewReg || qItem)) {
+        if (entry.twoHourElapsed || entry.isNewReg || qItem) {
           twoHourOut.push(entry);
         }
       }
@@ -4589,15 +4592,24 @@ _(Saved in patient clinic records)_`;
                           </div>
                         </div>
 
-                        {/* Compact Action Strip Directly Below Patient Name: Send Arrow ➔ + Quick Mark / Remove */}
+                        {/* Compact Action Strip Directly Below Patient Name: Direct WhatsApp Link + Quick Mark / Remove */}
                         <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
-                          <button
-                            type="button"
-                            onClick={() => handleSendReviewWhatsApp(q)}
+                          <a
+                            href={getReviewWhatsAppUrl(q.phone, q.patientName, reviewUrlInput)}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="review-send-wa-btn"
+                            onClick={(e) => {
+                              const cleanPh = String(q.phone || "").replace(/\D/g, "").slice(-10);
+                              if (cleanPh.length < 10) {
+                                e.preventDefault();
+                              }
+                              handleSendReviewWhatsApp(q);
+                            }}
                             style={{
                               flex: 1,
-                              minHeight: "32px",
-                              padding: "5px 12px",
+                              minHeight: "34px",
+                              padding: "6px 12px",
                               borderRadius: "8px",
                               border: "none",
                               background: isSent ? "#059669" : "#16a34a",
@@ -4608,12 +4620,14 @@ _(Saved in patient clinic records)_`;
                               display: "flex",
                               alignItems: "center",
                               justifyContent: "space-between",
-                              gap: "8px"
+                              gap: "8px",
+                              textDecoration: "none",
+                              boxSizing: "border-box"
                             }}
                           >
                             <span>💬 {isSent ? "Re-Send Google Review" : "Send Review Link on WhatsApp"}</span>
                             <span style={{ fontSize: "14px", fontWeight: "900" }}>➔</span>
-                          </button>
+                          </a>
 
                           {!isSent && (
                             <button

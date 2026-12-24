@@ -1080,18 +1080,9 @@ export async function restoreFromGoogleSheets() {
             const hasSheetVisit = (cleanId && sheetVisitPids.has(cleanId.toUpperCase())) || (cleanPhone10.length === 10 && sheetVisitPhones.has(cleanPhone10));
 
             const rawRpStatus = (rp.status && String(rp.status).trim()) ? String(rp.status).trim() : "";
-            let patientStatus = rawRpStatus
+            const patientStatus = rawRpStatus
               ? rawRpStatus
               : (hasSheetVisit || Number(rp.totalVisits) > 0 ? "Active" : "Waiting for Doctor");
-            // Never accidentally promote an unconsulted 0-visit intake row from Waiting Queue to Active without diagnosis/visits
-            if (
-              patientStatus === "Active" &&
-              !hasSheetVisit &&
-              (Number(rp.totalVisits) || 0) === 0 &&
-              !String(rp.lastDiagnosis || "").trim()
-            ) {
-              patientStatus = "Waiting for Doctor";
-            }
 
             const cleanReg = rp.registrationDate ? cleanDateOnly(rp.registrationDate) : getTodayISTString();
             const cleanLast = rp.lastVisitDate ? cleanDateOnly(rp.lastVisitDate) : cleanReg;
@@ -1136,7 +1127,7 @@ export async function restoreFromGoogleSheets() {
           if (lpPh.length === 10) activePatientPhones.add(lpPh);
           if (recentOps.upserts[pid]) {
             pMap.set(pid, { ...(pMap.get(pid) || {}), ...lp });
-          } else if (!pMap.has(pid) && lp._pendingCloudSync && !prevConfirmed.patients.has(pid)) {
+          } else if (!pMap.has(pid) && lp._pendingCloudSync) {
             pMap.set(pid, lp);
             pendingPushPatients.push(lp);
           }
@@ -1176,7 +1167,7 @@ export async function restoreFromGoogleSheets() {
           const vid = String(lv.visitId).trim();
           if (recentOps.upserts[vid]) {
             vMap.set(vid, { ...(vMap.get(vid) || {}), ...lv });
-          } else if (!vMap.has(vid) && lv._pendingCloudSync && !prevConfirmed.visits.has(vid)) {
+          } else if (!vMap.has(vid) && lv._pendingCloudSync) {
             vMap.set(vid, lv);
             pendingPushVisits.push(lv);
           }
@@ -1726,7 +1717,7 @@ export const api = {
 
     await Promise.race([
       syncToGoogleSheets("sync_patient", newPatient).catch(() => {}),
-      new Promise(r => setTimeout(r, 80))
+      new Promise(r => setTimeout(r, 1200))
     ]);
 
     return { ok: true, patient: newPatient };
@@ -2992,8 +2983,10 @@ export const patientApi = {
       status: "Waiting for Doctor",
       totalVisits: 0,
       lastVisitDate: todayStr,
-      lastFee: "₹200"
+      lastFee: "₹200",
+      _pendingCloudSync: true
     };
+    markRecentSheetOp("upsert", newId);
     patients.unshift(patientToUse);
     setLocal(KEYS.PATIENTS, patients);
     localStorage.setItem("patient_custom_pass_" + patientToUse.patientId, cleanPass);

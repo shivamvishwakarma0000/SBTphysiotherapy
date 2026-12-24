@@ -453,6 +453,70 @@ function Hero() {
   );
 }
 
+function DoctorVisitingCard() {
+  return (
+    <section id="doctor" className="section visiting-card-section">
+      <article className="doctor-id-card scroll-reveal-el" data-reveal="zoom-in">
+        <div className="did-top-strip">
+          <div className="did-brand-left">
+            <img src="/vindhy-symbol.png" alt="Vindhy Emblem" className="did-emblem" />
+            <div>
+              <span className="did-clinic-name">Vindhy Physiotherapy &amp; Rehab Center</span>
+              <span className="did-card-tag">OFFICIAL PHYSIO VISITING CARD</span>
+            </div>
+          </div>
+          <span className="did-exp-badge">🏆 7+ Years Experience</span>
+        </div>
+
+        <div className="did-body-grid">
+          <div className="did-photo-wrap">
+            <img
+              src="/doctor_satyam_green.png"
+              alt="Dr. Satyam Vishwakarma - Chief Physiotherapist"
+              className="did-photo-img"
+              loading="lazy"
+            />
+          </div>
+
+          <div className="did-info-col">
+            <h2 className="did-doc-name">Dr. Satyam Vishwakarma (PT)</h2>
+            <p className="did-doc-role">Chief Physiotherapist • DPT, BPT, CCYP (BHU)</p>
+            <p className="did-trust-quote">
+              “Here is your trusted doctor that helps you get free from pain.”
+            </p>
+            <div className="did-home-visit-box">
+              <span>🏠</span>
+              <strong>Home Visit Facility Available</strong>
+              <small>(Vindhyachal &amp; Mirzapur)</small>
+            </div>
+            <div className="did-meta-lines">
+              <span>📍 Atal Chauraha (Amravati), Vindhyachal, Mirzapur</span>
+              <span>📞 +91 9793093316 • Mon–Sat (9 AM – 8 PM)</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="did-actions-row">
+          <a href={`tel:${phonePrimary}`} className="did-action-btn call">
+            <CallIcon /> Call Now
+          </a>
+          <a
+            href={`https://api.whatsapp.com/send?phone=91${phoneWhatsApp}&text=${encodeURIComponent("Hello Dr. Satyam Vishwakarma, I saw your visiting card and would like to book a consultation / home visit.")}`}
+            target="_blank"
+            rel="noreferrer"
+            className="did-action-btn wa"
+          >
+            <WhatsAppIcon /> WhatsApp
+          </a>
+          <a href="#consultation" className="did-action-btn book" onClick={() => window.dispatchEvent(new CustomEvent("highlight-assessment"))}>
+            Book Free Visit ↗
+          </a>
+        </div>
+      </article>
+    </section>
+  );
+}
+
 function CareProcess() {
   const steps = [
     {
@@ -493,7 +557,12 @@ function CareProcess() {
       </div>
       <div className="care-process-grid">
         {steps.map((s, idx) => (
-          <a key={s.num} href={s.href} className={`care-process-card cp-tone-${idx % 4}`}>
+          <a
+            key={s.num}
+            href={s.href}
+            className={`care-process-card cp-tone-${idx % 4} scroll-reveal-el`}
+            data-reveal={idx % 2 === 0 ? "slide-left" : "slide-right"}
+          >
             <div className="cp-top-row">
               <span className="cp-step-pill">Step {s.num}</span>
               <span className="cp-icon">{s.icon}</span>
@@ -971,7 +1040,8 @@ function Treatments() {
       <div className="treatment-grid treatment-grid-compact">
         {treatments.map(([icon, title, , imgSrc, tag], idx) => (
           <article
-            className={`treatment-card treatment-card-compact tc-tone-${idx % 4}`}
+            className={`treatment-card treatment-card-compact tc-tone-${idx % 4} scroll-reveal-el`}
+            data-reveal={idx % 2 === 0 ? "slide-up" : "zoom-in"}
             key={title}
             onClick={() => handleBookService(title)}
             role="button"
@@ -1056,9 +1126,10 @@ function BodyMap() {
         <h2>Tap your pain region to choose a clinic slot</h2>
       </div>
       <div className="body-grid body-grid-clean">
-        {bodyProblems.map(([, title, , number, image]) => (
+        {bodyProblems.map(([, title, , number, image], idx) => (
           <article
-            className="new-body-card body-card-visual-only"
+            className="new-body-card body-card-visual-only scroll-reveal-el"
+            data-reveal={["slide-up", "slide-left", "slide-right", "zoom-in"][idx % 4]}
             key={title}
             onClick={() => openRegionConsult(title)}
             role="button"
@@ -1968,7 +2039,7 @@ function Testimonials() {
                       </button>
                     ))}
                   </div>
-                  <span className="star-rating-label">{ratingLabels[activeRatingNum]}</span>
+                  <div className="star-rating-label">{ratingLabels[activeRatingNum]}</div>
                 </div>
               </div>
 
@@ -2367,17 +2438,26 @@ function AppDownloadModal({ isOpen, onClose, deferredPrompt, onInstalled }) {
 
 function WhatsAppFloating() {
   return (
-    <a
-      href={`https://api.whatsapp.com/send?phone=91${phoneWhatsApp}&text=${encodeURIComponent("Hello Dr. Satyam Vishwakarma, I would like to book a physiotherapy consultation.")}`}
-      target="_blank"
-      rel="noreferrer"
-      className="whatsapp-floating-btn"
-      aria-label="Chat on WhatsApp with Dr. Satyam Vishwakarma"
-      title="Chat on WhatsApp with Dr. Satyam Vishwakarma"
-    >
-      <WhatsAppIcon />
-      <span className="whatsapp-floating-label">WhatsApp</span>
-    </a>
+    <div className="floating-contact-dock" aria-label="Quick Contact Buttons">
+      <a
+        href={`tel:${phonePrimary}`}
+        className="fcd-btn fcd-call"
+        aria-label="Call Dr. Satyam Vishwakarma"
+        title="Direct Call: +91 9793093316"
+      >
+        <CallIcon />
+      </a>
+      <a
+        href={`https://api.whatsapp.com/send?phone=91${phoneWhatsApp}&text=${encodeURIComponent("Hello Dr. Satyam Vishwakarma, I would like to book a physiotherapy consultation.")}`}
+        target="_blank"
+        rel="noreferrer"
+        className="fcd-btn fcd-wa"
+        aria-label="Chat on WhatsApp with Dr. Satyam Vishwakarma"
+        title="WhatsApp: +91 9793093316"
+      >
+        <WhatsAppIcon />
+      </a>
+    </div>
   );
 }
 
@@ -2901,6 +2981,46 @@ function App() {
     };
   }, [showDoctorPortal, showPatientPortal]);
 
+  // Dynamic Scroll-Reveal Observer for landing page sections & 12 pain cards (animates when scrolling down or up)
+  useEffect(() => {
+    if (showDoctorPortal || showPatientPortal || typeof window === "undefined") return;
+    const els = Array.from(document.querySelectorAll(".scroll-reveal-el"));
+    if (!els.length) return;
+
+    // Immediately show elements currently visible in initial viewport
+    els.forEach((el) => {
+      const r = el.getBoundingClientRect();
+      if (r.top < window.innerHeight * 0.95 && r.bottom > 0) {
+        el.classList.add("is-inview");
+      }
+    });
+
+    if (typeof IntersectionObserver === "undefined") {
+      els.forEach((el) => el.classList.add("is-inview"));
+      return;
+    }
+
+    const obs = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("is-inview");
+          } else {
+            // Re-enable crisp reveal transition when scrolled back into view
+            const rect = entry.boundingClientRect;
+            if (rect.top > window.innerHeight + 60 || rect.bottom < -60) {
+              entry.target.classList.remove("is-inview");
+            }
+          }
+        });
+      },
+      { threshold: 0.08, rootMargin: "0px 0px -24px 0px" }
+    );
+
+    els.forEach((el) => obs.observe(el));
+    return () => obs.disconnect();
+  }, [showDoctorPortal, showPatientPortal]);
+
   return (
     <div className={`app-root ${themeProps.resolvedTheme}`}>
       <AppUpdateNotifier />
@@ -2912,6 +3032,7 @@ function App() {
       />
       <main>
         <Hero />
+        <DoctorVisitingCard />
         <CareProcess />
         <Treatments />
         <BodyMap />

@@ -5,6 +5,20 @@ import React, { useEffect, useState, useRef } from "react";
 const CLIENT_BUILD_TIME = typeof __APP_BUILD_TIME__ !== "undefined" ? Number(__APP_BUILD_TIME__) : 0;
 const CLIENT_BUILD_ID = typeof __APP_BUILD_ID__ !== "undefined" ? String(__APP_BUILD_ID__) : "";
 
+function isRunningInInstalledApp() {
+  if (typeof window === "undefined") return false;
+  try {
+    return Boolean(
+      window.matchMedia("(display-mode: standalone)").matches ||
+      window.matchMedia("(display-mode: fullscreen)").matches ||
+      window.navigator.standalone === true ||
+      (typeof document !== "undefined" && String(document.referrer || "").startsWith("android-app://"))
+    );
+  } catch {
+    return false;
+  }
+}
+
 export default function AppUpdateNotifier() {
   const [updateAvailable, setUpdateAvailable] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
@@ -22,8 +36,12 @@ export default function AppUpdateNotifier() {
   const lastSeenBuildIdRef = useRef(CLIENT_BUILD_ID);
 
   // Single Source of Truth for updates: live /version.json
-  // Jumps directly from ANY older build (even 10 versions behind) to the SINGLE latest deploy in 1 step.
+  // Runs ONLY inside the installed/downloaded standalone app (website browser tabs already load live).
   const checkForVersionUpdate = async (forceResetDismiss = false) => {
+    if (!isRunningInInstalledApp()) {
+      setUpdateAvailable(false);
+      return false;
+    }
     try {
       const basePath = (typeof import.meta !== "undefined" && import.meta.env && import.meta.env.BASE_URL) || "/";
       const versionUrl = `${basePath.endsWith("/") ? basePath : `${basePath}/`}version.json?t=${Date.now()}`;
@@ -255,7 +273,7 @@ export default function AppUpdateNotifier() {
     } catch (e) {}
   };
 
-  if (!updateAvailable || dismissed) {
+  if (!isRunningInInstalledApp() || !updateAvailable || dismissed) {
     return null;
   }
 

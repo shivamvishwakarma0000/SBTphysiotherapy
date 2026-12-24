@@ -181,28 +181,28 @@ export const EXERCISE_CATEGORIES = [
     similarGroupId: "07-hip-pelvis",
     cards: [
       {
-        title: "Pelvic Tilt Exercise", focus: "Stability", level: "Gentle", dosage: "2–3 sets × 10–15 reps",
-        shortTip: "Lie knees bent, tighten tummy gently to press lower back flat.",
-        shortBenefit: "Relieves lumbar compression", shortCaution: "Breathe steadily throughout",
-        thumbSrc: "/exercises/06-lower-back-sciatica/thumb-01-pelvic-tilt.webp", src: "/exercises/06-lower-back-sciatica/01-pelvic-tilt.webp", alt: "01 Pelvic Tilt Exercise physiotherapy exercise chart"
+        title: "Knee to Chest", focus: "Flexibility", level: "Gentle", dosage: "2–3 sets × 10–15 reps",
+        shortTip: "Pull one knee comfortably toward chest keeping other foot flat.",
+        shortBenefit: "Relieves lower back pain", shortCaution: "Avoid jerky pulls",
+        thumbSrc: "/exercises/06-lower-back-sciatica/thumb-01-knee-to-chest.webp", src: "/exercises/06-lower-back-sciatica/01-knee-to-chest.webp", alt: "01 Knee to Chest physiotherapy exercise chart"
       },
       {
-        title: "Single Knee-to-Chest Stretch", focus: "Flexibility", level: "Beginner", dosage: "2 sets × 3–5 holds",
-        shortTip: "Gently draw one knee toward chest holding behind the thigh.",
-        shortBenefit: "Eases lower back tightness", shortCaution: "Stop if leg pain radiates",
-        thumbSrc: "/exercises/06-lower-back-sciatica/thumb-02-knee-to-chest.webp", src: "/exercises/06-lower-back-sciatica/02-knee-to-chest.webp", alt: "02 Single Knee-to-Chest Stretch physiotherapy exercise chart"
+        title: "Lower Trunk Twist", focus: "Mobility", level: "Beginner", dosage: "2–3 sets × 10–15 reps",
+        shortTip: "Keep knees bent together and slowly lower knees side-to-side.",
+        shortBenefit: "Improves spinal rotation mobility", shortCaution: "Avoid if severe pain",
+        thumbSrc: "/exercises/06-lower-back-sciatica/thumb-02-lower-trunk-twist.webp", src: "/exercises/06-lower-back-sciatica/02-lower-trunk-twist.webp", alt: "02 Lower Trunk Twist physiotherapy exercise chart"
       },
       {
-        title: "Gluteal Bridge Exercise", focus: "Strength", level: "Intermediate", dosage: "2–3 sets × 10–12 reps",
-        shortTip: "Press heels into mat to lift hips level with knees, hold 3 sec.",
-        shortBenefit: "Strengthens glutes & core", shortCaution: "Avoid over-arching spine",
-        thumbSrc: "/exercises/06-lower-back-sciatica/thumb-03-gluteal-bridge.webp", src: "/exercises/06-lower-back-sciatica/03-gluteal-bridge.webp", alt: "03 Gluteal Bridge Exercise physiotherapy exercise chart"
+        title: "Pelvic Tilt", focus: "Stability", level: "Gentle", dosage: "2–3 sets × 10–15 reps",
+        shortTip: "Tighten core gently to flatten lower back smoothly onto mat.",
+        shortBenefit: "Strengthens core & lower back", shortCaution: "Avoid overexertion",
+        thumbSrc: "/exercises/06-lower-back-sciatica/thumb-03-pelvic-tilt.webp", src: "/exercises/06-lower-back-sciatica/03-pelvic-tilt.webp", alt: "03 Pelvic Tilt physiotherapy exercise chart"
       },
       {
-        title: "Prone Press-Up Extension", focus: "Extension", level: "Beginner", dosage: "2 sets × 8–10 reps",
-        shortTip: "Lie face down, press hands gently to lift chest keeping hips down.",
-        shortBenefit: "Centralizes sciatic relief", shortCaution: "Stop if tingling increases",
-        thumbSrc: "/exercises/06-lower-back-sciatica/thumb-04-prone-press-up.webp", src: "/exercises/06-lower-back-sciatica/04-prone-press-up.webp", alt: "04 Prone Press-Up Extension physiotherapy exercise chart"
+        title: "Bridge Exercise", focus: "Strength", level: "Beginner", dosage: "2–3 sets × 10–15 reps",
+        shortTip: "Press heels into mat to lift hips level with knees cleanly.",
+        shortBenefit: "Strengthens hips & lower back", shortCaution: "Skip in acute pain flare",
+        thumbSrc: "/exercises/06-lower-back-sciatica/thumb-04-bridge-exercise.webp", src: "/exercises/06-lower-back-sciatica/04-bridge-exercise.webp", alt: "04 Bridge Exercise physiotherapy exercise chart"
       }
     ]
   },

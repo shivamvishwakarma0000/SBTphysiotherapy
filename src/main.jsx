@@ -3761,49 +3761,68 @@ function App() {
     };
   }, [showDoctorPortal, showPatientPortal, showExercisePortal]);
 
-  // Smooth Zero-Fluctuation Scroll-Reveal Observer: reveals each box smoothly ONCE as you scroll without flickering
+  // Smooth Bi-Directional Scroll-Reveal Observer: replays cleanly every time you scroll up or down without edge flicker
   useEffect(() => {
     if (showDoctorPortal || showPatientPortal || showExercisePortal || typeof window === "undefined") return;
     const els = Array.from(document.querySelectorAll(".scroll-reveal-el"));
     if (!els.length) return;
 
-    const revealInViewport = () => {
+    const syncRevealInViewport = () => {
       const vh = window.innerHeight || 800;
       els.forEach((el) => {
-        if (el.classList.contains("is-inview")) return;
         const r = el.getBoundingClientRect();
-        if (r.top < vh * 0.94 && r.bottom > 10) {
+        if (r.top < vh * 0.94 && r.bottom > 16) {
           el.classList.add("is-inview");
+        } else if (r.bottom <= -12 || r.top >= vh + 12) {
+          // Off-screen above or below -> reset so scrolling back up/down replays smoothly every time
+          el.classList.remove("is-inview");
         }
       });
     };
 
-    revealInViewport();
+    syncRevealInViewport();
 
     let obs;
     if (typeof IntersectionObserver !== "undefined") {
       obs = new IntersectionObserver(
         (entries) => {
+          const vh = window.innerHeight || 800;
           entries.forEach((entry) => {
             if (entry.isIntersecting) {
               entry.target.classList.add("is-inview");
-              obs.unobserve(entry.target);
+            } else {
+              const r = entry.boundingClientRect;
+              if (r.bottom <= -8 || r.top >= vh + 8) {
+                entry.target.classList.remove("is-inview");
+              }
             }
           });
         },
-        { threshold: 0.06, rootMargin: "0px 0px -18px 0px" }
+        { threshold: [0, 0.06], rootMargin: "0px 0px -12px 0px" }
       );
-      els.forEach((el) => {
-        if (!el.classList.contains("is-inview")) obs.observe(el);
-      });
+      els.forEach((el) => obs.observe(el));
     }
 
-    window.addEventListener("scroll", revealInViewport, { passive: true });
+    let rafId = 0;
+    const onScrollOrResize = () => {
+      if (rafId) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        syncRevealInViewport();
+      });
+    };
+
+    document.addEventListener("scroll", onScrollOrResize, { capture: true, passive: true });
+    window.addEventListener("scroll", onScrollOrResize, { passive: true });
+    window.addEventListener("resize", onScrollOrResize, { passive: true });
     return () => {
       if (obs) obs.disconnect();
-      window.removeEventListener("scroll", revealInViewport);
+      if (rafId) window.cancelAnimationFrame(rafId);
+      document.removeEventListener("scroll", onScrollOrResize, { capture: true });
+      window.removeEventListener("scroll", onScrollOrResize);
+      window.removeEventListener("resize", onScrollOrResize);
     };
-  }, [showDoctorPortal, showPatientPortal, showExercisePortal]);
+  }, [showDoctorPortal, showPatientPortal, showExercisePortal, isReviewOnlyMode]);
 
   return (
     <div className={`app-root ${themeProps.resolvedTheme}`}>

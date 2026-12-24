@@ -1,5 +1,5 @@
-// Vindhy Physio Official Service Worker (Instant Cache Boot + Offline Full Shell Support)
-const CACHE_NAME = 'vindhy-physio-v12';
+// Vindhy Physio Official Service Worker (Instant Cache Boot + Single-Jump Latest Updates)
+const CACHE_NAME = 'vindhy-physio-v13';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -48,9 +48,10 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
 
   const url = event.request.url;
-  // Always keep API calls, Sheets, Supabase & version checks strictly live network-only
+  // Always keep API calls, Sheets, Supabase, SW script & version checks strictly live network-only
   if (
     url.includes('version.json') ||
+    url.includes('/sw.js') ||
     url.includes('/api/') ||
     url.includes('script.google.com') ||
     url.includes('supabase.co')
@@ -61,11 +62,12 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Navigation (HTML): Instant Stale-While-Revalidate (opens 0ms even offline/slow network, refreshes in background)
+  // Navigation (HTML): Instant boot + zero-delay jump to pre-warmed latest shell when _sw_ready= is set
   if (event.request.mode === 'navigate' || (event.request.headers.get('accept') || '').includes('text/html')) {
     event.respondWith((async () => {
       const cache = await caches.open(CACHE_NAME);
       const cached = await cache.match('/index.html');
+      const isPrewarmedReady = url.includes('_sw_ready=');
       const isForceUpdate = url.includes('_v=');
       const netFetch = fetch(new Request(event.request.url, { cache: 'no-store' }))
         .then((response) => {
@@ -75,6 +77,10 @@ self.addEventListener('fetch', (event) => {
           return response;
         })
         .catch(() => null);
+
+      if (isPrewarmedReady && cached) {
+        return cached;
+      }
 
       if (isForceUpdate) {
         const netResp = await netFetch;
@@ -87,6 +93,21 @@ self.addEventListener('fetch', (event) => {
       }
       const netResp = await netFetch;
       return netResp || caches.match('/') || Response.error();
+    })());
+    return;
+  }
+
+  // Immutable hashed Vite bundles (/assets/*): Cache-first with zero redundant revalidation
+  if (url.includes('/assets/')) {
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE_NAME);
+      const cached = await cache.match(event.request);
+      if (cached) return cached;
+      const netResp = await fetch(event.request);
+      if (netResp && netResp.status === 200 && netResp.type === 'basic') {
+        cache.put(event.request, netResp.clone()).catch(() => {});
+      }
+      return netResp;
     })());
     return;
   }

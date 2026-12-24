@@ -19,8 +19,10 @@ export default function AppUpdateNotifier() {
   const swRegistrationRef = useRef(null);
 
   const lastSeenBuildRef = useRef(CLIENT_BUILD_TIME);
+  const lastSeenBuildIdRef = useRef(CLIENT_BUILD_ID);
 
-  // Check for updates via /version.json
+  // Single Source of Truth for updates: live /version.json
+  // Jumps directly from ANY older build (even 10 versions behind) to the SINGLE latest deploy in 1 step.
   const checkForVersionUpdate = async (forceResetDismiss = false) => {
     try {
       const basePath = (typeof import.meta !== "undefined" && import.meta.env && import.meta.env.BASE_URL) || "/";
@@ -36,15 +38,24 @@ export default function AppUpdateNotifier() {
         const remoteBuildId = data.buildId ? String(data.buildId) : "";
         const isNewerTime = CLIENT_BUILD_TIME > 0 && remoteBuildTime > CLIENT_BUILD_TIME;
         const isDifferentBuildId = Boolean(CLIENT_BUILD_ID && remoteBuildId && remoteBuildId !== CLIENT_BUILD_ID);
-        // Trigger update if buildTime is newer OR unique buildId changed across commits
+        // Trigger update ONLY if server build is strictly newer/different than running client build
         if (isNewerTime || isDifferentBuildId) {
-          if (remoteBuildTime > lastSeenBuildRef.current || isDifferentBuildId || forceResetDismiss) {
+          if (
+            remoteBuildTime > lastSeenBuildRef.current ||
+            (remoteBuildId && remoteBuildId !== lastSeenBuildIdRef.current) ||
+            forceResetDismiss
+          ) {
             lastSeenBuildRef.current = Math.max(lastSeenBuildRef.current, remoteBuildTime);
+            if (remoteBuildId) lastSeenBuildIdRef.current = remoteBuildId;
             setDismissed(false);
             try { sessionStorage.removeItem("app_update_dismissed_session"); } catch (e) {}
           }
           setUpdateAvailable(true);
           return true;
+        } else {
+          // Running build is already on the exact latest deploy -> ensure no duplicate update banner shows
+          setUpdateAvailable(false);
+          return false;
         }
       }
     } catch (e) {
@@ -54,11 +65,12 @@ export default function AppUpdateNotifier() {
   };
 
   useEffect(() => {
-    // Strip temporary cache-buster query param after an update reload
+    // Strip temporary cache-buster params after an update reload
     try {
       const url = new URL(window.location.href);
-      if (url.searchParams.has("_v")) {
+      if (url.searchParams.has("_v") || url.searchParams.has("_sw_ready")) {
         url.searchParams.delete("_v");
+        url.searchParams.delete("_sw_ready");
         window.history.replaceState({}, document.title, url.toString());
       }
     } catch (e) {}
@@ -66,8 +78,8 @@ export default function AppUpdateNotifier() {
     // 1. Initial version check
     checkForVersionUpdate(false);
 
-    // 2. Periodic poll every 30 seconds for background GitHub/Netlify deploy detection
-    const interval = setInterval(() => checkForVersionUpdate(false), 30000);
+    // 2. Periodic poll every 25 seconds for background GitHub/Netlify deploy detection
+    const interval = setInterval(() => checkForVersionUpdate(false), 25000);
 
     // 3. Check when user returns to tab / brings PWA from background
     const handleVisibilityChange = () => {
@@ -98,36 +110,34 @@ export default function AppUpdateNotifier() {
     window.addEventListener("check-app-update", handleManualUpdateCheck);
     document.addEventListener("visibilitychange", handleVisibilityChange);
 
-    // 4. Service Worker lifecycle detection
+    // 4. Service Worker lifecycle detection — ALWAYS verify against live version.json so SW changes never cause phantom double-updates
+    const onSwControllerChange = () => {
+      checkForVersionUpdate(false);
+    };
+
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.getRegistration().then((reg) => {
         if (!reg) return;
         swRegistrationRef.current = reg;
 
-        // Check if there's already a worker waiting to activate
         if (reg.waiting) {
-          setUpdateAvailable(true);
+          checkForVersionUpdate(false);
         }
 
-        // Listen for new worker installing
         reg.addEventListener("updatefound", () => {
           const newWorker = reg.installing;
           if (!newWorker) return;
           newWorker.addEventListener("statechange", () => {
             if (newWorker.state === "installed" && navigator.serviceWorker.controller) {
-              setUpdateAvailable(true);
+              checkForVersionUpdate(false);
             }
           });
         });
 
-        // Trigger SW update check
         reg.update().catch(() => {});
       }).catch(() => {});
 
-      // If controller changes, another tab might have triggered skipWaiting
-      navigator.serviceWorker.addEventListener("controllerchange", () => {
-        setUpdateAvailable(true);
-      });
+      navigator.serviceWorker.addEventListener("controllerchange", onSwControllerChange);
     }
 
     return () => {
@@ -136,50 +146,85 @@ export default function AppUpdateNotifier() {
       window.removeEventListener("online", handleFocus);
       window.removeEventListener("check-app-update", handleManualUpdateCheck);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.removeEventListener("controllerchange", onSwControllerChange);
+      }
     };
   }, []);
 
   const handleUpdateNow = async () => {
     setIsUpdating(true);
     const ts = Date.now();
+    let prewarmedReady = false;
     try {
       sessionStorage.removeItem("app_update_dismissed_session");
     } catch (e) {}
 
-    // Pre-warm fresh index.html & hashed JS/CSS assets while the current UI stays visible (eliminates 2-5s blank flash)
+    // Direct 1-step jump to the SINGLE latest deploy:
+    // Fetch live index.html + its hashed /assets/* directly into SW cache & HTTP cache while UI stays visible, then swap immediately.
     const prewarmTask = (async () => {
       try {
+        // Trigger latest sw.js check & waiting activation without stalling reload
+        fetch(`/sw.js?t=${ts}`, { cache: "no-store" }).catch(() => {});
         if ("serviceWorker" in navigator) {
-          const registrations = await navigator.serviceWorker.getRegistrations();
-          for (const reg of registrations) {
-            if (reg.waiting) {
-              reg.waiting.postMessage({ type: "SKIP_WAITING" });
-            }
-            reg.update().catch(() => {});
-          }
+          navigator.serviceWorker.getRegistrations().then((registrations) => {
+            registrations.forEach((reg) => {
+              if (reg.waiting) {
+                reg.waiting.postMessage({ type: "SKIP_WAITING" });
+              }
+              reg.update().catch(() => {});
+            });
+          }).catch(() => {});
         }
 
-        const htmlRes = await fetch(`/index.html?_v=${ts}`, { cache: "no-store" }).catch(() => null);
+        const htmlRes = await fetch(`/index.html?t=${ts}`, {
+          cache: "no-store",
+          headers: { "Cache-Control": "no-cache, no-store", Pragma: "no-cache" }
+        }).catch(() => null);
+
         if (htmlRes && htmlRes.ok) {
           const htmlText = await htmlRes.clone().text();
           const assetMatches = [...htmlText.matchAll(/(?:src|href)=["'](\/assets\/[^"']+)["']/gi)].map((m) => m[1]);
-          const uniqueAssets = [...new Set(assetMatches)].slice(0, 8);
-          await Promise.allSettled(
-            uniqueAssets.map((assetUrl) => fetch(assetUrl, { cache: "force-cache" }).catch(() => null))
+          const uniqueAssets = [...new Set(assetMatches)].slice(0, 12);
+
+          const fetchedAssets = await Promise.all(
+            uniqueAssets.map(async (assetUrl) => {
+              try {
+                const res = await fetch(assetUrl, { cache: "force-cache" });
+                return res && res.ok ? { assetUrl, res } : null;
+              } catch {
+                return null;
+              }
+            })
           );
 
           if ("caches" in window) {
-            const keys = await caches.keys();
-            const targetCache = keys.find((k) => k.startsWith("vindhy-physio-")) || "vindhy-physio-v12";
-            const cache = await caches.open(targetCache);
-            await cache.put("/index.html", htmlRes).catch(() => {});
+            const existingKeys = await caches.keys();
+            const activeKeys = [...new Set(["vindhy-physio-v13", ...existingKeys.filter((k) => k.startsWith("vindhy-physio-"))])];
             await Promise.allSettled(
-              keys.filter((k) => k !== targetCache).map((k) => caches.delete(k))
+              activeKeys.map(async (cacheKey) => {
+                const cache = await caches.open(cacheKey);
+                await cache.put("/index.html", htmlRes.clone()).catch(() => {});
+                await cache.put("/", htmlRes.clone()).catch(() => {});
+                await Promise.allSettled(
+                  fetchedAssets
+                    .filter(Boolean)
+                    .map(({ assetUrl, res }) => cache.put(assetUrl, res.clone()).catch(() => {}))
+                );
+              })
+            );
+            // Delete legacy outdated caches while keeping v13 warm
+            await Promise.allSettled(
+              existingKeys
+                .filter((k) => k.startsWith("vindhy-physio-") && k !== "vindhy-physio-v13")
+                .map((k) => caches.delete(k))
             );
           }
+
+          prewarmedReady = true;
         }
       } catch (e) {
-        console.warn("Fast update prewarm notice:", e);
+        console.warn("Fast single-jump update prewarm notice:", e);
       }
     })();
 
@@ -191,7 +236,12 @@ export default function AppUpdateNotifier() {
 
     try {
       const url = new URL(window.location.href);
-      url.searchParams.set("_v", String(ts));
+      if (prewarmedReady) {
+        url.searchParams.set("_sw_ready", String(ts));
+        url.searchParams.delete("_v");
+      } else {
+        url.searchParams.set("_v", String(ts));
+      }
       window.location.replace(url.toString());
     } catch (e) {
       window.location.reload();

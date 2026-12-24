@@ -16736,9 +16736,15 @@ body {
 }
 
 .site-header {
-  background: linear-gradient(135deg, #1E3A8A 0%, #2563EB 100%) !important;
+  background: linear-gradient(180deg, #1E3A8A 0%, #2563EB 100%) !important;
   border-bottom: 1px solid rgba(255, 255, 255, 0.22) !important;
-  box-shadow: 0 4px 16px rgba(30, 58, 138, 0.26) !important;
+  box-shadow: 0 3px 12px rgba(30, 58, 138, 0.22) !important;
+  padding: calc(env(safe-area-inset-top, 0px) + 4px) 12px 6px 12px !important;
+}
+
+.site-header .header-inner {
+  padding: 2px 0 !important;
+  min-height: 44px !important;
 }
 
 .clinic-logo-img {
@@ -16912,12 +16918,40 @@ body {
   color: #93C5FD;
 }
 
+.hero-cutout-doc-caption {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  margin: 4px 0 2px 0;
+}
+
+.hero-cutout-doc-caption strong {
+  font-size: clamp(14.5px, 1.4vw, 17.5px);
+  font-weight: 900;
+  color: #0F172A;
+}
+
+.hero-cutout-doc-caption span {
+  font-size: clamp(12px, 1.1vw, 14px);
+  font-weight: 700;
+  color: #1D4ED8;
+}
+
+[data-theme="dark"] .hero-cutout-doc-caption strong {
+  color: #F8FAFC;
+}
+
+[data-theme="dark"] .hero-cutout-doc-caption span {
+  color: #93C5FD;
+}
+
 .hero-cutout-doctor-stage {
   position: relative;
   width: 100%;
   max-width: 520px;
   margin: 0 auto;
-  padding: 14px 14px 0 14px;
+  padding: 6px 12px 0 12px;
   border-radius: 28px;
   border: 2px solid #93C5FD;
   background: radial-gradient(circle at 50% 35%, #FFFFFF 0%, #EFF6FF 62%, #DBEAFE 100%);
@@ -16938,7 +16972,7 @@ body {
 .hero-cutout-doctor-img {
   width: auto !important;
   max-width: 100% !important;
-  height: clamp(360px, 56vh, 520px) !important;
+  height: clamp(390px, 56vh, 520px) !important;
   max-height: none !important;
   object-fit: contain !important;
   object-position: bottom center !important;
@@ -17068,16 +17102,140 @@ body {
   padding: 9px 14px;
 }
 
-/* Treatments Bento Cards (Distinct Borders + 3-Col Desktop, 1-Col Mobile) */
+/* High-Contrast Location Circle Pin on Consultation Card */
+.hdc-map-circle {
+  width: 36px !important;
+  height: 36px !important;
+  min-width: 36px !important;
+  border-radius: 50% !important;
+  background: #FFFFFF !important;
+  border: 2px solid #DBEAFE !important;
+  color: #DC2626 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-shrink: 0 !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22) !important;
+}
+
+.hdc-map-circle svg {
+  stroke: #DC2626 !important;
+}
+
+/* Treatments Bento Cards (4 Cards with Watermark Artwork, 2-Col Desktop, 1-Col Mobile) */
 .treatment-grid.treatment-grid-compact {
   display: grid !important;
-  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
   gap: 14px !important;
 }
 
 .treatment-card.treatment-card-compact {
+  position: relative !important;
+  overflow: hidden !important;
   border: 2px solid #93C5FD !important;
   box-shadow: 0 6px 18px rgba(30, 58, 138, 0.08) !important;
+  min-height: 122px !important;
+}
+
+.tc-watermark-img {
+  position: absolute !important;
+  right: 0 !important;
+  top: 0 !important;
+  bottom: 0 !important;
+  width: 48% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  opacity: 0.26 !important;
+  pointer-events: none !important;
+  mask-image: linear-gradient(to left, rgba(0, 0, 0, 0.95) 25%, rgba(0, 0, 0, 0) 100%) !important;
+  -webkit-mask-image: linear-gradient(to left, rgba(0, 0, 0, 0.95) 25%, rgba(0, 0, 0, 0) 100%) !important;
+  z-index: 0 !important;
+}
+
+.tc-compact-content {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+/* Vindhy Official Review Logo Badge & Enhanced Tap-a-Star Card */
+.gr-vindhy-logo-badge {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  object-fit: contain;
+  background: #FFFFFF;
+  border: 2px solid #2563EB;
+  padding: 3px;
+  box-shadow: 0 3px 10px rgba(37, 99, 235, 0.18);
+  flex-shrink: 0;
+}
+
+.gr-star-picker-card {
+  background: linear-gradient(155deg, #EFF6FF 0%, #FFFFFF 100%);
+  border: 2px solid #93C5FD;
+  border-radius: 18px;
+  padding: 14px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+}
+
+[data-theme="dark"] .gr-star-picker-card {
+  background: linear-gradient(155deg, #102145 0%, #0F1E3A 100%);
+  border-color: #3B82F6;
+}
+
+.gr-star-picker-card .star-rating {
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  width: 100%;
+}
+
+.gr-star-picker-card .star-rating-stars {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+}
+
+.gr-star-picker-card .star-rating-stars .star {
+  width: 44px !important;
+  height: 44px !important;
+  border-radius: 12px !important;
+  background: #FFFFFF !important;
+  border: 1.5px solid #CBD5E1 !important;
+  font-size: 26px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  color: #CBD5E1 !important;
+  transition: transform 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.gr-star-picker-card .star-rating-stars .star.active {
+  color: #F59E0B !important;
+  border-color: #FBBF24 !important;
+  background: #FFFBEB !important;
+  transform: scale(1.06);
+  box-shadow: 0 4px 12px rgba(245, 158, 11, 0.22);
+}
+
+.gr-star-picker-card .star-rating-label {
+  display: inline-block;
+  background: linear-gradient(135deg, #1E3A8A 0%, #2563EB 100%);
+  color: #FFFFFF !important;
+  font-size: 12px !important;
+  font-weight: 800 !important;
+  padding: 4px 14px;
+  border-radius: 999px;
 }
 
 .treatment-card.treatment-card-compact.tc-tone-1 {
@@ -17146,7 +17304,7 @@ body {
   }
 
   .hero.hero-cutout-fullpage {
-    padding: 4px 8px 28px 8px !important;
+    padding: 4px 8px 24px 8px !important;
   }
 
   .hero-showcase-full {
@@ -17157,22 +17315,41 @@ body {
   }
 
   .hero-text-top-zone {
-    padding-top: 2px !important;
+    padding-top: 0 !important;
   }
 
   .hero-cutout-doctor-stage {
     width: 100% !important;
     max-width: 390px !important;
-    margin-top: 4px !important;
-    padding: 12px 10px 0 10px !important;
+    margin-top: 2px !important;
+    padding: 4px 10px 0 10px !important;
   }
 
   .hero-cutout-doctor-img {
     width: auto !important;
     max-width: 100% !important;
-    height: clamp(360px, 54svh, 460px) !important;
+    height: clamp(390px, 56svh, 480px) !important;
     object-fit: contain !important;
     object-position: bottom center !important;
+  }
+
+  /* Match Side-by-Side Width Between Consultation Card & Body/Care Cards */
+  .section,
+  .consultation-own-section,
+  .treatments-section,
+  .body-section {
+    padding-left: 12px !important;
+    padding-right: 12px !important;
+  }
+
+  .consultation-own-card-wrap {
+    max-width: 100% !important;
+    width: 100% !important;
+  }
+
+  .hero-doctor-cobalt-card {
+    padding: 14px !important;
+    border-radius: 22px !important;
   }
 
   /* Care Process (4 Steps) & Treatments (6 Boxes) & Pain Region (12 Boxes): Strictly 1 Box Per Row on Mobile */

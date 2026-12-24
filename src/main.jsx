@@ -89,20 +89,6 @@ const treatments = [
     "Cerebral palsy neuro-developmental therapy, pediatric motor milestone training, and posture support.",
     "/cp-child.png",
     "Pediatric"
-  ],
-  [
-    "runner",
-    "Sports Injury Rehab",
-    "Sprains, ACL/meniscus care, tendon tears, runner's knee, agility conditioning, and return-to-sport planning.",
-    "https://images.unsplash.com/photo-1517836357463-d25dfeac3438?auto=format&fit=crop&w=1000&q=80",
-    "Sports Track"
-  ],
-  [
-    "postop",
-    "Post-Surgical Rehab",
-    "Knee & hip replacement, spine surgery recovery, fracture mobility restoration, and progressive strengthening.",
-    "/postop.jpg",
-    "Orthopedic"
   ]
 ];
 
@@ -440,9 +426,10 @@ function Hero() {
                 <path d="M2 15h18l5-9 6 19 6-22 6 17 5-5h38" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
             </h1>
-            <p className="hero-cutout-subline">
-              Dr. Satyam Vishwakarma • DPT, BPT, CCYP (BHU)
-            </p>
+            <div className="hero-cutout-doc-caption">
+              <strong>Dr. Satyam Vishwakarma</strong>
+              <span>Physiotherapist • DPT, BPT, CCYP (BHU)</span>
+            </div>
           </div>
 
           <div className="hero-clean-photo-stage hero-cutout-doctor-stage">
@@ -592,6 +579,26 @@ function ClinicBookingSection() {
       window.removeEventListener("highlight-assessment", onHighlight);
     };
   }, []);
+
+  useEffect(() => {
+    if (showRateModal) {
+      document.body.classList.add("modal-open");
+      document.documentElement.classList.add("modal-open");
+      document.body.style.overflow = "hidden";
+      document.documentElement.style.overflow = "hidden";
+    } else {
+      document.body.classList.remove("modal-open");
+      document.documentElement.classList.remove("modal-open");
+      document.body.style.overflow = "";
+      document.documentElement.style.overflow = "";
+    }
+    return () => {
+      document.body.classList.remove("modal-open");
+      document.documentElement.classList.remove("modal-open");
+      document.body.style.overflow = "";
+      document.documentElement.style.overflow = "";
+    };
+  }, [showRateModal]);
 
   const handleQuickHeroSubmit = async (e) => {
     e.preventDefault();
@@ -962,7 +969,7 @@ function Treatments() {
         <h2>Specialized Physiotherapy &amp; Pain Relief</h2>
       </div>
       <div className="treatment-grid treatment-grid-compact">
-        {treatments.map(([icon, title, , , tag], idx) => (
+        {treatments.map(([icon, title, , imgSrc, tag], idx) => (
           <article
             className={`treatment-card treatment-card-compact tc-tone-${idx % 4}`}
             key={title}
@@ -971,14 +978,25 @@ function Treatments() {
             tabIndex={0}
             onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") handleBookService(title); }}
           >
-            <div className="treatment-card-header">
-              <div className="treatment-icon-wrap">
-                <LineIcon type={icon} />
+            {imgSrc && (
+              <img
+                src={imgSrc}
+                alt=""
+                aria-hidden="true"
+                className="tc-watermark-img"
+                loading="lazy"
+              />
+            )}
+            <div className="tc-compact-content">
+              <div className="treatment-card-header">
+                <div className="treatment-icon-wrap">
+                  <LineIcon type={icon} />
+                </div>
+                <span className="card-badge">{tag}</span>
               </div>
-              <span className="card-badge">{tag}</span>
+              <h3>{title}</h3>
+              <span className="tc-compact-tap">Book Free Consult →</span>
             </div>
-            <h3>{title}</h3>
-            <span className="tc-compact-tap">Book Free Consult →</span>
           </article>
         ))}
       </div>
@@ -1866,19 +1884,23 @@ function Testimonials() {
   return (
     <section id="reviews" className="section testimonials-section google-reviews-section">
       <div className="gr-section-top">
-        <p className="eyebrow">GOOGLE-STYLE CLINIC REVIEWS</p>
+        <p className="eyebrow">VERIFIED CLINIC REVIEWS</p>
         <h2>Patient Ratings &amp; Feedback</h2>
       </div>
 
-      {/* Unified Google Reviews Card: Summary Left + Quick 1-Tap Post Right */}
+      {/* Unified Vindhy Reviews Card: Summary Left + Quick 1-Tap Post Right */}
       <div className={`google-review-unified-card ${isReviewHighlighted ? "review-focus-highlight" : ""}`}>
-        {/* Left: Google Aggregate Rating Summary */}
+        {/* Left: Vindhy Aggregate Rating Summary */}
         <div className="gr-unified-summary">
           <div className="gr-brand-row">
-            <span className="gr-g-badge">G</span>
+            <img
+              src="/vindhy-symbol.png"
+              alt="Vindhy Physiotherapy Logo"
+              className="gr-vindhy-logo-badge"
+            />
             <div>
               <div className="gr-brand-title">Vindhy Physiotherapy &amp; Rehab Center</div>
-              <div className="gr-brand-sub">Google Reviews Summary</div>
+              <div className="gr-brand-sub">Vindhy Review Summary</div>
             </div>
           </div>
 
@@ -1930,22 +1952,24 @@ function Testimonials() {
             </div>
           ) : (
             <>
-              <div className="gr-composer-prompt">1. Tap your Star Rating:</div>
-              <div className="star-rating" role="radiogroup" aria-label="Select Star Rating">
-                <div className="star-rating-stars">
-                  {[1, 2, 3, 4, 5].map((star) => (
-                    <button
-                      type="button"
-                      key={star}
-                      className={star <= activeRatingNum ? "star active" : "star"}
-                      onClick={() => { setReviewErrorMsg(""); setFeedbackForm({ ...feedbackForm, rating: star }); }}
-                      aria-label={`Rate ${star} out of 5 stars`}
-                    >
-                      ★
-                    </button>
-                  ))}
+              <div className="gr-star-picker-card">
+                <div className="gr-composer-prompt">1. Tap a Star Rating:</div>
+                <div className="star-rating" role="radiogroup" aria-label="Select Star Rating">
+                  <div className="star-rating-stars">
+                    {[1, 2, 3, 4, 5].map((star) => (
+                      <button
+                        type="button"
+                        key={star}
+                        className={star <= activeRatingNum ? "star active" : "star"}
+                        onClick={() => { setReviewErrorMsg(""); setFeedbackForm({ ...feedbackForm, rating: star }); }}
+                        aria-label={`Rate ${star} out of 5 stars`}
+                      >
+                        ★
+                      </button>
+                    ))}
+                  </div>
+                  <span className="star-rating-label">{ratingLabels[activeRatingNum]}</span>
                 </div>
-                <span className="star-rating-label">{ratingLabels[activeRatingNum]}</span>
               </div>
 
               <label className="gr-review-textarea-label">

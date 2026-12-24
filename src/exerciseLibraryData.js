@@ -215,28 +215,28 @@ export const EXERCISE_CATEGORIES = [
     similarGroupId: "06-lower-back-sciatica",
     cards: [
       {
-        title: "Side-Lying Clamshell", focus: "Stability", level: "Beginner", dosage: "2–3 sets × 12 reps/side",
-        shortTip: "Lie on side knees bent, lift top knee while keeping heels touching.",
-        shortBenefit: "Strengthens outer hip stability", shortCaution: "Do not roll pelvis back",
-        thumbSrc: "/exercises/07-hip-pelvis/thumb-01-clamshell-abduction.webp", src: "/exercises/07-hip-pelvis/01-clamshell-abduction.webp", alt: "01 Side-Lying Clamshell physiotherapy exercise chart"
+        title: "Hip Abduction", focus: "Strength", level: "Beginner", dosage: "2–3 sets × 10–15 reps",
+        shortTip: "Hold chair lightly and lift straight leg smoothly out to side.",
+        shortBenefit: "Strengthens outer hip abductors", shortCaution: "Avoid overstretching hip",
+        thumbSrc: "/exercises/07-hip-pelvis/thumb-01-hip-abduction.webp", src: "/exercises/07-hip-pelvis/01-hip-abduction.webp", alt: "01 Hip Abduction physiotherapy exercise chart"
       },
       {
-        title: "Supine Hip Flexor Stretch", focus: "Flexibility", level: "Gentle", dosage: "2 sets × 3 holds/side",
-        shortTip: "Hold one knee to chest while letting opposite leg lengthen flat.",
-        shortBenefit: "Releases tight front hip", shortCaution: "Keep stretch mild only",
-        thumbSrc: "/exercises/07-hip-pelvis/thumb-02-hip-flexor-stretch.webp", src: "/exercises/07-hip-pelvis/02-hip-flexor-stretch.webp", alt: "02 Supine Hip Flexor Stretch physiotherapy exercise chart"
+        title: "Hip Extension", focus: "Extension", level: "Beginner", dosage: "2–3 sets × 10–15 reps",
+        shortTip: "Hold chair back and gently lift straight leg cleanly behind.",
+        shortBenefit: "Strengthens glutes & extensors", shortCaution: "Avoid arching lower back",
+        thumbSrc: "/exercises/07-hip-pelvis/thumb-02-hip-extension.webp", src: "/exercises/07-hip-pelvis/02-hip-extension.webp", alt: "02 Hip Extension physiotherapy exercise chart"
       },
       {
-        title: "Standing Hip Extension", focus: "Strength", level: "Beginner", dosage: "2 sets × 12 reps/side",
-        shortTip: "Hold chair, squeeze glute to extend straight leg smoothly behind.",
-        shortBenefit: "Improves walking push-off", shortCaution: "Avoid leaning torso forward",
-        thumbSrc: "/exercises/07-hip-pelvis/thumb-03-standing-hip-extension.webp", src: "/exercises/07-hip-pelvis/03-standing-hip-extension.webp", alt: "03 Standing Hip Extension physiotherapy exercise chart"
+        title: "Hip Flexion", focus: "Mobility", level: "Beginner", dosage: "2–3 sets × 10–15 reps",
+        shortTip: "Stand holding chair and slowly lift bent knee forward to hip height.",
+        shortBenefit: "Improves front hip flexibility", shortCaution: "Avoid sudden jerks",
+        thumbSrc: "/exercises/07-hip-pelvis/thumb-03-hip-flexion.webp", src: "/exercises/07-hip-pelvis/03-hip-flexion.webp", alt: "03 Hip Flexion physiotherapy exercise chart"
       },
       {
-        title: "Seated Figure-4 Piriformis Stretch", focus: "Flexibility", level: "Gentle", dosage: "2 sets × 3 holds/side",
-        shortTip: "Cross ankle onto opposite knee and hinge gently forward upright.",
-        shortBenefit: "Eases deep glute stiffness", shortCaution: "Skip if severe hip pinching",
-        thumbSrc: "/exercises/07-hip-pelvis/thumb-04-figure4-piriformis.webp", src: "/exercises/07-hip-pelvis/04-figure4-piriformis.webp", alt: "04 Seated Figure-4 Piriformis Stretch physiotherapy exercise chart"
+        title: "Cat-Camel", focus: "Mobility", level: "Gentle", dosage: "2–3 sets × 10–15 reps",
+        shortTip: "Kneel on all fours, smoothly arch and round hip and lower spine.",
+        shortBenefit: "Improves hip & spine mobility", shortCaution: "Skip in acute sharp pain",
+        thumbSrc: "/exercises/07-hip-pelvis/thumb-04-hip-cat-camel.webp", src: "/exercises/07-hip-pelvis/04-hip-cat-camel.webp", alt: "04 Cat-Camel hip exercise chart"
       }
     ]
   },

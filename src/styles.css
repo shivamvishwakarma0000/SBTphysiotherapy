@@ -19659,21 +19659,452 @@ body {
 }
 
 /* =========================================================================
-   INTERACTIVE DIRECT INTAKE MODAL (WEBSITE LEAD -> WAITING QUEUE)
+   MODERN WEBSITE CONSULTATION LEADS SECTION + 2x2 ACTION GRID
    ========================================================================= */
-.direct-intake-modal-card {
+.section-header-row.enquiries-modern-banner {
+  background: linear-gradient(135deg, #0D1F3C 0%, #173460 55%, #1D56E0 100%) !important;
+  border: 1.5px solid #93C5FD !important;
+  border-radius: 20px !important;
+  padding: 18px 20px !important;
+  margin-bottom: 14px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  flex-wrap: wrap !important;
+  gap: 14px !important;
+  box-shadow: 0 12px 30px rgba(15, 47, 127, 0.22) !important;
+}
+
+.enq-banner-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.enq-banner-eyebrow {
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #93C5FD;
+  text-transform: uppercase;
+}
+
+.section-header-row.enquiries-modern-banner h2 {
+  margin: 0 !important;
+  font-size: 20px !important;
+  font-weight: 900 !important;
+  color: #FFFFFF !important;
+}
+
+.enq-banner-counts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.enq-count-pill {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+
+.enq-count-pill.active {
+  background: #10B981;
+  color: #FFFFFF;
+}
+
+.enq-count-pill.total {
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  color: #FFFFFF;
+}
+
+.enq-banner-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.section-header-row.enquiries-modern-banner .enq-banner-btn {
+  background: rgba(255, 255, 255, 0.15) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.38) !important;
+  color: #FFFFFF !important;
+  padding: 8px 13px !important;
+  border-radius: 11px !important;
+  font-size: 12.5px !important;
+  font-weight: 800 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+}
+
+.enquiry-subtabs-bar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 14px;
+  background: #FFFFFF;
+  padding: 6px;
+  border-radius: 15px;
+  border: 1.5px solid #BFDBFE;
+  box-shadow: 0 4px 14px rgba(15, 47, 127, 0.06);
+}
+
+@media (max-width: 640px) {
+  .enquiry-subtabs-bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.enq-subtab-pill {
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: none;
+  background: transparent;
+  color: #334155;
+  font-weight: 800;
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: all 0.16s ease;
+  text-align: center;
+}
+
+.enq-subtab-pill.active {
+  background: linear-gradient(135deg, #2E6CF6 0%, #1D56E0 100%);
+  color: #FFFFFF;
+  box-shadow: 0 4px 12px rgba(29, 86, 224, 0.28);
+}
+
+.enq-subtab-pill.tone-green.active {
+  background: linear-gradient(135deg, #10B981 0%, #059669 100%);
+}
+
+.enq-subtab-pill.tone-amber.active {
+  background: linear-gradient(135deg, #F59E0B 0%, #D97706 100%);
+}
+
+.enq-subtab-pill.tone-slate.active {
+  background: linear-gradient(135deg, #334155 0%, #0F172A 100%);
+}
+
+.enq-search-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #FFFFFF;
+  border: 1.5px solid #BFDBFE;
+  border-radius: 13px;
+  padding: 4px 12px;
+  margin-bottom: 16px;
+  box-shadow: 0 2px 10px rgba(15, 47, 127, 0.05);
+}
+
+.enq-search-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: #0F172A;
+  font-size: 16px;
+  font-weight: 600;
+  height: 40px;
+}
+
+.enq-search-clear {
+  border: 1px solid #CBD5E1;
+  background: #F1F5F9;
+  color: #334155;
+  border-radius: 8px;
+  padding: 4px 9px;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.leads-cards-modern-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(305px, 1fr));
+  gap: 16px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+@media (max-width: 480px) {
+  .leads-cards-modern-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.lead-card-modern {
+  background: #FFFFFF !important;
+  color: #0F172A !important;
+  border: 1.5px solid #BFDBFE !important;
+  border-top: 4px solid #2E6CF6 !important;
+  border-radius: 18px !important;
+  padding: 16px !important;
+  box-shadow: 0 8px 24px rgba(15, 47, 127, 0.08) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 12px !important;
+  box-sizing: border-box !important;
+  width: 100% !important;
+  min-width: 0 !important;
+}
+
+.lead-card-modern.is-approved { border-top-color: #10B981 !important; }
+.lead-card-modern.is-rejected { border-top-color: #EF4444 !important; }
+.lead-card-modern.is-hidden { border-top-color: #F59E0B !important; }
+
+.lead-card-top-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.lead-date-meta {
+  font-size: 12px;
+  font-weight: 700;
+  color: #475569;
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.lead-status-badge {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+.lead-card-identity {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #E2E8F0;
+}
+
+.lead-identity-left h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 900;
+  color: #0F172A;
+}
+
+.lead-age-gender-row {
+  margin-top: 4px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #334155;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.lead-quick-contact-row {
+  display: flex;
+  gap: 6px;
+}
+
+.lead-qc-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.lead-qc-btn.call {
+  background: #EFF6FF;
+  color: #1D56E0;
+  border: 1px solid #BFDBFE;
+}
+
+.lead-qc-btn.wa {
+  background: #16A34A;
+  color: #FFFFFF;
+}
+
+.lead-clinical-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+
+.lead-clinical-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+}
+
+.lead-clinical-item .lci-label {
+  color: #475569;
+  font-weight: 700;
+}
+
+.lead-clinical-item .lci-val {
+  color: #0F172A;
+  font-weight: 800;
+}
+
+.lead-clinical-item .lci-val.pill {
+  color: #1D56E0;
+  background: #EFF6FF;
+  border: 1px solid #BFDBFE;
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+
+.lead-concern-quote {
+  background: #FFFFFF;
+  border-left: 3px solid #2E6CF6;
+  padding: 7px 10px;
+  border-radius: 7px;
+  font-size: 12px;
+  color: #334155;
+  font-style: italic;
+}
+
+.lead-approval-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.lead-informed-box {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.lead-rejection-reason {
+  background: #FEF2F2;
+  border: 1px solid #FECACA;
+  color: #991B1B;
+  font-size: 12px;
+  font-weight: 700;
+  border-radius: 8px;
+  padding: 6px 10px;
+}
+
+/* 2x2 Action Buttons Grid */
+.lead-actions-grid-2x2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid #E2E8F0;
+}
+
+.lead-grid-btn {
+  min-height: 40px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  text-decoration: none;
+  box-sizing: border-box;
+  width: 100%;
+  text-align: center;
+  border: 1.5px solid transparent;
+}
+
+.lead-grid-btn.btn-primary-intake {
+  background: linear-gradient(135deg, #2E6CF6 0%, #1D56E0 100%);
+  color: #FFFFFF;
+  box-shadow: 0 4px 12px rgba(29, 86, 224, 0.25);
+}
+
+.lead-grid-btn.btn-link-pt {
+  background: #F5F3FF;
+  border-color: #C4B5FD;
+  color: #6D28D9;
+}
+
+.lead-grid-btn.btn-hide {
+  background: #FFFBEB;
+  border-color: #FCD34D;
+  color: #B45309;
+}
+
+.lead-grid-btn.btn-unhide,
+.lead-grid-btn.btn-converted-ok {
+  background: #ECFDF5;
+  border-color: #6EE7B7;
+  color: #047857;
+}
+
+.lead-grid-btn.btn-delete {
+  background: #FEF2F2;
+  border-color: #FCA5A5;
+  color: #DC2626;
+}
+
+.lead-grid-btn.btn-approve,
+.lead-grid-btn.btn-wa-inform {
+  background: #16A34A;
+  color: #FFFFFF;
+}
+
+.lead-grid-btn.btn-reject {
+  background: #EF4444;
+  color: #FFFFFF;
+}
+
+.lead-grid-btn.btn-done {
+  background: #EFF6FF;
+  border-color: #BFDBFE;
+  color: #1D56E0;
+}
+
+/* =========================================================================
+   INTERACTIVE DIRECT INTAKE MODAL (SCROLLABLE + HIGH CONTRAST)
+   ========================================================================= */
+.patient-submodal-card.direct-intake-modal-card,
+[data-theme="dark"] .patient-submodal-card.direct-intake-modal-card,
+[data-theme="light"] .patient-submodal-card.direct-intake-modal-card {
   padding: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  max-height: 90dvh !important;
   overflow: hidden !important;
   border-radius: 22px !important;
   border: 1.5px solid #BFDBFE !important;
   background: #FFFFFF !important;
+  color: #0F172A !important;
   box-shadow: 0 22px 60px rgba(15, 23, 42, 0.34) !important;
 }
 
 .direct-intake-hero-head {
+  flex-shrink: 0;
   background: linear-gradient(135deg, #1E40AF 0%, #1D56E0 55%, #2E6CF6 100%);
   color: #FFFFFF;
-  padding: 18px 20px;
+  padding: 16px 18px;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -19695,15 +20126,15 @@ body {
 
 .direct-intake-hero-head h3 {
   margin: 0 0 4px 0;
-  font-size: 19px;
+  font-size: 18px;
   font-weight: 900;
-  color: #FFFFFF;
+  color: #FFFFFF !important;
 }
 
 .direct-intake-hero-head p {
   margin: 0;
-  font-size: 12.5px;
-  color: #DBEAFE;
+  font-size: 12px;
+  color: #DBEAFE !important;
   line-height: 1.4;
 }
 
@@ -19721,10 +20152,33 @@ body {
 }
 
 .direct-intake-form-body {
-  padding: 18px 20px 20px;
+  flex: 1 1 auto;
+  overflow-y: auto !important;
+  overscroll-behavior: contain !important;
+  -webkit-overflow-scrolling: touch;
+  background: #FFFFFF !important;
+  color: #0F172A !important;
+  padding: 16px 18px 22px;
   display: flex;
   flex-direction: column;
   gap: 13px;
+}
+
+.di-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.di-prefill-pill {
+  background: #DCFCE7;
+  color: #166534;
+  border: 1px solid #86EFAC;
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
 }
 
 .di-two-col {
@@ -19739,32 +20193,35 @@ body {
   }
 }
 
-.di-field-label {
+.direct-intake-modal-card .di-field-label,
+[data-theme="dark"] .direct-intake-modal-card .di-field-label {
   display: flex;
   flex-direction: column;
   gap: 5px;
   font-size: 12.5px;
   font-weight: 800;
-  color: #1E293B;
+  color: #0F172A !important;
 }
 
-.di-field-label input {
+.patient-submodal-card.direct-intake-modal-card .di-field-label input,
+[data-theme="dark"] .patient-submodal-card.direct-intake-modal-card .di-field-label input {
   width: 100%;
   box-sizing: border-box;
   height: 42px;
   padding: 0 12px;
   border-radius: 10px;
-  border: 1.5px solid #CBD5E1;
-  background: #F8FAFC;
-  color: #0F172A;
+  border: 1.5px solid #CBD5E1 !important;
+  background: #F8FAFC !important;
+  color: #0F172A !important;
   font-size: 16px;
   font-weight: 600;
 }
 
-.di-field-label input:focus {
+.patient-submodal-card.direct-intake-modal-card .di-field-label input:focus,
+[data-theme="dark"] .patient-submodal-card.direct-intake-modal-card .di-field-label input:focus {
   outline: none;
-  border-color: #2E6CF6;
-  background: #FFFFFF;
+  border-color: #2E6CF6 !important;
+  background: #FFFFFF !important;
   box-shadow: 0 0 0 3px rgba(46, 108, 246, 0.14);
 }
 
@@ -19774,29 +20231,31 @@ body {
   gap: 6px;
 }
 
-.di-choice-chip {
+.direct-intake-modal-card .di-choice-chip,
+[data-theme="dark"] .direct-intake-modal-card .di-choice-chip {
   flex: 1 1 auto;
   padding: 8px 10px;
   border-radius: 9px;
-  border: 1.5px solid #CBD5E1;
-  background: #FFFFFF;
-  color: #334155;
+  border: 1.5px solid #CBD5E1 !important;
+  background: #FFFFFF !important;
+  color: #0F172A !important;
   font-size: 12.5px;
   font-weight: 800;
   cursor: pointer;
   transition: all 0.15s ease;
 }
 
-.di-choice-chip.active {
-  border-color: #1D56E0;
-  background: linear-gradient(135deg, #2E6CF6 0%, #1D56E0 100%);
-  color: #FFFFFF;
+.direct-intake-modal-card .di-choice-chip.active,
+[data-theme="dark"] .direct-intake-modal-card .di-choice-chip.active {
+  border-color: #1D56E0 !important;
+  background: linear-gradient(135deg, #2E6CF6 0%, #1D56E0 100%) !important;
+  color: #FFFFFF !important;
   box-shadow: 0 4px 12px rgba(29, 86, 224, 0.25);
 }
 
 .di-fee-box {
-  background: #EFF6FF;
-  border: 1.5px solid #BFDBFE;
+  background: #EFF6FF !important;
+  border: 1.5px solid #BFDBFE !important;
   border-radius: 14px;
   padding: 12px 14px;
   display: flex;
@@ -19810,28 +20269,29 @@ body {
   justify-content: space-between;
   font-size: 13px;
   font-weight: 800;
-  color: #1E3A8A;
+  color: #1E3A8A !important;
 }
 
 .di-fee-preview {
-  background: #FFFFFF;
-  color: #1D56E0;
-  border: 1.5px solid #93C5FD;
+  background: #FFFFFF !important;
+  color: #1D56E0 !important;
+  border: 1.5px solid #93C5FD !important;
   padding: 3px 10px;
   border-radius: 999px;
   font-size: 14px;
   font-weight: 900;
 }
 
-.di-fee-input {
+.patient-submodal-card.direct-intake-modal-card .di-fee-input,
+[data-theme="dark"] .patient-submodal-card.direct-intake-modal-card .di-fee-input {
   width: 100%;
   box-sizing: border-box;
   height: 40px;
   padding: 0 12px;
   border-radius: 10px;
-  border: 1.5px solid #93C5FD;
-  background: #FFFFFF;
-  color: #0F172A;
+  border: 1.5px solid #93C5FD !important;
+  background: #FFFFFF !important;
+  color: #0F172A !important;
   font-size: 16px;
   font-weight: 800;
 }
@@ -19846,9 +20306,9 @@ body {
   flex: 1;
   height: 44px;
   border-radius: 11px;
-  border: 1.5px solid #CBD5E1;
-  background: #F8FAFC;
-  color: #334155;
+  border: 1.5px solid #CBD5E1 !important;
+  background: #F1F5F9 !important;
+  color: #1E293B !important;
   font-size: 13.5px;
   font-weight: 800;
   cursor: pointer;

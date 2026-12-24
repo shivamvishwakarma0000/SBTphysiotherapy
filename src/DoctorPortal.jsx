@@ -2571,23 +2571,49 @@ export default function DoctorPortal({ onClose, themeProps }) {
     }
   };
 
+  const parseLeadAgeGender = (enquiry, matchedPatient = null) => {
+    const combinedText = `${enquiry?.metaNote || ""} ${enquiry?.concern || ""}`;
+    let parsedAge = String(enquiry?.age || "").replace(/\D/g, "").slice(0, 3);
+    if (!parsedAge) {
+      const m = combinedText.match(/(?:AGE:|Age:\s*)(\d{1,3})/i);
+      if (m && m[1]) parsedAge = m[1];
+    }
+    if (!parsedAge && matchedPatient?.age) {
+      parsedAge = String(matchedPatient.age).replace(/\D/g, "").slice(0, 3);
+    }
+
+    let parsedGender = String(enquiry?.gender || "").trim();
+    if (!parsedGender) {
+      const gm = combinedText.match(/(?:GEN:|Gender:\s*)(Male|Female|Other)/i);
+      if (gm && gm[1]) {
+        parsedGender = gm[1].charAt(0).toUpperCase() + gm[1].slice(1).toLowerCase();
+      }
+    }
+    if (!parsedGender && matchedPatient?.gender) {
+      parsedGender = matchedPatient.gender;
+    }
+    return { age: parsedAge, gender: parsedGender || "Male" };
+  };
+
   const openQuickConvertModal = (enquiry) => {
     const cleanPhone = String(enquiry.phone || "").replace(/\D/g, "").slice(-10);
+    const matchedPt = patients.find(p => String(p.phone || "").replace(/\D/g, "").slice(-10) === cleanPhone);
     const resolvedName = (
       enquiry.name ||
       enquiry.patientName ||
       enquiry.fullName ||
-      patients.find(p => String(p.phone || "").replace(/\D/g, "").slice(-10) === cleanPhone)?.name ||
+      matchedPt?.name ||
       ""
     ).trim();
+    const { age: resolvedAge, gender: resolvedGender } = parseLeadAgeGender(enquiry, matchedPt);
 
     setConvertingLead(enquiry);
     setConvertingLeadForm({
       name: resolvedName,
-      age: enquiry.age || "",
-      gender: enquiry.gender || "Male",
+      age: resolvedAge,
+      gender: resolvedGender,
       phone: cleanPhone || enquiry.phone || "",
-      address: enquiry.address || "Vindhyachal, Mirzapur",
+      address: enquiry.address || matchedPt?.address || "Vindhyachal, Mirzapur",
       reasonForVisit: enquiry.painArea || enquiry.reasonForVisit || "Spine & Back Pain",
       complaint: enquiry.concern || enquiry.duration || "",
       diagnosis: `Clinical Evaluation for ${enquiry.painArea || "Physiotherapy"}`,
@@ -5404,30 +5430,32 @@ _(Saved in patient clinic records)_`;
         {/* ================= 6. ONLINE BOOKINGS & ENQUIRIES ================= */}
         {activeTab === "enquiries" && (
           <div className="enquiries-view">
-            <div className="section-header-row">
+            <div className="section-header-row enquiries-modern-banner">
               {(() => {
                 const activeCount = enquiries.filter(e => e.status !== "Hidden" && e.status !== "Hidden / Spam" && e.status !== "Completed" && !isEnquiryEnrolled(e)).length;
                 return (
-                  <div>
-                    <h2 style={{ color: "#ffffff", fontWeight: "800", fontSize: "20px", margin: 0, textShadow: "0 2px 8px rgba(0,0,0,0.5)" }}>
-                      Website Consultation Leads ({activeCount} Active / {enquiries.length} Total)
-                    </h2>
+                  <div className="enq-banner-copy">
+                    <span className="enq-banner-eyebrow">LIVE PATIENT PIPELINE • GOOGLE SHEET SYNCED</span>
+                    <h2>Website Consultation Leads</h2>
+                    <div className="enq-banner-counts">
+                      <span className="enq-count-pill active">{activeCount} Active</span>
+                      <span className="enq-count-pill total">{enquiries.length} Total</span>
+                    </div>
                   </div>
                 );
               })()}
-              <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap", marginBottom: "14px" }}>
+              <div className="enq-banner-actions">
                 <button
                   type="button"
-                  className={`secondary-btn vindhy-refresh-btn ${isDoctorRefreshing ? "is-syncing" : ""} ${doctorRefreshDone ? "is-refresh-done" : ""}`}
+                  className={`secondary-btn enq-banner-btn vindhy-refresh-btn ${isDoctorRefreshing ? "is-syncing" : ""} ${doctorRefreshDone ? "is-refresh-done" : ""}`}
                   onClick={handleDoctorFullRefresh}
                   disabled={isDoctorRefreshing}
-                  style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}
                 >
                   <RefreshCircleIcon syncing={isDoctorRefreshing} done={doctorRefreshDone} size={15} />
                   <span>{isDoctorRefreshing ? "Syncing..." : doctorRefreshDone ? "Synced!" : "Sync Sheet"}</span>
                 </button>
-                <button className="secondary-btn" onClick={() => handleExportCSV("enquiries")}>
-                  📥 Export Leads (CSV)
+                <button className="secondary-btn enq-banner-btn" onClick={() => handleExportCSV("enquiries")}>
+                  📥 Export CSV
                 </button>
               </div>
             </div>
@@ -5440,7 +5468,7 @@ _(Saved in patient clinic records)_`;
             )}
 
             {/* Segmented Leads Navigation Sub-Tabs */}
-            <div className="enquiry-subtabs-bar" style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "16px", background: "var(--card-bg, #ffffff)", padding: "6px", borderRadius: "14px", border: "1.5px solid #cbd5e1", boxShadow: "0 2px 10px rgba(15, 23, 42, 0.05)" }}>
+            <div className="enquiry-subtabs-bar">
               {(() => {
                 const activeCount = enquiries.filter(e => e.status !== "Hidden" && e.status !== "Hidden / Spam" && e.status !== "Completed" && !isEnquiryEnrolled(e)).length;
                 const convertedCount = enquiries.filter(e => isEnquiryEnrolled(e) || e.status === "Completed").length;
@@ -5450,75 +5478,31 @@ _(Saved in patient clinic records)_`;
                   <>
                     <button
                       type="button"
-                      className={`subtab-btn ${enquirySubTab === "active" ? "active" : ""}`}
+                      className={`subtab-btn enq-subtab-pill ${enquirySubTab === "active" ? "active" : ""}`}
                       onClick={() => setEnquirySubTab("active")}
-                      style={{
-                        padding: "8px 16px",
-                        borderRadius: "10px",
-                        border: "none",
-                        fontWeight: "800",
-                        fontSize: "13px",
-                        cursor: "pointer",
-                        background: enquirySubTab === "active" ? "linear-gradient(135deg, #2E6CF6 0%, #1D56E0 100%)" : "transparent",
-                        color: enquirySubTab === "active" ? "#ffffff" : "var(--text-secondary, #475569)",
-                        transition: "all 0.2s ease"
-                      }}
                     >
-                      📌 Active Leads ({activeCount})
+                      📌 Active ({activeCount})
                     </button>
                     <button
                       type="button"
-                      className={`subtab-btn ${enquirySubTab === "converted" ? "active" : ""}`}
+                      className={`subtab-btn enq-subtab-pill tone-green ${enquirySubTab === "converted" ? "active" : ""}`}
                       onClick={() => setEnquirySubTab("converted")}
-                      style={{
-                        padding: "8px 16px",
-                        borderRadius: "8px",
-                        border: "none",
-                        fontWeight: "700",
-                        fontSize: "13px",
-                        cursor: "pointer",
-                        background: enquirySubTab === "converted" ? "#10b981" : "transparent",
-                        color: enquirySubTab === "converted" ? "#ffffff" : "var(--text-secondary, #475569)",
-                        transition: "all 0.2s ease"
-                      }}
                     >
-                      ✅ Converted / Patients ({convertedCount})
+                      ✅ Converted ({convertedCount})
                     </button>
                     <button
                       type="button"
-                      className={`subtab-btn ${enquirySubTab === "hidden" ? "active" : ""}`}
+                      className={`subtab-btn enq-subtab-pill tone-amber ${enquirySubTab === "hidden" ? "active" : ""}`}
                       onClick={() => setEnquirySubTab("hidden")}
-                      style={{
-                        padding: "8px 16px",
-                        borderRadius: "8px",
-                        border: "none",
-                        fontWeight: "700",
-                        fontSize: "13px",
-                        cursor: "pointer",
-                        background: enquirySubTab === "hidden" ? "#f59e0b" : "transparent",
-                        color: enquirySubTab === "hidden" ? "#ffffff" : "var(--text-secondary, #475569)",
-                        transition: "all 0.2s ease"
-                      }}
                     >
-                      👁️ Hidden / Archived Leads ({hiddenCount})
+                      👁️ Hidden ({hiddenCount})
                     </button>
                     <button
                       type="button"
-                      className={`subtab-btn ${enquirySubTab === "all" ? "active" : ""}`}
+                      className={`subtab-btn enq-subtab-pill tone-slate ${enquirySubTab === "all" ? "active" : ""}`}
                       onClick={() => setEnquirySubTab("all")}
-                      style={{
-                        padding: "8px 16px",
-                        borderRadius: "8px",
-                        border: "none",
-                        fontWeight: "700",
-                        fontSize: "13px",
-                        cursor: "pointer",
-                        background: enquirySubTab === "all" ? "#64748b" : "transparent",
-                        color: enquirySubTab === "all" ? "#ffffff" : "var(--text-secondary, #475569)",
-                        transition: "all 0.2s ease"
-                      }}
                     >
-                      📑 All Leads ({allCount})
+                      📑 All ({allCount})
                     </button>
                   </>
                 );
@@ -5526,23 +5510,18 @@ _(Saved in patient clinic records)_`;
             </div>
 
             {/* Leads Search Bar */}
-            <div style={{ marginBottom: "20px" }}>
+            <div className="enq-search-wrap">
+              <span className="enq-search-icon" aria-hidden="true">🔍</span>
               <input
-                type="text"
-                placeholder="🔍 Search leads by Patient Name, Phone Number, Pain Area, or Symptoms..."
+                type="search"
+                className="enq-search-input"
+                placeholder="Search leads by Patient Name, Phone, Pain Area, or Symptoms..."
                 value={enquirySearchQuery}
                 onChange={(e) => setEnquirySearchQuery(e.target.value)}
-                style={{
-                  width: "100%",
-                  padding: "12px 16px",
-                  borderRadius: "10px",
-                  border: "1.5px solid var(--border-color, #cbd5e1)",
-                  background: "var(--input-bg, #ffffff)",
-                  color: "var(--text-primary, #0f172a)",
-                  fontSize: "14px",
-                  boxSizing: "border-box"
-                }}
               />
+              {enquirySearchQuery && (
+                <button type="button" className="enq-search-clear" onClick={() => setEnquirySearchQuery("")}>✕</button>
+              )}
             </div>
 
             {/* Clean, Separated Cards Grid */}
@@ -5591,7 +5570,7 @@ _(Saved in patient clinic records)_`;
               }
 
               return (
-                <div className="leads-cards-container" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(360px, 1fr))", gap: "18px" }}>
+                <div className="leads-cards-container leads-cards-modern-grid">
                   {filteredLeads.map(e => {
                     const isHidden = e.status === "Hidden" || e.status === "Hidden / Spam";
                     const isConverted = e.status === "Converted";
@@ -5614,39 +5593,32 @@ _(Saved in patient clinic records)_`;
                       matchedExistingPt?.name ||
                       "Patient (Online Lead)"
                     ).trim();
+                    const { age: leadAge, gender: leadGender } = parseLeadAgeGender(e, matchedExistingPt);
+                    const matchedPatient = matchedExistingPt || patients.find(
+                      (p) =>
+                        (e.patientId && p.patientId === e.patientId) ||
+                        (cleanPhone && p.phone && String(p.phone).replace(/\D/g, "").slice(-10) === cleanPhone) ||
+                        (p.name && patientName && p.name.trim().toLowerCase() === patientName.trim().toLowerCase())
+                    );
 
                     return (
                       <div
                         key={e.id}
-                        className="lead-card-premium"
-                        style={{
-                          background: "var(--card-bg, #ffffff)",
-                          border: isApptRejected ? "1.5px solid #fca5a5" : isApptApproved ? "1.5px solid #86efac" : isApptPending ? "2px solid #2E6CF6" : isHidden ? "1.5px solid #f59e0b" : isConverted ? "1.5px solid #10b981" : "1.5px solid var(--border-color, #e2e8f0)",
-                          borderRadius: "16px",
-                          padding: "18px",
-                          boxShadow: "0 4px 16px rgba(0,0,0,0.04)",
-                          display: "flex",
-                          flexDirection: "column",
-                          gap: "14px",
-                          transition: "all 0.2s ease"
-                        }}
+                        className={`lead-card-premium lead-card-modern ${isApptRejected ? "is-rejected" : isApptApproved || isConverted ? "is-approved" : isApptPending ? "is-pending" : isHidden ? "is-hidden" : ""}`}
                       >
                         {/* Top Meta Bar */}
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "6px" }}>
-                          <div style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "12px", color: "var(--text-secondary)", fontWeight: "600" }}>
+                        <div className="lead-card-top-bar">
+                          <div className="lead-date-meta">
                             <span>📅 {cleanDateOnly(e.date)}</span>
                             {e.time && <span>• ⏰ {cleanTimeOnly(e.time) || e.time}</span>}
                           </div>
 
                           <span
+                            className="lead-status-badge"
                             style={{
-                              fontSize: "11px",
-                              fontWeight: "800",
-                              padding: "4px 10px",
-                              borderRadius: "20px",
-                              background: isApptRejected ? "#fee2e2" : isApptApproved ? "#dcfce7" : isApptPending ? "#EFF6FF" : isHidden ? "#fef3c7" : isConverted ? "#dcfce7" : isLinked ? "#f3e8ff" : "#e0f2fe",
-                              color: isApptRejected ? "#b91c1c" : isApptApproved ? "#15803d" : isApptPending ? "#1D56E0" : isHidden ? "#b45309" : isConverted ? "#15803d" : isLinked ? "#7e22ce" : "#0369a1",
-                              border: isApptPending ? "1px solid #93C5FD" : "none"
+                              background: isApptRejected ? "#fee2e2" : isApptApproved ? "#dcfce7" : isApptPending ? "#EFF6FF" : isHidden ? "#fef3c7" : isConverted ? "#dcfce7" : isLinked ? "#f3e8ff" : "#DBEAFE",
+                              color: isApptRejected ? "#991b1b" : isApptApproved ? "#166534" : isApptPending ? "#1E40AF" : isHidden ? "#92400e" : isConverted ? "#166534" : isLinked ? "#6b21a8" : "#1E40AF",
+                              border: isApptPending ? "1px solid #93C5FD" : "1px solid rgba(29, 86, 224, 0.16)"
                             }}
                           >
                             {isApptRejected
@@ -5654,324 +5626,176 @@ _(Saved in patient clinic records)_`;
                               : isApptApproved
                               ? "✅ Approved Appointment"
                               : isApptPending
-                              ? `⏳ ${matchedExistingPt ? `Existing Patient (${matchedExistingPt.patientId})` : "Appointment"} • Pending`
+                              ? `⏳ ${matchedExistingPt ? `Existing (${matchedExistingPt.patientId})` : "Appointment"} • Pending`
                               : isHidden
                               ? "👁️ Hidden"
                               : isConverted
-                              ? "✅ Converted Patient"
+                              ? "✅ Converted"
                               : isLinked
                               ? e.status
                               : "⚡ New Lead"}
                           </span>
                         </div>
 
-                        {/* Patient Name, Age & Contact Header */}
-                        <div style={{ borderBottom: "1px solid var(--border-color, #f1f5f9)", paddingBottom: "12px" }}>
-                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "8px" }}>
-                            <div>
-                              <h3 style={{ margin: 0, fontSize: "17px", fontWeight: "800", color: "var(--text-primary)" }}>
-                                👤 {patientName}
-                              </h3>
-                              <div style={{ fontSize: "13px", color: "var(--text-secondary)", marginTop: "2px", fontWeight: "600" }}>
-                                🎂 Age: {e.age ? <strong>{e.age} Yrs</strong> : <em>Not specified</em>}
-                              </div>
+                        {/* Patient Name, Age, Gender & Contact Header */}
+                        <div className="lead-card-identity">
+                          <div className="lead-identity-left">
+                            <h3>👤 {patientName}</h3>
+                            <div className="lead-age-gender-row">
+                              <span>🎂 {leadAge ? `${leadAge} Yrs` : "Age pending"} • ⚧️ {leadGender}</span>
+                              {cleanPhone && <span>• 📞 +91 {cleanPhone}</span>}
                             </div>
+                          </div>
 
-                            <div style={{ display: "flex", gap: "6px" }}>
-                              <a
-                                href={`tel:${cleanPhone}`}
-                                style={{
-                                  display: "inline-flex",
-                                  alignItems: "center",
-                                  gap: "4px",
-                                  background: "rgba(8, 120, 201, 0.1)",
-                                  color: "#0878C9",
-                                  padding: "6px 10px",
-                                  borderRadius: "6px",
-                                  fontSize: "12px",
-                                  fontWeight: "700",
-                                  textDecoration: "none"
-                                }}
-                              >
-                                📞 Call
-                              </a>
+                          {cleanPhone && (
+                            <div className="lead-quick-contact-row">
+                              <a href={`tel:${cleanPhone}`} className="lead-qc-btn call">📞 Call</a>
                               <a
                                 href={`https://wa.me/91${cleanPhone}?text=${encodeURIComponent(`Hello ${patientName}, thank you for contacting Vindhy Physiotherapy & Rehab Center. Dr. Satyam Vishwakarma is reviewing your consultation booking for ${e.painArea || "Physiotherapy"}.`)}`}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                style={{
-                                  display: "inline-flex",
-                                  alignItems: "center",
-                                  gap: "4px",
-                                  background: "#25D366",
-                                  color: "#ffffff",
-                                  padding: "6px 10px",
-                                  borderRadius: "6px",
-                                  fontSize: "12px",
-                                  fontWeight: "700",
-                                  textDecoration: "none"
-                                }}
+                                className="lead-qc-btn wa"
                               >
                                 💬 WhatsApp
                               </a>
                             </div>
-                          </div>
+                          )}
                         </div>
 
                         {/* Clinical Details */}
-                        <div style={{ display: "flex", flexDirection: "column", gap: "8px", fontSize: "13px" }}>
-                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                            <span style={{ color: "var(--text-secondary)", fontWeight: "600" }}>Pain / Condition:</span>
-                            <span style={{ fontWeight: "700", color: "#0878C9", background: "rgba(8, 120, 201, 0.08)", padding: "2px 8px", borderRadius: "6px" }}>
-                              🩺 {e.painArea || "General Physiotherapy"}
-                            </span>
+                        <div className="lead-clinical-grid">
+                          <div className="lead-clinical-item">
+                            <span className="lci-label">Pain / Condition</span>
+                            <span className="lci-val pill">🩺 {e.painArea || "General Physiotherapy"}</span>
                           </div>
-
-                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                            <span style={{ color: "var(--text-secondary)", fontWeight: "600" }}>Preferred Date:</span>
-                            <span style={{ fontWeight: "600", color: "var(--text-primary)" }}>
-                              📅 {cleanDateOnly(e.appointmentDate) || "Flexible"}
-                            </span>
+                          <div className="lead-clinical-item">
+                            <span className="lci-label">Preferred Date</span>
+                            <span className="lci-val">📅 {cleanDateOnly(e.appointmentDate) || "Flexible"}</span>
                           </div>
-
-                          {e.duration && (
-                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                              <span style={{ color: "var(--text-secondary)", fontWeight: "600" }}>Duration:</span>
-                              <span style={{ fontWeight: "600", color: "var(--text-primary)" }}>
-                                ⏱️ {e.duration}
-                              </span>
-                            </div>
-                          )}
-
                           {e.concern && (
-                            <div style={{ background: "var(--bg-subtle, #f8fafc)", padding: "8px 10px", borderRadius: "8px", fontSize: "12.5px", color: "var(--text-secondary)", fontStyle: "italic", borderLeft: "3px solid #0878C9", marginTop: "4px" }}>
-                              "{e.concern}"
-                            </div>
+                            <div className="lead-concern-quote">"{e.concern}"</div>
                           )}
                         </div>
 
-                        {/* Action Buttons Toolbar */}
-                        <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginTop: "auto", paddingTop: "10px", borderTop: "1px solid var(--border-color, #f1f5f9)" }}>
-                          {(isApptPending || isExistingAppt) && !isApptApproved && !isApptRejected && (
-                            <div style={{ width: "100%", display: "flex", gap: "6px", marginBottom: "4px", flexWrap: "wrap" }}>
-                              <button
-                                type="button"
-                                onClick={() => openTimingApprovalModal({ ...e, name: patientName, phone: cleanPhone, patientId: matchedExistingPt?.patientId || e.patientId || e.linkedPatientId })}
-                                style={{
-                                  flex: 1,
-                                  background: "linear-gradient(135deg, #16a34a, #15803d)",
-                                  color: "#ffffff",
-                                  border: "none",
-                                  borderRadius: "8px",
-                                  padding: "8px 10px",
-                                  fontSize: "12.5px",
-                                  fontWeight: "800",
-                                  cursor: "pointer",
-                                  boxShadow: "0 2px 6px rgba(22, 163, 74, 0.25)",
-                                  minWidth: "120px"
-                                }}
-                              >
-                                ✅ Approve
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => openRejectAppointmentModal({ ...e, name: patientName, phone: cleanPhone, patientId: matchedExistingPt?.patientId || e.patientId || e.linkedPatientId })}
-                                style={{
-                                  flex: 1,
-                                  background: "#ef4444",
-                                  color: "#ffffff",
-                                  border: "none",
-                                  borderRadius: "8px",
-                                  padding: "8px 10px",
-                                  fontSize: "12.5px",
-                                  fontWeight: "800",
-                                  cursor: "pointer",
-                                  minWidth: "100px"
-                                }}
-                              >
-                                ❌ Reject
-                              </button>
-                            </div>
-                          )}
-
-                          {(isApptApproved || isApptRejected) && (
-                            <div style={{ width: "100%", display: "flex", flexDirection: "column", gap: "6px", marginBottom: "4px" }}>
-                              {isApptRejected && e.rejectionReason && (
-                                <div style={{ background: "#fef2f2", border: "1px solid #fecaca", color: "#991b1b", fontSize: "12px", fontWeight: "700", borderRadius: "8px", padding: "6px 10px" }}>
-                                  📝 Reason: {e.rejectionReason}
-                                </div>
-                              )}
-                              <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
-                                {cleanPhone && (
-                                  <a
-                                    href={getAppointmentWhatsAppUrl({ ...e, name: patientName, phone: cleanPhone }, isApptRejected ? "rejected" : "approved")}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="appt-inform-wa-btn"
-                                    style={{
-                                      flex: 1,
-                                      display: "inline-flex",
-                                      alignItems: "center",
-                                      justifyContent: "center",
-                                      gap: "6px",
-                                      background: "#16a34a",
-                                      color: "#ffffff",
-                                      borderRadius: "8px",
-                                      padding: "8px 12px",
-                                      fontSize: "12.5px",
-                                      fontWeight: "800",
-                                      textDecoration: "none",
-                                      boxShadow: "0 3px 10px rgba(22, 163, 74, 0.28)"
-                                    }}
-                                  >
-                                    💬 Inform on WhatsApp ({isApptRejected ? "Why Rejected" : "Approved"})
-                                  </a>
-                                )}
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setEnquiries(prev => prev.map(item => item.id === e.id ? { ...item, status: "Completed" } : item));
-                                    setLeadActionToast(`✓ Appointment for ${patientName} moved to Completed archive.`);
-                                    setTimeout(() => setLeadActionToast(""), 3500);
-                                    api.updateEnquiryStatus(e.id, "Completed");
-                                  }}
-                                  style={{
-                                    background: "#EFF6FF",
-                                    color: "#1D56E0",
-                                    border: "1px solid #BFDBFE",
-                                    borderRadius: "8px",
-                                    padding: "8px 10px",
-                                    fontSize: "12px",
-                                    fontWeight: "800",
-                                    cursor: "pointer"
-                                  }}
-                                >
-                                  ✓ Done
-                                </button>
-                              </div>
-                            </div>
-                          )}
-                          {(() => {
-                            const matchedPatient = matchedExistingPt || patients.find(
-                              (p) =>
-                                (e.patientId && p.patientId === e.patientId) ||
-                                (cleanPhone && p.phone && String(p.phone).replace(/\D/g, "").slice(-10) === cleanPhone) ||
-                                (p.name && patientName && p.name.trim().toLowerCase() === patientName.trim().toLowerCase())
-                            );
-                            if (matchedPatient) {
-                              const nextVNum = (matchedPatient.totalVisits || 0) + 1;
-                              return (
-                                <button
-                                  type="button"
-                                  onClick={() => openQuickDailyVisitModal(matchedPatient)}
-                                  style={{
-                                    flex: "1 1 auto",
-                                    padding: "8px 12px",
-                                    borderRadius: "8px",
-                                    border: "none",
-                                    background: "linear-gradient(135deg, #2E6CF6, #1D56E0)",
-                                    color: "#ffffff",
-                                    fontWeight: "800",
-                                    fontSize: "12.5px",
-                                    cursor: "pointer",
-                                    display: "inline-flex",
-                                    alignItems: "center",
-                                    justifyContent: "center",
-                                    gap: "5px",
-                                    boxShadow: "0 2px 8px rgba(29, 86, 224, 0.25)"
-                                  }}
-                                  title={`Log session for enrolled patient ${matchedPatient.name}`}
-                                >
-                                  🩺 Record Visit (Visit #{nextVNum})
-                                </button>
-                              );
-                            }
-                            return null;
-                          })()}
-
-                          {!isConverted && !isExistingAppt && !matchedExistingPt && (
+                        {/* Pending / Approved / Rejected Banner Toolbar if applicable */}
+                        {(isApptPending || isExistingAppt) && !isApptApproved && !isApptRejected && (
+                          <div className="lead-approval-row">
                             <button
                               type="button"
+                              className="lead-grid-btn btn-approve"
+                              onClick={() => openTimingApprovalModal({ ...e, name: patientName, phone: cleanPhone, patientId: matchedExistingPt?.patientId || e.patientId || e.linkedPatientId })}
+                            >
+                              ✅ Approve
+                            </button>
+                            <button
+                              type="button"
+                              className="lead-grid-btn btn-reject"
+                              onClick={() => openRejectAppointmentModal({ ...e, name: patientName, phone: cleanPhone, patientId: matchedExistingPt?.patientId || e.patientId || e.linkedPatientId })}
+                            >
+                              ❌ Reject
+                            </button>
+                          </div>
+                        )}
+
+                        {(isApptApproved || isApptRejected) && (
+                          <div className="lead-informed-box">
+                            {isApptRejected && e.rejectionReason && (
+                              <div className="lead-rejection-reason">📝 Reason: {e.rejectionReason}</div>
+                            )}
+                            <div className="lead-approval-row">
+                              {cleanPhone && (
+                                <a
+                                  href={getAppointmentWhatsAppUrl({ ...e, name: patientName, phone: cleanPhone }, isApptRejected ? "rejected" : "approved")}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="appt-inform-wa-btn lead-grid-btn btn-wa-inform"
+                                >
+                                  💬 Inform WhatsApp
+                                </a>
+                              )}
+                              <button
+                                type="button"
+                                className="lead-grid-btn btn-done"
+                                onClick={() => {
+                                  setEnquiries(prev => prev.map(item => item.id === e.id ? { ...item, status: "Completed" } : item));
+                                  setLeadActionToast(`✓ Appointment for ${patientName} moved to Completed archive.`);
+                                  setTimeout(() => setLeadActionToast(""), 3500);
+                                  api.updateEnquiryStatus(e.id, "Completed");
+                                }}
+                              >
+                                ✓ Done
+                              </button>
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Clean 2x2 Action Buttons Grid (All 4 buttons visible & matched in height) */}
+                        <div className="lead-actions-grid-2x2">
+                          {matchedPatient ? (
+                            <button
+                              type="button"
+                              className="lead-grid-btn btn-primary-intake"
+                              onClick={() => openQuickDailyVisitModal(matchedPatient)}
+                              title={`Log session for enrolled patient ${matchedPatient.name}`}
+                            >
+                              🩺 Visit #{(matchedPatient.totalVisits || 0) + 1}
+                            </button>
+                          ) : !isConverted ? (
+                            <button
+                              type="button"
+                              className="lead-grid-btn btn-primary-intake"
                               onClick={() => openQuickConvertModal(e)}
-                              style={{
-                                flex: "1 1 auto",
-                                padding: "9px 13px",
-                                borderRadius: "10px",
-                                border: "none",
-                                background: "linear-gradient(135deg, #2E6CF6 0%, #1D56E0 100%)",
-                                color: "#ffffff",
-                                fontWeight: "800",
-                                fontSize: "12.5px",
-                                cursor: "pointer",
-                                display: "inline-flex",
-                                alignItems: "center",
-                                justifyContent: "center",
-                                gap: "5px",
-                                boxShadow: "0 4px 12px rgba(29, 86, 224, 0.28)"
-                              }}
                             >
                               📥 Direct Intake
                             </button>
-                          )}
-
-                          {!isConverted && !isLinked && (
+                          ) : (
                             <button
                               type="button"
+                              className="lead-grid-btn btn-converted-ok"
+                              disabled
+                            >
+                              ✅ Enrolled
+                            </button>
+                          )}
+
+                          {!isConverted && !isLinked ? (
+                            <button
+                              type="button"
+                              className="lead-grid-btn btn-link-pt"
                               onClick={() => {
                                 if (patients.length === 0) fetchPatients();
                                 setLinkingEnquiry(e);
                                 setLinkSearchQuery("");
                               }}
-                              style={{
-                                padding: "8px 10px",
-                                borderRadius: "8px",
-                                border: "1px solid #c084fc",
-                                background: "rgba(192, 132, 252, 0.1)",
-                                color: "#9333ea",
-                                fontWeight: "700",
-                                fontSize: "12px",
-                                cursor: "pointer"
-                              }}
                               title="Link to an existing registered patient record"
                             >
-                              🔗 Link
+                              🔗 Link Patient
                             </button>
+                          ) : (
+                            <a
+                              href={`https://wa.me/91${cleanPhone}?text=${encodeURIComponent(`Hello ${patientName}, reminder from Vindhy Physiotherapy & Rehab Center.`)}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="lead-grid-btn btn-wa-inform"
+                            >
+                              💬 Message
+                            </a>
                           )}
 
-                          {/* Hide / Unhide Button */}
                           <button
                             type="button"
+                            className={`lead-grid-btn ${isHidden ? "btn-unhide" : "btn-hide"}`}
                             onClick={() => isHidden ? handleUnhideEnquiry(e) : handleHideEnquiry(e)}
-                            style={{
-                              padding: "8px 10px",
-                              borderRadius: "8px",
-                              border: isHidden ? "1px solid #10b981" : "1px solid #f59e0b",
-                              background: isHidden ? "rgba(16, 185, 129, 0.1)" : "rgba(245, 158, 11, 0.1)",
-                              color: isHidden ? "#10b981" : "#d97706",
-                              fontWeight: "700",
-                              fontSize: "12px",
-                              cursor: "pointer"
-                            }}
                             title={isHidden ? "Restore to Active Leads" : "Hide this lead into separate Hidden section"}
                           >
                             {isHidden ? "↩️ Unhide" : "👁️ Hide"}
                           </button>
 
-                          {/* Permanent Delete Button */}
                           <button
                             type="button"
+                            className="lead-grid-btn btn-delete"
                             onClick={() => handleDeleteEnquiry(e)}
-                            style={{
-                              padding: "8px 10px",
-                              borderRadius: "8px",
-                              border: "1px solid #ef4444",
-                              background: "rgba(239, 68, 68, 0.1)",
-                              color: "#ef4444",
-                              fontWeight: "700",
-                              fontSize: "12px",
-                              cursor: "pointer"
-                            }}
-                            title="Permanently delete lead so it never shows again"
+                            title="Permanently delete lead from Google Sheet & all devices"
                           >
                             ✕ Delete
                           </button>
@@ -6024,16 +5848,19 @@ _(Saved in patient clinic records)_`;
 
                     <div className="di-two-col">
                       <label className="di-field-label">
-                        <span>Age (Years) *</span>
+                        <span className="di-label-row">
+                          <span>Age (Years)</span>
+                          {convertingLeadForm.age && (
+                            <span className="di-prefill-pill">✓ Prefilled</span>
+                          )}
+                        </span>
                         <input
                           type="number"
-                          required
                           min="1"
                           max="120"
                           placeholder="e.g. 35"
                           value={convertingLeadForm.age}
                           onChange={(e) => setConvertingLeadForm({ ...convertingLeadForm, age: e.target.value })}
-                          autoFocus={!convertingLeadForm.age}
                         />
                       </label>
 

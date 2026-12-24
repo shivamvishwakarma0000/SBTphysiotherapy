@@ -886,6 +886,11 @@ function handlePublicEnquiry(ss, data) {
   var today = Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd");
   var timeNow = Utilities.formatDate(new Date(), "Asia/Kolkata", "hh:mm a");
 
+  var metaNoteVal = data.rejectionReason || data.confirmedTime || "";
+  if (!metaNoteVal && (data.age || data.gender)) {
+    metaNoteVal = "AGE:" + String(data.age || "").trim() + "|GEN:" + String(data.gender || "").trim();
+  }
+
   var rowVals = [
     newId,
     data.date || today,
@@ -898,7 +903,7 @@ function handlePublicEnquiry(ss, data) {
     data.concern || data.message || "",
     data.status || "NEW",
     data.linkedPatientId || data.patientId || "",
-    data.rejectionReason || data.confirmedTime || "",
+    metaNoteVal,
     data.createdAt || new Date().toISOString(),
     new Date().toISOString()
   ];
@@ -1716,11 +1721,19 @@ function collectSheetSnapshotData_(ss) {
     eData.forEach(function(r) {
       if (r[0]) {
         var metaStr = (eCols >= 12 && r[11]) ? String(r[11]) : "";
+        var concernStr = String(r[8] || "");
         var linkedPid = (eCols >= 11 && r[10]) ? String(r[10]).trim() : "";
         var rejReason = "";
         if (metaStr.indexOf("REASON:") === 0) {
           rejReason = metaStr.slice(7).trim();
         }
+        var parsedAge = "";
+        var parsedGender = "";
+        var ageMatch = (metaStr + " " + concernStr).match(/(?:AGE:|Age:\s*)(\d{1,3})/i);
+        if (ageMatch && ageMatch[1]) parsedAge = String(ageMatch[1]).trim();
+        var genMatch = (metaStr + " " + concernStr).match(/(?:GEN:|Gender:\s*)(Male|Female|Other)/i);
+        if (genMatch && genMatch[1]) parsedGender = String(genMatch[1]).trim();
+
         var enqObj = {
           id: String(r[0]),
           date: String(r[1]),
@@ -1730,9 +1743,11 @@ function collectSheetSnapshotData_(ss) {
           painArea: String(r[5]),
           duration: String(r[6]),
           appointmentDate: String(r[7]),
-          concern: String(r[8]),
+          concern: concernStr,
           status: String(r[9]) || "NEW"
         };
+        if (parsedAge) enqObj.age = parsedAge;
+        if (parsedGender) enqObj.gender = parsedGender;
         if (linkedPid) {
           enqObj.linkedPatientId = linkedPid;
           enqObj.patientId = linkedPid;

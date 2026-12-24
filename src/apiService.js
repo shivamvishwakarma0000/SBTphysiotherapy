@@ -814,14 +814,18 @@ function purgeRemovedDuplicatePatientsFromCloud(removedDuplicateIds = [], canoni
 export async function fastCloudSync() {
   if (getWebhookUrl()) {
     try {
-      const sheetRes = await restoreFromGoogleSheets();
+      const [sheetRes] = await Promise.all([
+        restoreFromGoogleSheets(),
+        syncPublicReviewsFromCloud().catch(() => [])
+      ]);
       if (sheetRes && sheetRes.ok) {
         return {
           ok: true,
           source: "google_sheets",
           patients: getLocal(KEYS.PATIENTS, []),
           visits: getLocal(KEYS.VISITS, []),
-          enquiries: getLocal(KEYS.ENQUIRIES, [])
+          enquiries: getLocal(KEYS.ENQUIRIES, []),
+          reviews: getPublicReviewsLocal()
         };
       }
     } catch (err) {
@@ -957,15 +961,17 @@ export async function syncToGoogleSheets(action, data) {
         return { ok: true };
       }
     } catch (_) {
-      // Fallback to no-cors if redirect/CORS throws on restricted browsers
-      fetch(webhookUrl, {
-        method: "POST",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: payload,
-        mode: "no-cors",
-        keepalive: true
-      }).catch(() => {});
-      return { ok: true };
+      // Fallback to no-cors if redirect/CORS throws on restricted browsers — await completion cleanly
+      try {
+        await fetch(webhookUrl, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: payload,
+          mode: "no-cors",
+          keepalive: true
+        });
+      } catch (_) {}
+      return { ok: true, noCorsFallback: true };
     }
   } catch (err) {
     console.warn("Google Sheets push error:", err);
@@ -2610,6 +2616,7 @@ export const api = {
     const patientName = (payload.name || payload.patientName || payload.fullName || "").trim() || "Direct Consultation Lead";
     const cleanPhone = String(payload.phone || "").replace(/\D/g, "").slice(-10);
     const cleanAge = String(payload.age || "").trim();
+    const cleanGender = String(payload.gender || "Male").trim() || "Male";
 
     const newEnquiry = {
       id: `ENQ-${Date.now().toString().slice(-6)}`,
@@ -2618,9 +2625,10 @@ export const api = {
       name: patientName,
       patientName: patientName,
       age: cleanAge,
+      gender: cleanGender,
       phone: cleanPhone,
       painArea: payload.painArea || "General Consultation",
-      duration: payload.duration || "Recent",
+      duration: payload.duration || "",
       appointmentDate: payload.appointmentDate || todayStr,
       concern: payload.concern || "",
       status: "New"
@@ -2634,6 +2642,7 @@ export const api = {
         body: JSON.stringify({
           name: patientName,
           age: cleanAge,
+          gender: cleanGender,
           phone: cleanPhone,
           painArea: newEnquiry.painArea,
           duration: newEnquiry.duration,
@@ -3797,18 +3806,39 @@ export async function syncPublicReviewsFromCloud() {
   try {
     const sep = webhookUrl.includes("?") ? "&" : "?";
     const controller = new AbortController();
-    const tId = setTimeout(() => controller.abort(), 7500);
+    const tId = setTimeout(() => controller.abort(), 11000);
     const res = await fetch(`${webhookUrl}${sep}action=get_reviews&_t=${Date.now()}`, {
       method: "GET",
+      cache: "no-store",
       signal: controller.signal
     });
     clearTimeout(tId);
     const json = await res.json().catch(() => null);
     const cloudList = Array.isArray(json?.reviews) ? json.reviews : (Array.isArray(json?.data?.reviews) ? json.data.reviews : null);
     if (json && (json.ok || json.success) && Array.isArray(cloudList)) {
+      const cloudKeys = new Set();
+      cloudList.forEach((rev) => {
+        if (!rev || !rev.name) return;
+        const k = String(rev.contactKey || rev.deviceKey || rev.id || `${rev.name}-${rev.rating}`).toLowerCase();
+        cloudKeys.add(k);
+      });
+
+      // Retry any genuinely unsynced local review up to Google Sheets once so it appears on every other device too
+      const pendingUnsynced = local.filter((r) => {
+        if (!r || !r._pendingCloudSync || !r.name) return false;
+        const k = String(r.contactKey || r.deviceKey || r.id || `${r.name}-${r.rating}`).toLowerCase();
+        return !cloudKeys.has(k);
+      });
+      for (const pend of pendingUnsynced) {
+        const ageMs = Date.now() - new Date(pend.createdAt || 0).getTime();
+        if (Number.isFinite(ageMs) && ageMs < 24 * 60 * 60 * 1000) {
+          syncToGoogleSheets("submit_review", pend).catch(() => {});
+        }
+      }
+
       const mergedMap = new Map();
-      // Authoritative cloud list first, plus any pending local review not yet mirrored on server
-      [...cloudList, ...local.filter(r => r && r._pendingCloudSync)].forEach((rev) => {
+      // Authoritative Google Sheet list first so every device reflects identical Sheet reviews
+      cloudList.forEach((rev) => {
         if (!rev || !rev.name) return;
         const k = String(rev.contactKey || rev.deviceKey || rev.id || `${rev.name}-${rev.rating}`).toLowerCase();
         if (!mergedMap.has(k)) {
@@ -3817,10 +3847,17 @@ export async function syncPublicReviewsFromCloud() {
           mergedMap.set(k, cleanRev);
         }
       });
-      const merged = Array.from(mergedMap.values());
+      pendingUnsynced.forEach((rev) => {
+        const k = String(rev.contactKey || rev.deviceKey || rev.id || `${rev.name}-${rev.rating}`).toLowerCase();
+        if (!mergedMap.has(k)) mergedMap.set(k, rev);
+      });
+
+      const merged = Array.from(mergedMap.values()).sort(
+        (a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
+      );
       setLocal(KEYS.PUBLIC_REVIEWS, merged);
 
-      // Reconcile device lock from cloud so same Chrome/browser stays locked to 1 review even across reloads
+      // Reconcile device lock from cloud so same Chrome/browser stays locked to 1 review across reloads
       try {
         const myDev = getReviewDeviceKey().toLowerCase();
         const myMatch = merged.find(
@@ -3839,9 +3876,15 @@ export async function syncPublicReviewsFromCloud() {
               submittedAt: myMatch.createdAt || new Date().toISOString()
             })
           );
+        } else if (merged.length === 0) {
+          // If doctor cleared Sheet reviews, allow re-review cleanly
+          localStorage.removeItem(KEYS.REVIEW_DEVICE_LOCK);
         }
       } catch (_) {}
 
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("vindhy-reviews-updated", { detail: merged }));
+      }
       return merged;
     }
   } catch (_) {}
@@ -3973,6 +4016,14 @@ export async function submitPublicReview({ name, contact, email, condition, quot
       })
     );
   } catch (_) {}
+
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("vindhy-reviews-updated", { detail: nextList }));
+    // Verify with Google Sheets shortly after submit so cloud sheet row confirms cleanly
+    setTimeout(() => {
+      syncPublicReviewsFromCloud().catch(() => {});
+    }, 900);
+  }
 
   return { ok: true, review: newReview, reviews: nextList };
 }

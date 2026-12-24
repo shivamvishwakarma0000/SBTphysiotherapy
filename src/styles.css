@@ -16274,6 +16274,10 @@ body {
   gap: 8px;
 }
 
+.hdc-mini-fields-grid .hdc-pain-full-select {
+  grid-column: 1 / -1;
+}
+
 .hdc-mini-fields-grid input,
 .hdc-mini-fields-grid select {
   width: 100%;
@@ -16523,9 +16527,15 @@ body {
 }
 
 @media (max-width: 768px) {
-  .hdc-mini-fields-grid,
   .bm-contact-row {
     grid-template-columns: 1fr;
+  }
+  .hdc-mini-fields-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .hdc-mini-fields-grid input[type="text"],
+  .hdc-mini-fields-grid input[type="tel"] {
+    grid-column: 1 / -1;
   }
   .hdc-mini-fields-grid input,
   .hdc-mini-fields-grid select {

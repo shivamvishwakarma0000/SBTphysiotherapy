@@ -236,6 +236,7 @@ function Header({ onOpenDoctorPortal, onOpenPatientPortal, onOpenExercisePortal,
       }
       await fastCloudSync().catch(() => {});
       window.dispatchEvent(new CustomEvent("patient-records-updated"));
+      window.dispatchEvent(new CustomEvent("vindhy-reviews-updated"));
       setQuickSyncState("done");
       setTimeout(() => setQuickSyncState("idle"), 1600);
     } catch (e) {
@@ -986,7 +987,7 @@ function CareProcess() {
 function ClinicBookingSection() {
   const clinicDays = useMemo(() => getUpcomingClinicDays(6), []);
   const heroSlots = ["10:00 AM", "12:00 PM", "05:00 PM", "06:30 PM", "07:30 PM"];
-  const durations = ["Less than 1 Week", "1 to 2 Weeks", "1 to 3 Months", "Chronic (3+ Months)"];
+  const genderOptions = ["Male", "Female", "Other"];
   const painOptions = [
     "Spine & Back Pain (Sciatica / Slip Disc)",
     "Neck & Cervical Spondylosis",
@@ -1004,8 +1005,9 @@ function ClinicBookingSection() {
   const [quickBookForm, setQuickBookForm] = useState({
     name: "",
     phone: "",
-    painArea: painOptions[0],
-    duration: "1 to 2 Weeks"
+    age: "",
+    gender: "Male",
+    painArea: painOptions[0]
   });
   const [submittedBooking, setSubmittedBooking] = useState(() => {
     try {
@@ -1080,6 +1082,8 @@ function ClinicBookingSection() {
     e.preventDefault();
     const cleanName = quickBookForm.name.trim();
     const cleanPhone = quickBookForm.phone.replace(/\D/g, "").slice(-10);
+    const cleanAge = String(quickBookForm.age || "").replace(/\D/g, "").slice(0, 3);
+    const cleanGender = quickBookForm.gender || "Male";
     if (cleanName.length < 2 || !/^[6-9]\d{9}$/.test(cleanPhone)) {
       setQuickStatus("invalid");
       return;
@@ -1088,12 +1092,13 @@ function ClinicBookingSection() {
     const payload = {
       name: cleanName,
       patientName: cleanName,
-      age: "",
+      age: cleanAge,
+      gender: cleanGender,
       painArea: quickBookForm.painArea,
-      duration: quickBookForm.duration,
+      duration: "",
       appointmentDate: selectedHeroDay,
       phone: cleanPhone,
-      concern: `Slot: ${selectedHeroSlot} • Duration: ${quickBookForm.duration}`
+      concern: `Slot: ${selectedHeroSlot}${cleanAge ? ` • Age: ${cleanAge}` : ""} • Gender: ${cleanGender}`
     };
     try {
       await api.createEnquiry(payload);
@@ -1101,7 +1106,7 @@ function ClinicBookingSection() {
       try { localStorage.setItem("vindhy_active_booking", JSON.stringify(record)); } catch {}
       setSubmittedBooking(record);
       setQuickStatus("success");
-      setQuickBookForm({ name: "", phone: "", painArea: painOptions[0], duration: "1 to 2 Weeks" });
+      setQuickBookForm({ name: "", phone: "", age: "", gender: "Male", painArea: painOptions[0] });
     } catch {
       setQuickStatus("error");
     }
@@ -1160,12 +1165,12 @@ function ClinicBookingSection() {
                   <span>Consultation Request Submitted!</span>
                 </div>
                 <p className="hdc-success-meta">
-                  <strong>{submittedBooking.name}</strong> • {submittedBooking.appointmentDate} ({submittedBooking.slot})<br />
-                  {submittedBooking.painArea} • {submittedBooking.duration}
+                  <strong>{submittedBooking.name}</strong>{submittedBooking.age ? ` (${submittedBooking.age} Yrs, ${submittedBooking.gender || "Male"})` : ` (${submittedBooking.gender || "Male"})`} • {submittedBooking.appointmentDate} ({submittedBooking.slot})<br />
+                  {submittedBooking.painArea}
                 </p>
                 {!submittedBooking.waSent ? (
                   <a
-                    href={`https://api.whatsapp.com/send?phone=91${phoneWhatsApp}&text=${encodeURIComponent(`Hello Dr. Satyam Vishwakarma, reminder for my consultation booking:\n\n👤 Name: ${submittedBooking.name}\n📞 Phone: +91 ${submittedBooking.phone}\n📅 Date: ${submittedBooking.appointmentDate}\n⏰ Time: ${submittedBooking.slot}\n🩺 Pain Area: ${submittedBooking.painArea}\n⏱️ How Long: ${submittedBooking.duration}`)}`}
+                    href={`https://api.whatsapp.com/send?phone=91${phoneWhatsApp}&text=${encodeURIComponent(`Hello Dr. Satyam Vishwakarma, reminder for my consultation booking:\n\n👤 Name: ${submittedBooking.name}\n${submittedBooking.age ? `🎂 Age: ${submittedBooking.age} Yrs\n` : ""}⚧️ Gender: ${submittedBooking.gender || "Male"}\n📞 Phone: +91 ${submittedBooking.phone}\n📅 Date: ${submittedBooking.appointmentDate}\n⏰ Time: ${submittedBooking.slot}\n🩺 Pain Area: ${submittedBooking.painArea}`)}`}
                     target="_blank"
                     rel="noreferrer"
                     className="hdc-wa-remind-btn"
@@ -1232,22 +1237,33 @@ function ClinicBookingSection() {
                     value={quickBookForm.phone}
                     onChange={(e) => { setQuickStatus("idle"); setQuickBookForm({ ...quickBookForm, phone: e.target.value }); }}
                   />
+                  <input
+                    type="number"
+                    min="1"
+                    max="120"
+                    inputMode="numeric"
+                    placeholder="Age (Years)"
+                    aria-label="Patient Age in Years"
+                    value={quickBookForm.age}
+                    onChange={(e) => { setQuickStatus("idle"); setQuickBookForm({ ...quickBookForm, age: e.target.value }); }}
+                  />
                   <select
+                    value={quickBookForm.gender}
+                    onChange={(e) => setQuickBookForm({ ...quickBookForm, gender: e.target.value })}
+                    aria-label="Select Gender"
+                  >
+                    {genderOptions.map((g) => (
+                      <option key={g} value={g}>{g}</option>
+                    ))}
+                  </select>
+                  <select
+                    className="hdc-pain-full-select"
                     value={quickBookForm.painArea}
                     onChange={(e) => setQuickBookForm({ ...quickBookForm, painArea: e.target.value })}
                     aria-label="Select Pain Area"
                   >
                     {painOptions.map((opt) => (
                       <option key={opt} value={opt}>{opt}</option>
-                    ))}
-                  </select>
-                  <select
-                    value={quickBookForm.duration}
-                    onChange={(e) => setQuickBookForm({ ...quickBookForm, duration: e.target.value })}
-                    aria-label="How long have you had this pain"
-                  >
-                    {durations.map((dur) => (
-                      <option key={dur} value={dur}>Duration: {dur}</option>
                     ))}
                   </select>
                 </div>
@@ -2458,12 +2474,46 @@ function Testimonials() {
 
   useEffect(() => {
     let active = true;
-    syncPublicReviewsFromCloud().then((list) => {
-      if (active && Array.isArray(list)) {
-        setFeedback(list);
+    const pullLatestReviews = () => {
+      syncPublicReviewsFromCloud().then((list) => {
+        if (active && Array.isArray(list)) {
+          setFeedback(list);
+          setDeviceLock(getReviewDeviceLock());
+        }
+      }).catch(() => {});
+    };
+
+    const onUpdated = (e) => {
+      if (!active) return;
+      if (Array.isArray(e?.detail)) {
+        setFeedback(e.detail);
+        setDeviceLock(getReviewDeviceLock());
+      } else {
+        pullLatestReviews();
       }
-    }).catch(() => {});
-    return () => { active = false; };
+    };
+
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") pullLatestReviews();
+    };
+
+    pullLatestReviews();
+    window.addEventListener("vindhy-reviews-updated", onUpdated);
+    window.addEventListener("patient-records-updated", pullLatestReviews);
+    window.addEventListener("focus", pullLatestReviews);
+    document.addEventListener("visibilitychange", onVisibility);
+    const pollId = setInterval(() => {
+      if (document.visibilityState === "visible") pullLatestReviews();
+    }, 25000);
+
+    return () => {
+      active = false;
+      clearInterval(pollId);
+      window.removeEventListener("vindhy-reviews-updated", onUpdated);
+      window.removeEventListener("patient-records-updated", pullLatestReviews);
+      window.removeEventListener("focus", pullLatestReviews);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, []);
 
   useEffect(() => {

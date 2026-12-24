@@ -464,88 +464,193 @@ function DoctorVisitingCard() {
     "Cervical & Neck Pain",
     "Frozen Shoulder",
     "Knee Pain & Arthritis",
-    "Paralysis & Stroke Rehab",
-    "Cupping / Hijama",
+    "Paralysis & Stroke",
+    "Cupping (Hijama)",
     "CP (Child) Therapy",
     "Post-Surgical Rehab",
     "Sports Injuries"
   ];
 
+  // Generate a vertical (portrait 900x1400) visiting card image with ALL essential info (no extra text needed)
   const generateCardPngBlob = () =>
     new Promise((resolve) => {
+      const W = 900;
+      const H = 1400;
       const canvas = document.createElement("canvas");
-      canvas.width = 1200;
-      canvas.height = 700;
+      canvas.width = W;
+      canvas.height = H;
       const ctx = canvas.getContext("2d");
 
-      // Clean Navy-Royal Visiting Card Canvas Background
-      const bg = ctx.createLinearGradient(0, 0, 1200, 700);
-      bg.addColorStop(0, "#1E3A5F");
-      bg.addColorStop(0.55, "#1E40AF");
-      bg.addColorStop(1, "#2563EB");
+      // Rich Royal Slate-Indigo outer frame
+      const bg = ctx.createLinearGradient(0, 0, W, H);
+      bg.addColorStop(0, "#0F2544");
+      bg.addColorStop(0.5, "#1E3A5F");
+      bg.addColorStop(1, "#1D4ED8");
       ctx.fillStyle = bg;
-      ctx.fillRect(0, 0, 1200, 700);
+      ctx.fillRect(0, 0, W, H);
 
-      // Clean white inner panel
+      // Decorative subtle rings on outer backdrop
+      ctx.strokeStyle = "rgba(147, 197, 253, 0.14)";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(820, 120, 180, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(80, 1280, 200, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Main crisp ivory-white vertical card container
       ctx.fillStyle = "#FFFFFF";
       ctx.beginPath();
-      ctx.roundRect(36, 36, 1128, 628, 30);
+      ctx.roundRect(34, 34, W - 68, H - 68, 36);
       ctx.fill();
 
-      // Top dark slate header bar inside card
-      const topGrad = ctx.createLinearGradient(36, 36, 1164, 150);
+      // Top Header Banner inside card
+      const topGrad = ctx.createLinearGradient(34, 34, W - 34, 210);
       topGrad.addColorStop(0, "#1E3A5F");
       topGrad.addColorStop(1, "#2563EB");
       ctx.fillStyle = topGrad;
       ctx.beginPath();
-      ctx.roundRect(36, 36, 1128, 128, [30, 30, 0, 0]);
+      ctx.roundRect(34, 34, W - 68, 174, [36, 36, 0, 0]);
+      ctx.fill();
+
+      // Gold luxury accent line under header
+      const goldLine = ctx.createLinearGradient(34, 208, W - 34, 208);
+      goldLine.addColorStop(0, "#F59E0B");
+      goldLine.addColorStop(0.5, "#FDE68A");
+      goldLine.addColorStop(1, "#F59E0B");
+      ctx.fillStyle = goldLine;
+      ctx.fillRect(34, 208, W - 68, 6);
+
+      // Brand texts on header
+      ctx.fillStyle = "#FFFFFF";
+      ctx.font = "900 31px sans-serif";
+      ctx.fillText("VINDHY PHYSIOTHERAPY", 164, 96);
+      ctx.font = "800 22px sans-serif";
+      ctx.fillStyle = "#DBEAFE";
+      ctx.fillText("& REHAB CENTER", 164, 130);
+      ctx.font = "italic 700 18px sans-serif";
+      ctx.fillStyle = "#FDE68A";
+      ctx.fillText("Move Better. Feel Better. Live Better.", 164, 166);
+
+      // Top-right "7+ YRS EXP" badge inside header
+      ctx.fillStyle = "#FEF3C7";
+      ctx.beginPath();
+      ctx.roundRect(688, 72, 150, 44, 22);
+      ctx.fill();
+      ctx.fillStyle = "#92400E";
+      ctx.font = "900 20px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("7+ YRS EXP", 763, 101);
+      ctx.textAlign = "left";
+
+      // Soft studio backdrop panel for vertical stethoscope portrait
+      const studioBg = ctx.createRadialGradient(W / 2, 410, 30, W / 2, 410, 290);
+      studioBg.addColorStop(0, "#EFF6FF");
+      studioBg.addColorStop(1, "#DBEAFE");
+      ctx.fillStyle = studioBg;
+      ctx.beginPath();
+      ctx.roundRect(68, 232, W - 136, 360, 28);
+      ctx.fill();
+
+      // Subtle border around studio panel
+      ctx.strokeStyle = "#BFDBFE";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Doctor Nameplate & Credentials centered below portrait
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#0F172A";
+      ctx.font = "900 38px sans-serif";
+      ctx.fillText("Dr. Satyam Vishwakarma (PT)", W / 2, 648);
+
+      ctx.fillStyle = "#1D4ED8";
+      ctx.font = "800 23px sans-serif";
+      ctx.fillText("Chief Physiotherapist  •  DPT, BPT, CCYP (BHU)", W / 2, 686);
+
+      // Trust quote banner
+      ctx.fillStyle = "#EFF6FF";
+      ctx.beginPath();
+      ctx.roundRect(72, 710, W - 144, 62, 16);
+      ctx.fill();
+      ctx.strokeStyle = "#93C5FD";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = "#1E293B";
+      ctx.font = "italic 800 21px sans-serif";
+      ctx.fillText("“Here is your trusted doctor that helps you get free from pain.”", W / 2, 748);
+
+      // Specialized Pain Care Section Title
+      ctx.fillStyle = "#1E3A8A";
+      ctx.font = "900 18px sans-serif";
+      ctx.fillText("— SPECIALIZED TREATMENTS & PAIN CARE —", W / 2, 814);
+
+      // 2-Column Vertical Pills for All 10 Essential Conditions
+      ctx.textAlign = "left";
+      const colW = 366;
+      const pillH = 44;
+      const gapX = 24;
+      const startX = 72;
+      const startY = 834;
+      painListBack.forEach((label, idx) => {
+        const col = idx % 2;
+        const row = Math.floor(idx / 2);
+        const px = startX + col * (colW + gapX);
+        const py = startY + row * (pillH + 12);
+        ctx.fillStyle = "#F8FAFC";
+        ctx.beginPath();
+        ctx.roundRect(px, py, colW, pillH, 12);
+        ctx.fill();
+        ctx.strokeStyle = "#CBD5E1";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        ctx.fillStyle = "#16A34A";
+        ctx.font = "900 19px sans-serif";
+        ctx.fillText("✓", px + 14, py + 29);
+        ctx.fillStyle = "#0F172A";
+        ctx.font = "800 19px sans-serif";
+        ctx.fillText(label, px + 40, py + 29);
+      });
+
+      // Home Visit + 1st Visit FREE Gold Strip
+      ctx.fillStyle = "#FEF3C7";
+      ctx.beginPath();
+      ctx.roundRect(72, 1126, W - 144, 58, 16);
+      ctx.fill();
+      ctx.strokeStyle = "#F59E0B";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#92400E";
+      ctx.font = "900 22px sans-serif";
+      ctx.fillText("🏠 HOME VISIT FACILITY AVAILABLE  •  1st Consultation FREE", W / 2, 1163);
+
+      // Dark Navy Contact Footer Inside Vertical Card
+      const ftGrad = ctx.createLinearGradient(34, 1202, W - 34, H - 34);
+      ftGrad.addColorStop(0, "#1E3A5F");
+      ftGrad.addColorStop(1, "#0F2544");
+      ctx.fillStyle = ftGrad;
+      ctx.beginPath();
+      ctx.roundRect(34, 1202, W - 68, H - 34 - 1202, [0, 0, 36, 36]);
       ctx.fill();
 
       ctx.fillStyle = "#FFFFFF";
-      ctx.font = "900 32px sans-serif";
-      ctx.fillText("VINDHY PHYSIOTHERAPY & REHAB CENTER", 164, 96);
-      ctx.fillStyle = "#BFDBFE";
+      ctx.font = "900 27px sans-serif";
+      ctx.fillText("📞 Call / WhatsApp: +91 9793093316", W / 2, 1248);
+
+      ctx.fillStyle = "#DBEAFE";
       ctx.font = "700 20px sans-serif";
-      ctx.fillText("OFFICIAL CLINIC VISITING CARD  •  7+ YEARS EXPERIENCE", 164, 132);
+      ctx.fillText("⏰ Mon–Sat: 9:00 AM – 8:00 PM   •   Sunday By Appointment", W / 2, 1286);
 
-      // Doctor details on right side
-      ctx.fillStyle = "#0F172A";
-      ctx.font = "900 40px sans-serif";
-      ctx.fillText("Dr. Satyam Vishwakarma (PT)", 330, 232);
-      ctx.fillStyle = "#1D4ED8";
-      ctx.font = "700 24px sans-serif";
-      ctx.fillText("Chief Physiotherapist  •  DPT, BPT, CCYP (BHU)", 330, 272);
+      ctx.fillStyle = "#FDE68A";
+      ctx.font = "800 19px sans-serif";
+      ctx.fillText("📍 Atal Chauraha (Amravati), Vindhyachal, Mirzapur (U.P.)", W / 2, 1322);
 
-      // Trust quote pill
-      ctx.fillStyle = "#EFF6FF";
-      ctx.beginPath();
-      ctx.roundRect(330, 298, 790, 56, 14);
-      ctx.fill();
-      ctx.fillStyle = "#1E293B";
-      ctx.font = "italic 700 22px sans-serif";
-      ctx.fillText("“Here is your trusted doctor that helps you get free from pain.”", 352, 334);
-
-      // Treatments treated summary
-      ctx.fillStyle = "#334155";
-      ctx.font = "800 20px sans-serif";
-      ctx.fillText("Spine & Sciatica • Cervical • Knee • Cupping • Paralysis • CP Child • Rehab", 330, 404);
-
-      // Home visit highlight badge
-      ctx.fillStyle = "#FEF3C7";
-      ctx.beginPath();
-      ctx.roundRect(330, 434, 460, 48, 12);
-      ctx.fill();
-      ctx.fillStyle = "#92400E";
-      ctx.font = "800 22px sans-serif";
-      ctx.fillText("Home Visit Facility Available (Mirzapur)", 350, 466);
-
-      // Contact & location bottom line
-      ctx.fillStyle = "#0F172A";
-      ctx.font = "800 24px sans-serif";
-      ctx.fillText("Call / WhatsApp: +91 9793093316   |   Mon–Sat (9 AM – 8 PM)", 76, 562);
-      ctx.fillStyle = "#475569";
-      ctx.font = "700 21px sans-serif";
-      ctx.fillText("Atal Chauraha (Amravati), Vindhyachal, Mirzapur (U.P.)", 76, 604);
+      ctx.fillStyle = "#93C5FD";
+      ctx.font = "700 17px sans-serif";
+      ctx.fillText("vindhyaphysio.netlify.app", W / 2, 1352);
+      ctx.textAlign = "left";
 
       const loadImg = (src) =>
         new Promise((res) => {
@@ -556,49 +661,61 @@ function DoctorVisitingCard() {
           im.src = src;
         });
 
-      Promise.all([loadImg("/vindhy-symbol.png"), loadImg("/doctor_satyam_green.png")]).then(([emblem, doc]) => {
+      Promise.all([loadImg("/vindhy-symbol.png"), loadImg("/doctor_stetho_card.png")]).then(([emblem, doc]) => {
         if (emblem) {
           ctx.save();
           ctx.beginPath();
-          ctx.arc(100, 100, 44, 0, Math.PI * 2);
+          ctx.arc(104, 120, 44, 0, Math.PI * 2);
           ctx.closePath();
           ctx.clip();
           ctx.fillStyle = "#FFFFFF";
-          ctx.fillRect(56, 56, 88, 88);
-          ctx.drawImage(emblem, 60, 60, 80, 80);
+          ctx.fillRect(60, 76, 88, 88);
+          ctx.drawImage(emblem, 64, 80, 80, 80);
           ctx.restore();
         }
         if (doc) {
           ctx.save();
           ctx.beginPath();
-          ctx.roundRect(76, 198, 220, 290, 22);
+          ctx.roundRect(68, 232, W - 136, 360, 28);
           ctx.clip();
-          ctx.fillStyle = "#EFF6FF";
-          ctx.fillRect(76, 198, 220, 290);
-          ctx.drawImage(doc, 76, 198, 220, 290);
+          const drawH = 352;
+          const aspect = (doc.naturalWidth || 942) / (doc.naturalHeight || 1670);
+          const drawW = drawH * aspect;
+          const drawX = (W - drawW) / 2;
+          ctx.drawImage(doc, drawX, 240, drawW, drawH);
           ctx.restore();
+
+          // Experience pill docked cleanly at bottom of doctor studio panel
+          ctx.fillStyle = "#0F2544";
+          ctx.beginPath();
+          ctx.roundRect(W / 2 - 155, 558, 310, 40, 20);
+          ctx.fill();
+          ctx.strokeStyle = "#F59E0B";
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.textAlign = "center";
+          ctx.fillStyle = "#FDE68A";
+          ctx.font = "900 18px sans-serif";
+          ctx.fillText("🏆  7+ YEARS CLINICAL EXPERIENCE", W / 2, 584);
+          ctx.textAlign = "left";
         }
         canvas.toBlob((blob) => resolve(blob), "image/png");
       });
     });
 
+  // Send ONLY the vertical PNG image (ZERO accompanying WhatsApp text)
   const handleSendCardImage = async (e) => {
     e.stopPropagation();
     if (sendingImg) return;
     setSendingImg(true);
     try {
       const blob = await generateCardPngBlob();
-      const shareText = `Dr. Satyam Vishwakarma (PT) • DPT, BPT, CCYP (BHU)\n7+ Years Experience | Home Visit Facility Available\nVindhy Physiotherapy & Rehab Center, Vindhyachal, Mirzapur\n📞 +91 9793093316`;
       if (blob && typeof File !== "undefined" && navigator.canShare) {
         const file = new File([blob], "Dr_Satyam_Visiting_Card.png", { type: "image/png" });
         if (navigator.canShare({ files: [file] })) {
-          await navigator.share({
-            files: [file],
-            title: "Dr. Satyam Vishwakarma — Clinic Visiting Card",
-            text: shareText
-          });
-          setShareNote("✅ Card image ready to send!");
-          setTimeout(() => setShareNote(""), 3000);
+          await navigator.share({ files: [file] });
+          setShareNote("✅ Visiting card image shared!");
+          setTimeout(() => setShareNote(""), 2800);
           setSendingImg(false);
           return;
         }
@@ -613,17 +730,37 @@ function DoctorVisitingCard() {
         document.body.removeChild(a);
         setTimeout(() => URL.revokeObjectURL(dlUrl), 1500);
       }
-      const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(shareText + "\n👉 https://vindhyaphysio.netlify.app/")}`;
-      window.open(waUrl, "_blank", "noopener,noreferrer");
-      setShareNote("✅ Card image downloaded — share on WhatsApp!");
-      setTimeout(() => setShareNote(""), 3500);
-    } catch (_) {
-      setShareNote("Tap again to share visiting card.");
-      setTimeout(() => setShareNote(""), 2500);
+      setShareNote("✅ Card image saved — select it in WhatsApp to send without text!");
+      setTimeout(() => setShareNote(""), 3600);
+    } catch (err) {
+      if (err?.name !== "AbortError") {
+        setShareNote("Tap again to send visiting card image.");
+        setTimeout(() => setShareNote(""), 2500);
+      }
     } finally {
       setSendingImg(false);
     }
   };
+
+  const renderSendIconBtn = () => (
+    <button
+      type="button"
+      className="did-send-img-btn"
+      onClick={handleSendCardImage}
+      disabled={sendingImg}
+      title="Send Visiting Card Image"
+      aria-label="Send Visiting Card Image"
+    >
+      {sendingImg ? (
+        <span className="did-send-spinner" aria-hidden="true" />
+      ) : (
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M22 2L11 13" />
+          <path d="M22 2L15 22l-4-9-9-4 20-7z" />
+        </svg>
+      )}
+    </button>
+  );
 
   return (
     <section id="doctor" className="section visiting-card-section">
@@ -634,94 +771,92 @@ function DoctorVisitingCard() {
 
       <div
         className="visiting-flip-container scroll-reveal-el"
-        data-reveal="zoom-in"
+        data-reveal="flip-up"
         onClick={() => setIsFlipped((prev) => !prev)}
         role="button"
         tabIndex={0}
         onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setIsFlipped((prev) => !prev); } }}
-        aria-label="Interactive Visiting Card — tap to turn between front and back"
+        aria-label="Interactive Vertical Visiting Card — tap to flip between front and back"
       >
         <div className={`visiting-flip-inner ${isFlipped ? "is-flipped" : ""}`}>
-          {/* FRONT FACE: Essential Clinic Visiting Card Info */}
+          {/* FRONT FACE: Upright Vertical Medical Visiting Card */}
           <article className="doctor-id-card did-face did-face-front">
             <div className="did-top-strip">
               <div className="did-brand-left">
                 <img src="/vindhy-symbol.png" alt="Vindhy Emblem" className="did-emblem" />
-                <div>
+                <div className="did-brand-text">
                   <span className="did-clinic-name">Vindhy Physiotherapy &amp; Rehab</span>
-                  <span className="did-card-tag">VISITING CARD • TAP TO TURN</span>
+                  <span className="did-card-tag">OFFICIAL VISITING CARD</span>
                 </div>
               </div>
-              <button
-                type="button"
-                className="did-send-img-btn"
-                onClick={handleSendCardImage}
-                disabled={sendingImg}
-                title="Send Visiting Card Image on WhatsApp"
-              >
-                <span>📤</span>
-                <span>{sendingImg ? "Creating..." : "Send"}</span>
-              </button>
+              {renderSendIconBtn()}
             </div>
 
-            <div className="did-body-grid">
-              <div className="did-photo-wrap">
+            <div className="did-vertical-body">
+              <div className="did-portrait-stage">
                 <img
-                  src="/doctor_satyam_green.png"
-                  alt="Dr. Satyam Vishwakarma - Chief Physiotherapist"
-                  className="did-photo-img"
-                  loading="lazy"
+                  src="/doctor_stetho_card.png"
+                  alt="Dr. Satyam Vishwakarma with Stethoscope"
+                  className="did-portrait-img"
+                  loading="eager"
                 />
+                <span className="did-exp-badge">🏆 7+ Years Experience</span>
               </div>
 
-              <div className="did-info-col">
-                <div className="did-name-exp-row">
-                  <h3 className="did-doc-name">Dr. Satyam Vishwakarma (PT)</h3>
-                  <span className="did-exp-badge">🏆 7+ Years Experience</span>
-                </div>
-                <p className="did-doc-role">Physiotherapist • DPT, BPT, CCYP (BHU)</p>
+              <div className="did-identity-center">
+                <h3 className="did-doc-name">Dr. Satyam Vishwakarma (PT)</h3>
+                <p className="did-doc-role">Chief Physiotherapist • DPT, BPT, CCYP (BHU)</p>
                 <p className="did-trust-quote">
                   “Here is your trusted doctor that helps you get free from pain.”
                 </p>
+              </div>
+
+              <div className="did-essentials-stack">
                 <div className="did-home-visit-box">
                   <span>🏠</span>
                   <strong>Home Visit Facility Available</strong>
                   <small>(Mirzapur &amp; Vindhyachal)</small>
                 </div>
-                <div className="did-meta-lines">
-                  <span>📞 +91 9793093316 • 📍 Atal Chauraha, Vindhyachal</span>
+
+                <div className="did-vertical-meta-grid">
+                  <div className="did-meta-tile">
+                    <span className="did-meta-ico">📞</span>
+                    <div>
+                      <strong>+91 9793093316</strong>
+                      <small>Mon–Sat • 9 AM – 8 PM</small>
+                    </div>
+                  </div>
+                  <div className="did-meta-tile">
+                    <span className="did-meta-ico">📍</span>
+                    <div>
+                      <strong>Atal Chauraha (Amravati)</strong>
+                      <small>Vindhyachal, Mirzapur</small>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
 
             <div className="did-flip-footer-hint">
-              <span>↻ Tap card to turn back &amp; see all treatments</span>
+              <span>↻ Tap card to flip &amp; view all treatments</span>
             </div>
           </article>
 
-          {/* BACK FACE: Treatments & Pain Areas List */}
+          {/* BACK FACE: Specialized Treatments & Direct Actions */}
           <article className="doctor-id-card did-face did-face-back">
             <div className="did-top-strip">
               <div className="did-brand-left">
                 <img src="/vindhy-symbol.png" alt="Vindhy Emblem" className="did-emblem" />
-                <div>
-                  <span className="did-clinic-name">Specialized Treatments &amp; Care</span>
-                  <span className="did-card-tag">BACK SIDE • TAP TO FLIP FRONT</span>
+                <div className="did-brand-text">
+                  <span className="did-clinic-name">Specialized Care &amp; Treatments</span>
+                  <span className="did-card-tag">TAP TO FLIP FRONT ↻</span>
                 </div>
               </div>
-              <button
-                type="button"
-                className="did-send-img-btn"
-                onClick={handleSendCardImage}
-                disabled={sendingImg}
-                title="Send Visiting Card Image on WhatsApp"
-              >
-                <span>📤</span>
-                <span>{sendingImg ? "Creating..." : "Send"}</span>
-              </button>
+              {renderSendIconBtn()}
             </div>
 
             <div className="did-back-body">
+              <p className="did-back-subhead">ALL PAIN &amp; REHABILITATION SERVICES</p>
               <div className="did-back-pains-grid">
                 {painListBack.map((item) => (
                   <span key={item} className="did-pain-chip">✓ {item}</span>
@@ -729,15 +864,18 @@ function DoctorVisitingCard() {
               </div>
               <div className="did-back-info-bar">
                 <span>🏠 Home Visit Facility Available</span>
-                <span>•</span>
-                <span>⏰ Mon–Sat: 9 AM – 8 PM</span>
+                <span>🎁 1st Clinic Consult FREE</span>
+              </div>
+              <div className="did-back-timings">
+                <span>⏰ Mon–Sat: 9:00 AM – 8:00 PM</span>
+                <span>📍 Atal Chauraha, Vindhyachal, Mirzapur</span>
               </div>
               <div className="did-actions-row" onClick={(e) => e.stopPropagation()}>
                 <a href={`tel:${phonePrimary}`} className="did-action-btn call">
                   <CallIcon /> Call
                 </a>
                 <a
-                  href={`https://api.whatsapp.com/send?phone=91${phoneWhatsApp}&text=${encodeURIComponent("Hello Dr. Satyam Vishwakarma, I would like to book a physiotherapy consultation / home visit.")}`}
+                  href={`https://api.whatsapp.com/send?phone=91${phoneWhatsApp}`}
                   target="_blank"
                   rel="noreferrer"
                   className="did-action-btn wa"
@@ -745,9 +883,13 @@ function DoctorVisitingCard() {
                   <WhatsAppIcon /> WhatsApp
                 </a>
                 <a href="#consultation" className="did-action-btn book" onClick={() => window.dispatchEvent(new CustomEvent("highlight-assessment"))}>
-                  Book Visit ↗
+                  Book ↗
                 </a>
               </div>
+            </div>
+
+            <div className="did-flip-footer-hint">
+              <span>↻ Tap anywhere to flip back to front</span>
             </div>
           </article>
         </div>
@@ -803,6 +945,7 @@ function CareProcess() {
             href={s.href}
             className={`care-process-card cp-tone-${idx % 4} scroll-reveal-el`}
             data-reveal={idx % 2 === 0 ? "slide-left" : "slide-right"}
+            style={{ "--reveal-delay": `${idx * 75}ms` }}
           >
             <div className="cp-top-row">
               <span className="cp-step-pill">Step {s.num}</span>
@@ -1283,6 +1426,7 @@ function Treatments() {
           <article
             className={`treatment-card treatment-card-compact tc-tone-${idx % 4} scroll-reveal-el`}
             data-reveal={idx % 2 === 0 ? "slide-up" : "zoom-in"}
+            style={{ "--reveal-delay": `${idx * 80}ms` }}
             key={title}
             onClick={() => handleBookService(title)}
             role="button"
@@ -1371,6 +1515,7 @@ function BodyMap() {
           <article
             className="new-body-card body-card-visual-only scroll-reveal-el"
             data-reveal={["slide-up", "slide-left", "slide-right", "zoom-in"][idx % 4]}
+            style={{ "--reveal-delay": `${(idx % 3) * 65}ms` }}
             key={title}
             onClick={() => openRegionConsult(title)}
             role="button"
@@ -2201,7 +2346,7 @@ function Testimonials() {
       </div>
 
       {/* Unified Vindhy Reviews Card: Summary Left + Quick 1-Tap Post Right */}
-      <div className={`google-review-unified-card ${isReviewHighlighted ? "review-focus-highlight" : ""}`}>
+      <div className={`google-review-unified-card scroll-reveal-el ${isReviewHighlighted ? "review-focus-highlight" : ""}`} data-reveal="slide-up">
         {/* Left: Vindhy Aggregate Rating Summary */}
         <div className="gr-unified-summary">
           <div className="gr-brand-row">
@@ -3222,44 +3367,51 @@ function App() {
     };
   }, [showDoctorPortal, showPatientPortal]);
 
-  // Dynamic Scroll-Reveal Observer for landing page sections & 12 pain cards (animates when scrolling down or up)
+  // Dynamic Scroll-Reveal Observer + Scroll Check for landing page sections & cards (animates smoothly both scrolling down and up)
   useEffect(() => {
     if (showDoctorPortal || showPatientPortal || typeof window === "undefined") return;
     const els = Array.from(document.querySelectorAll(".scroll-reveal-el"));
     if (!els.length) return;
 
-    // Immediately show elements currently visible in initial viewport
-    els.forEach((el) => {
-      const r = el.getBoundingClientRect();
-      if (r.top < window.innerHeight * 0.95 && r.bottom > 0) {
-        el.classList.add("is-inview");
-      }
-    });
+    const checkVisible = () => {
+      const vh = window.innerHeight || 800;
+      els.forEach((el) => {
+        const r = el.getBoundingClientRect();
+        if (r.top < vh * 0.96 && r.bottom > 16) {
+          el.classList.add("is-inview");
+        } else if (r.top > vh + 80 || r.bottom < -80) {
+          el.classList.remove("is-inview");
+        }
+      });
+    };
 
-    if (typeof IntersectionObserver === "undefined") {
-      els.forEach((el) => el.classList.add("is-inview"));
-      return;
+    checkVisible();
+
+    let obs;
+    if (typeof IntersectionObserver !== "undefined") {
+      obs = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              entry.target.classList.add("is-inview");
+            } else {
+              const rect = entry.boundingClientRect;
+              if (rect.top > (window.innerHeight || 800) + 80 || rect.bottom < -80) {
+                entry.target.classList.remove("is-inview");
+              }
+            }
+          });
+        },
+        { threshold: 0.04, rootMargin: "0px 0px -10px 0px" }
+      );
+      els.forEach((el) => obs.observe(el));
     }
 
-    const obs = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add("is-inview");
-          } else {
-            // Re-enable crisp reveal transition when scrolled back into view
-            const rect = entry.boundingClientRect;
-            if (rect.top > window.innerHeight + 60 || rect.bottom < -60) {
-              entry.target.classList.remove("is-inview");
-            }
-          }
-        });
-      },
-      { threshold: 0.08, rootMargin: "0px 0px -24px 0px" }
-    );
-
-    els.forEach((el) => obs.observe(el));
-    return () => obs.disconnect();
+    window.addEventListener("scroll", checkVisible, { passive: true });
+    return () => {
+      if (obs) obs.disconnect();
+      window.removeEventListener("scroll", checkVisible);
+    };
   }, [showDoctorPortal, showPatientPortal]);
 
   return (

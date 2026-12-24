@@ -19149,10 +19149,93 @@ body {
 
 .ex-timer-card,
 .ex-sets-tracker {
+  position: relative;
   background: #F8FAFC;
   border: 1.5px solid #E2E8F0;
   border-radius: 14px;
   padding: 10px 12px;
+}
+
+.ex-timer-card.has-set-sparkle {
+  border-color: #10B981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18);
+}
+
+@keyframes exSetPopupIn {
+  0% { opacity: 0; transform: translate(-50%, 6px) scale(0.86); }
+  20% { opacity: 1; transform: translate(-50%, 0) scale(1.03); }
+  100% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+
+@keyframes exSparkleFly {
+  0% { opacity: 1; transform: translate(0, 0) scale(0.5); }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--sx, 16px), var(--sy, -18px)) scale(1.15); }
+}
+
+.ex-set-sparkle-popup {
+  position: absolute;
+  left: 50%;
+  top: -16px;
+  transform: translate(-50%, 0);
+  z-index: 12;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #059669 0%, #10B981 100%);
+  color: #FFFFFF;
+  font-size: 11.5px;
+  box-shadow: 0 8px 20px rgba(5, 150, 105, 0.35);
+  border: 1.5px solid #A7F3D0;
+  animation: exSetPopupIn 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  pointer-events: none;
+}
+
+.ex-set-sparkle-popup.is-all-done {
+  background: linear-gradient(135deg, #1D56E0 0%, #10B981 100%);
+  border-color: #BAE6FD;
+}
+
+.ex-set-sparkle-popup strong {
+  font-weight: 900;
+}
+
+.ex-set-sparkle-popup span:last-child {
+  font-weight: 700;
+  opacity: 0.94;
+}
+
+.ex-sparkle-particles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.ex-sparkle-particles i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #FDE047;
+  animation: exSparkleFly 650ms ease-out forwards;
+}
+
+.ex-sparkle-particles i:nth-child(1) { --sx: -48px; --sy: -20px; background: #FDE047; }
+.ex-sparkle-particles i:nth-child(2) { --sx: -24px; --sy: -28px; background: #FFFFFF; }
+.ex-sparkle-particles i:nth-child(3) { --sx: 26px;  --sy: -26px; background: #FDE047; }
+.ex-sparkle-particles i:nth-child(4) { --sx: 50px;  --sy: -16px; background: #6EE7B7; }
+.ex-sparkle-particles i:nth-child(5) { --sx: -36px; --sy: 14px;  background: #93C5FD; }
+.ex-sparkle-particles i:nth-child(6) { --sx: 40px;  --sy: 16px;  background: #FDE047; }
+
+.ex-set-pill.is-active-set {
+  border-color: #2E6CF6;
+  background: #EFF6FF;
+  color: #1D56E0;
 }
 
 [data-theme="dark"] .ex-timer-card,

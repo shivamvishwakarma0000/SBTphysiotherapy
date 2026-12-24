@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 
 /**
  * Interactive Guided Exercise Player Modal used by both ExercisePortal & PatientPortal.
- * Keeps guidance short & visual while adding a live Countdown Timer and Set tracker.
+ * Auto-advances through Sets 1 -> 2 -> 3 with a compact sparkle celebration popup between sets.
  */
 export default function ExerciseSessionModal({ card, onClose }) {
   const totalSets = 3;
@@ -10,30 +10,70 @@ export default function ExerciseSessionModal({ card, onClose }) {
   const [secondsLeft, setSecondsLeft] = useState(defaultSeconds);
   const [isRunning, setIsRunning] = useState(false);
   const [completedSets, setCompletedSets] = useState(0);
+  const [setPopup, setSetPopup] = useState(null); // { key, title, sub, isAllDone }
+  const popupTimerRef = useRef(null);
+  const secondsLeftRef = useRef(defaultSeconds);
+  const completedSetsRef = useRef(0);
+
+  const syncSeconds = (val) => {
+    secondsLeftRef.current = val;
+    setSecondsLeft(val);
+  };
+
+  const syncCompletedSets = (val) => {
+    completedSetsRef.current = val;
+    setCompletedSets(val);
+  };
 
   useEffect(() => {
-    setSecondsLeft(defaultSeconds);
+    syncSeconds(defaultSeconds);
     setIsRunning(false);
-    setCompletedSets(0);
+    syncCompletedSets(0);
+    setSetPopup(null);
+    if (popupTimerRef.current) clearTimeout(popupTimerRef.current);
   }, [card?.src]);
+
+  useEffect(() => {
+    return () => {
+      if (popupTimerRef.current) clearTimeout(popupTimerRef.current);
+    };
+  }, []);
+
+  const triggerSetSparklePopup = (doneSetNum, allDone) => {
+    if (popupTimerRef.current) clearTimeout(popupTimerRef.current);
+    setSetPopup({
+      key: Date.now() + doneSetNum,
+      title: allDone ? `🏆 All ${totalSets} Sets Complete!` : `✨ Set ${doneSetNum} Done!`,
+      sub: allDone ? "Great job! Session completed." : `Set ${doneSetNum + 1} auto-started`,
+      isAllDone: allDone
+    });
+    popupTimerRef.current = setTimeout(() => {
+      setSetPopup(null);
+    }, allDone ? 2200 : 1400);
+  };
 
   useEffect(() => {
     if (!isRunning) return undefined;
     const id = setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev <= 1) {
-          setIsRunning(false);
-          setCompletedSets((s) => Math.min(totalSets, s + 1));
-          return defaultSeconds;
-        }
-        return prev - 1;
-      });
+      if (secondsLeftRef.current > 1) {
+        syncSeconds(secondsLeftRef.current - 1);
+        return;
+      }
+      const nextDone = Math.min(totalSets, completedSetsRef.current + 1);
+      syncCompletedSets(nextDone);
+      const allDone = nextDone >= totalSets;
+      triggerSetSparklePopup(nextDone, allDone);
+      if (allDone) {
+        setIsRunning(false);
+      }
+      syncSeconds(defaultSeconds);
     }, 1000);
     return () => clearInterval(id);
   }, [isRunning]);
 
   if (!card) return null;
 
+  const activeSetNum = Math.min(totalSets, completedSets + 1);
   const pct = Math.round(((defaultSeconds - secondsLeft) / defaultSeconds) * 100);
   const mins = String(Math.floor(secondsLeft / 60)).padStart(2, "0");
   const secs = String(secondsLeft % 60).padStart(2, "0");
@@ -74,23 +114,46 @@ export default function ExerciseSessionModal({ card, onClose }) {
         </div>
 
         <div className="ex-session-coach">
-          <div className="ex-timer-card">
+          <div className={`ex-timer-card ${setPopup ? "has-set-sparkle" : ""}`}>
+            {setPopup && (
+              <div key={setPopup.key} className={`ex-set-sparkle-popup ${setPopup.isAllDone ? "is-all-done" : ""}`} role="status">
+                <span className="ex-sparkle-particles" aria-hidden="true">
+                  <i /><i /><i /><i /><i /><i />
+                </span>
+                <strong>{setPopup.title}</strong>
+                <span>{setPopup.sub}</span>
+              </div>
+            )}
+
             <div className="ex-timer-left">
-              <span className="ex-timer-label">GUIDED TIMER</span>
+              <span className="ex-timer-label">
+                GUIDED TIMER • {completedSets >= totalSets ? "COMPLETE ✓" : `SET ${activeSetNum} OF ${totalSets}`}
+              </span>
               <strong className="ex-timer-clock">{mins}:{secs}</strong>
             </div>
             <div className="ex-timer-actions">
               <button
                 type="button"
                 className={`ex-timer-play-btn ${isRunning ? "is-running" : ""}`}
-                onClick={() => setIsRunning((r) => !r)}
+                onClick={() => {
+                  if (!isRunning && completedSets >= totalSets) {
+                    syncCompletedSets(0);
+                    syncSeconds(defaultSeconds);
+                  }
+                  setIsRunning((r) => !r);
+                }}
               >
-                {isRunning ? "⏸ Pause" : "▶ Start Timer"}
+                {isRunning ? "⏸ Pause" : completedSets >= totalSets ? "▶ Restart Sets" : "▶ Start Timer"}
               </button>
               <button
                 type="button"
                 className="ex-timer-reset-btn"
-                onClick={() => { setIsRunning(false); setSecondsLeft(defaultSeconds); }}
+                onClick={() => {
+                  setIsRunning(false);
+                  syncSeconds(defaultSeconds);
+                  syncCompletedSets(0);
+                  setSetPopup(null);
+                }}
                 aria-label="Reset timer"
               >
                 ↺
@@ -106,14 +169,15 @@ export default function ExerciseSessionModal({ card, onClose }) {
             <div className="ex-sets-pills">
               {[1, 2, 3].map((setNum) => {
                 const done = completedSets >= setNum;
+                const isActive = !done && setNum === activeSetNum && isRunning;
                 return (
                   <button
                     key={setNum}
                     type="button"
-                    className={`ex-set-pill ${done ? "done" : ""}`}
-                    onClick={() => setCompletedSets(done ? setNum - 1 : setNum)}
+                    className={`ex-set-pill ${done ? "done" : ""} ${isActive ? "is-active-set" : ""}`}
+                    onClick={() => syncCompletedSets(done ? setNum - 1 : setNum)}
                   >
-                    {done ? `✓ Set ${setNum}` : `Set ${setNum}`}
+                    {done ? `✓ Set ${setNum}` : isActive ? `● Set ${setNum}` : `Set ${setNum}`}
                   </button>
                 );
               })}

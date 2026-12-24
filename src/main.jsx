@@ -1500,12 +1500,14 @@ function Treatments() {
 
 function BodyMap() {
   const clinicDays = useMemo(() => getUpcomingClinicDays(6), []);
-  const quickSlots = ["10:00 AM", "12:00 PM", "05:00 PM", "06:30 PM", "07:30 PM"];
+  const quickSlots = ["10:00 AM", "12:00 PM", "05:00 PM", "06:30 PM"];
   const [modalRegion, setModalRegion] = useState(null);
   const [modalDate, setModalDate] = useState(clinicDays[0]?.iso || "");
   const [modalTime, setModalTime] = useState("05:00 PM");
   const [modalName, setModalName] = useState("");
   const [modalPhone, setModalPhone] = useState("");
+  const [modalAge, setModalAge] = useState("");
+  const [modalGender, setModalGender] = useState("Male");
   const [modalState, setModalState] = useState("idle");
   const [modalSubmitted, setModalSubmitted] = useState(null);
 
@@ -1519,6 +1521,8 @@ function BodyMap() {
     e.preventDefault();
     const cleanPhone = modalPhone.replace(/\D/g, "").slice(-10);
     const cleanName = modalName.trim();
+    const cleanAge = String(modalAge || "").replace(/\D/g, "").slice(0, 3);
+    const cleanGender = modalGender || "Male";
     if (cleanName.length < 2 || !/^[6-9]\d{9}$/.test(cleanPhone)) {
       setModalState("invalid");
       return;
@@ -1527,12 +1531,13 @@ function BodyMap() {
     const payload = {
       name: cleanName,
       patientName: cleanName,
-      age: "",
+      age: cleanAge,
+      gender: cleanGender,
       painArea: modalRegion || "Spine & Back Pain",
-      duration: "Body Map Quick Consult",
+      duration: "",
       appointmentDate: modalDate,
       phone: cleanPhone,
-      concern: `Preferred Slot: ${modalTime}`
+      concern: `Preferred Slot: ${modalTime}${cleanAge ? ` • Age: ${cleanAge}` : ""} • Gender: ${cleanGender}`
     };
     try {
       await api.createEnquiry(payload);
@@ -1592,11 +1597,12 @@ function BodyMap() {
                   <span>Consultation Submitted!</span>
                 </div>
                 <p className="hdc-success-meta">
-                  <strong>{modalSubmitted.painArea}</strong> • {modalSubmitted.appointmentDate} ({modalSubmitted.slot})
+                  <strong>{modalSubmitted.painArea}</strong> • {modalSubmitted.name}{modalSubmitted.age ? ` (${modalSubmitted.age} Yrs, ${modalSubmitted.gender || "Male"})` : ` (${modalSubmitted.gender || "Male"})`}<br />
+                  {modalSubmitted.appointmentDate} ({modalSubmitted.slot})
                 </p>
                 {!modalSubmitted.waSent ? (
                   <a
-                    href={`https://api.whatsapp.com/send?phone=91${phoneWhatsApp}&text=${encodeURIComponent(`Hello Dr. Satyam Vishwakarma, reminder for my consultation:\n\n👤 Name: ${modalSubmitted.name}\n📞 Phone: +91 ${modalSubmitted.phone}\n🩺 Pain Area: ${modalSubmitted.painArea}\n📅 Date: ${modalSubmitted.appointmentDate}\n⏰ Time: ${modalSubmitted.slot}`)}`}
+                    href={`https://api.whatsapp.com/send?phone=91${phoneWhatsApp}&text=${encodeURIComponent(`Hello Dr. Satyam Vishwakarma, reminder for my consultation:\n\n👤 Name: ${modalSubmitted.name}\n${modalSubmitted.age ? `🎂 Age: ${modalSubmitted.age} Yrs\n` : ""}⚧️ Gender: ${modalSubmitted.gender || "Male"}\n📞 Phone: +91 ${modalSubmitted.phone}\n🩺 Pain Area: ${modalSubmitted.painArea}\n📅 Date: ${modalSubmitted.appointmentDate}\n⏰ Time: ${modalSubmitted.slot}`)}`}
                     target="_blank"
                     rel="noreferrer"
                     className="hdc-wa-remind-btn"
@@ -1657,6 +1663,25 @@ function BodyMap() {
                     value={modalPhone}
                     onChange={(e) => { setModalState("idle"); setModalPhone(e.target.value); }}
                   />
+                  <input
+                    type="number"
+                    min="1"
+                    max="120"
+                    inputMode="numeric"
+                    placeholder="Age (Years)"
+                    aria-label="Patient Age in Years"
+                    value={modalAge}
+                    onChange={(e) => { setModalState("idle"); setModalAge(e.target.value); }}
+                  />
+                  <select
+                    value={modalGender}
+                    onChange={(e) => setModalGender(e.target.value)}
+                    aria-label="Select Gender"
+                  >
+                    <option value="Male">Male</option>
+                    <option value="Female">Female</option>
+                    <option value="Other">Other</option>
+                  </select>
                 </div>
                 {modalState === "invalid" && <div className="hdc-inline-err">Please enter valid name and 10-digit mobile number.</div>}
                 <button type="submit" disabled={modalState === "loading"} className="hdc-book-slot-btn">

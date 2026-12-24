@@ -18,6 +18,7 @@ const navItems = [
   ["Home", "#home"],
   ["Clinical Services", "#treatments"],
   ["Body Map", "#body-map"],
+  ["Exercises", "#exercises"],
   ["Book Free", "#consultation"],
   ["Reviews", "#reviews"],
   ["Contact & Map", "#contact"]
@@ -1633,6 +1634,147 @@ function BodyMap() {
                 </button>
               </form>
             )}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function ExerciseLibrary() {
+  const categories = [
+    {
+      id: "01-neck-cervical",
+      label: "01. Neck & Cervical",
+      overview: "/exercises/01-neck-cervical/overview-2x2.webp",
+      cards: [
+        {
+          src: "/exercises/01-neck-cervical/01-neck-flexion.webp",
+          alt: "01 Neck Flexion physiotherapy exercise chart with start position, movement arrow, instructions, dosage, benefits, and precautions"
+        },
+        {
+          src: "/exercises/01-neck-cervical/02-neck-extension.webp",
+          alt: "02 Neck Extension physiotherapy exercise chart with start position, movement arrow, instructions, dosage, benefits, and precautions"
+        },
+        {
+          src: "/exercises/01-neck-cervical/03-neck-rotation.webp",
+          alt: "03 Neck Rotation physiotherapy exercise chart with start position, movement arrow, instructions, dosage, benefits, and precautions"
+        },
+        {
+          src: "/exercises/01-neck-cervical/04-neck-side-bend.webp",
+          alt: "04 Neck Side Bend physiotherapy exercise chart with start position, movement arrow, instructions, dosage, benefits, and precautions"
+        }
+      ]
+    },
+    {
+      id: "02-shoulder-rotator-cuff",
+      label: "02. Shoulder & Rotator Cuff",
+      overview: "/exercises/02-shoulder-rotator-cuff/overview-2x2.webp",
+      cards: [
+        {
+          src: "/exercises/02-shoulder-rotator-cuff/01-shoulder-pendulum.webp",
+          alt: "01 Shoulder Pendulum physiotherapy exercise chart with start position, movement arrow, instructions, dosage, benefits, and precautions"
+        },
+        {
+          src: "/exercises/02-shoulder-rotator-cuff/02-wall-climbing-exercise.webp",
+          alt: "02 Wall Climbing Exercise physiotherapy chart with start position, movement arrow, instructions, dosage, benefits, and precautions"
+        },
+        {
+          src: "/exercises/02-shoulder-rotator-cuff/03-shoulder-external-rotation.webp",
+          alt: "03 Shoulder External Rotation physiotherapy exercise chart with start position, movement arrow, instructions, dosage, benefits, and precautions"
+        },
+        {
+          src: "/exercises/02-shoulder-rotator-cuff/04-shoulder-flexion-with-band.webp",
+          alt: "04 Shoulder Flexion with Band physiotherapy exercise chart with start position, movement arrow, instructions, dosage, benefits, and precautions"
+        }
+      ]
+    }
+  ];
+
+  const [activeCatId, setActiveCatId] = useState(categories[0].id);
+  const [zoomImg, setZoomImg] = useState(null);
+  const activeCategory = categories.find((c) => c.id === activeCatId) || categories[0];
+
+  useEffect(() => {
+    if (!zoomImg) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = prev; };
+  }, [zoomImg]);
+
+  return (
+    <section id="exercises" className="section exercise-library-section">
+      <div className="section-heading center">
+        <p className="eyebrow">VISUAL REHABILITATION GUIDES</p>
+        <h2>Illustrated Physiotherapy Exercise Library</h2>
+      </div>
+
+      <div className="ex-lib-controls">
+        <div className="ex-cat-tabs" role="tablist" aria-label="Exercise Categories">
+          {categories.map((cat) => (
+            <button
+              key={cat.id}
+              type="button"
+              role="tab"
+              aria-selected={cat.id === activeCategory.id}
+              className={`ex-cat-tab ${cat.id === activeCategory.id ? "active" : ""}`}
+              onClick={() => setActiveCatId(cat.id)}
+            >
+              {cat.label}
+            </button>
+          ))}
+        </div>
+
+        <button
+          type="button"
+          className="ex-overview-btn"
+          onClick={() => setZoomImg({ src: activeCategory.overview, alt: `${activeCategory.label} 2x2 exercise overview chart` })}
+        >
+          📋 2×2 Overview Sheet
+        </button>
+      </div>
+
+      <div className="exercise-library-grid">
+        {activeCategory.cards.map((card, idx) => (
+          <button
+            key={card.src}
+            type="button"
+            className="ex-card-tile scroll-reveal-el"
+            data-reveal="bm-0"
+            style={{ "--reveal-delay": `${idx * 65}ms` }}
+            onClick={() => setZoomImg(card)}
+            aria-label={card.alt}
+          >
+            <img
+              src={card.src}
+              alt={card.alt}
+              width="1000"
+              height="1200"
+              loading="lazy"
+              decoding="async"
+            />
+          </button>
+        ))}
+      </div>
+
+      {zoomImg && (
+        <div
+          className="ex-zoom-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Exercise chart full view"
+          onClick={() => setZoomImg(null)}
+        >
+          <div className="ex-zoom-dialog" onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              className="ex-zoom-close"
+              onClick={() => setZoomImg(null)}
+              aria-label="Close exercise preview"
+            >
+              ✕ Close
+            </button>
+            <img src={zoomImg.src} alt={zoomImg.alt} loading="lazy" />
           </div>
         </div>
       )}
@@ -3493,6 +3635,7 @@ function App() {
         <CareProcess />
         <Treatments />
         <BodyMap />
+        <ExerciseLibrary />
         <ClinicBookingSection />
         <Testimonials />
         <DoctorVisitingCard />

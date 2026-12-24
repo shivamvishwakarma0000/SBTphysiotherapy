@@ -454,65 +454,306 @@ function Hero() {
 }
 
 function DoctorVisitingCard() {
+  const [isFlipped, setIsFlipped] = useState(false);
+  const [shareNote, setShareNote] = useState("");
+  const [sendingImg, setSendingImg] = useState(false);
+
+  const painListBack = [
+    "Spine & Slip Disc",
+    "Sciatica Nerve Pain",
+    "Cervical & Neck Pain",
+    "Frozen Shoulder",
+    "Knee Pain & Arthritis",
+    "Paralysis & Stroke Rehab",
+    "Cupping / Hijama",
+    "CP (Child) Therapy",
+    "Post-Surgical Rehab",
+    "Sports Injuries"
+  ];
+
+  const generateCardPngBlob = () =>
+    new Promise((resolve) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 1200;
+      canvas.height = 700;
+      const ctx = canvas.getContext("2d");
+
+      // Clean Navy-Royal Visiting Card Canvas Background
+      const bg = ctx.createLinearGradient(0, 0, 1200, 700);
+      bg.addColorStop(0, "#1E3A5F");
+      bg.addColorStop(0.55, "#1E40AF");
+      bg.addColorStop(1, "#2563EB");
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, 1200, 700);
+
+      // Clean white inner panel
+      ctx.fillStyle = "#FFFFFF";
+      ctx.beginPath();
+      ctx.roundRect(36, 36, 1128, 628, 30);
+      ctx.fill();
+
+      // Top dark slate header bar inside card
+      const topGrad = ctx.createLinearGradient(36, 36, 1164, 150);
+      topGrad.addColorStop(0, "#1E3A5F");
+      topGrad.addColorStop(1, "#2563EB");
+      ctx.fillStyle = topGrad;
+      ctx.beginPath();
+      ctx.roundRect(36, 36, 1128, 128, [30, 30, 0, 0]);
+      ctx.fill();
+
+      ctx.fillStyle = "#FFFFFF";
+      ctx.font = "900 32px sans-serif";
+      ctx.fillText("VINDHY PHYSIOTHERAPY & REHAB CENTER", 164, 96);
+      ctx.fillStyle = "#BFDBFE";
+      ctx.font = "700 20px sans-serif";
+      ctx.fillText("OFFICIAL CLINIC VISITING CARD  •  7+ YEARS EXPERIENCE", 164, 132);
+
+      // Doctor details on right side
+      ctx.fillStyle = "#0F172A";
+      ctx.font = "900 40px sans-serif";
+      ctx.fillText("Dr. Satyam Vishwakarma (PT)", 330, 232);
+      ctx.fillStyle = "#1D4ED8";
+      ctx.font = "700 24px sans-serif";
+      ctx.fillText("Chief Physiotherapist  •  DPT, BPT, CCYP (BHU)", 330, 272);
+
+      // Trust quote pill
+      ctx.fillStyle = "#EFF6FF";
+      ctx.beginPath();
+      ctx.roundRect(330, 298, 790, 56, 14);
+      ctx.fill();
+      ctx.fillStyle = "#1E293B";
+      ctx.font = "italic 700 22px sans-serif";
+      ctx.fillText("“Here is your trusted doctor that helps you get free from pain.”", 352, 334);
+
+      // Treatments treated summary
+      ctx.fillStyle = "#334155";
+      ctx.font = "800 20px sans-serif";
+      ctx.fillText("Spine & Sciatica • Cervical • Knee • Cupping • Paralysis • CP Child • Rehab", 330, 404);
+
+      // Home visit highlight badge
+      ctx.fillStyle = "#FEF3C7";
+      ctx.beginPath();
+      ctx.roundRect(330, 434, 460, 48, 12);
+      ctx.fill();
+      ctx.fillStyle = "#92400E";
+      ctx.font = "800 22px sans-serif";
+      ctx.fillText("Home Visit Facility Available (Mirzapur)", 350, 466);
+
+      // Contact & location bottom line
+      ctx.fillStyle = "#0F172A";
+      ctx.font = "800 24px sans-serif";
+      ctx.fillText("Call / WhatsApp: +91 9793093316   |   Mon–Sat (9 AM – 8 PM)", 76, 562);
+      ctx.fillStyle = "#475569";
+      ctx.font = "700 21px sans-serif";
+      ctx.fillText("Atal Chauraha (Amravati), Vindhyachal, Mirzapur (U.P.)", 76, 604);
+
+      const loadImg = (src) =>
+        new Promise((res) => {
+          const im = new Image();
+          im.crossOrigin = "anonymous";
+          im.onload = () => res(im);
+          im.onerror = () => res(null);
+          im.src = src;
+        });
+
+      Promise.all([loadImg("/vindhy-symbol.png"), loadImg("/doctor_satyam_green.png")]).then(([emblem, doc]) => {
+        if (emblem) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(100, 100, 44, 0, Math.PI * 2);
+          ctx.closePath();
+          ctx.clip();
+          ctx.fillStyle = "#FFFFFF";
+          ctx.fillRect(56, 56, 88, 88);
+          ctx.drawImage(emblem, 60, 60, 80, 80);
+          ctx.restore();
+        }
+        if (doc) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.roundRect(76, 198, 220, 290, 22);
+          ctx.clip();
+          ctx.fillStyle = "#EFF6FF";
+          ctx.fillRect(76, 198, 220, 290);
+          ctx.drawImage(doc, 76, 198, 220, 290);
+          ctx.restore();
+        }
+        canvas.toBlob((blob) => resolve(blob), "image/png");
+      });
+    });
+
+  const handleSendCardImage = async (e) => {
+    e.stopPropagation();
+    if (sendingImg) return;
+    setSendingImg(true);
+    try {
+      const blob = await generateCardPngBlob();
+      const shareText = `Dr. Satyam Vishwakarma (PT) • DPT, BPT, CCYP (BHU)\n7+ Years Experience | Home Visit Facility Available\nVindhy Physiotherapy & Rehab Center, Vindhyachal, Mirzapur\n📞 +91 9793093316`;
+      if (blob && typeof File !== "undefined" && navigator.canShare) {
+        const file = new File([blob], "Dr_Satyam_Visiting_Card.png", { type: "image/png" });
+        if (navigator.canShare({ files: [file] })) {
+          await navigator.share({
+            files: [file],
+            title: "Dr. Satyam Vishwakarma — Clinic Visiting Card",
+            text: shareText
+          });
+          setShareNote("✅ Card image ready to send!");
+          setTimeout(() => setShareNote(""), 3000);
+          setSendingImg(false);
+          return;
+        }
+      }
+      if (blob) {
+        const dlUrl = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = dlUrl;
+        a.download = "Dr_Satyam_Visiting_Card.png";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(dlUrl), 1500);
+      }
+      const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(shareText + "\n👉 https://vindhyaphysio.netlify.app/")}`;
+      window.open(waUrl, "_blank", "noopener,noreferrer");
+      setShareNote("✅ Card image downloaded — share on WhatsApp!");
+      setTimeout(() => setShareNote(""), 3500);
+    } catch (_) {
+      setShareNote("Tap again to share visiting card.");
+      setTimeout(() => setShareNote(""), 2500);
+    } finally {
+      setSendingImg(false);
+    }
+  };
+
   return (
     <section id="doctor" className="section visiting-card-section">
-      <article className="doctor-id-card scroll-reveal-el" data-reveal="zoom-in">
-        <div className="did-top-strip">
-          <div className="did-brand-left">
-            <img src="/vindhy-symbol.png" alt="Vindhy Emblem" className="did-emblem" />
-            <div>
-              <span className="did-clinic-name">Vindhy Physiotherapy &amp; Rehab Center</span>
-              <span className="did-card-tag">OFFICIAL PHYSIO VISITING CARD</span>
-            </div>
-          </div>
-          <span className="did-exp-badge">🏆 7+ Years Experience</span>
-        </div>
+      <div className="section-heading center">
+        <p className="eyebrow">SAVE OR SHARE</p>
+        <h2>Clinic Visiting Card</h2>
+      </div>
 
-        <div className="did-body-grid">
-          <div className="did-photo-wrap">
-            <img
-              src="/doctor_satyam_green.png"
-              alt="Dr. Satyam Vishwakarma - Chief Physiotherapist"
-              className="did-photo-img"
-              loading="lazy"
-            />
-          </div>
-
-          <div className="did-info-col">
-            <h2 className="did-doc-name">Dr. Satyam Vishwakarma (PT)</h2>
-            <p className="did-doc-role">Chief Physiotherapist • DPT, BPT, CCYP (BHU)</p>
-            <p className="did-trust-quote">
-              “Here is your trusted doctor that helps you get free from pain.”
-            </p>
-            <div className="did-home-visit-box">
-              <span>🏠</span>
-              <strong>Home Visit Facility Available</strong>
-              <small>(Vindhyachal &amp; Mirzapur)</small>
+      <div
+        className="visiting-flip-container scroll-reveal-el"
+        data-reveal="zoom-in"
+        onClick={() => setIsFlipped((prev) => !prev)}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setIsFlipped((prev) => !prev); } }}
+        aria-label="Interactive Visiting Card — tap to turn between front and back"
+      >
+        <div className={`visiting-flip-inner ${isFlipped ? "is-flipped" : ""}`}>
+          {/* FRONT FACE: Essential Clinic Visiting Card Info */}
+          <article className="doctor-id-card did-face did-face-front">
+            <div className="did-top-strip">
+              <div className="did-brand-left">
+                <img src="/vindhy-symbol.png" alt="Vindhy Emblem" className="did-emblem" />
+                <div>
+                  <span className="did-clinic-name">Vindhy Physiotherapy &amp; Rehab</span>
+                  <span className="did-card-tag">VISITING CARD • TAP TO TURN</span>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="did-send-img-btn"
+                onClick={handleSendCardImage}
+                disabled={sendingImg}
+                title="Send Visiting Card Image on WhatsApp"
+              >
+                <span>📤</span>
+                <span>{sendingImg ? "Creating..." : "Send"}</span>
+              </button>
             </div>
-            <div className="did-meta-lines">
-              <span>📍 Atal Chauraha (Amravati), Vindhyachal, Mirzapur</span>
-              <span>📞 +91 9793093316 • Mon–Sat (9 AM – 8 PM)</span>
-            </div>
-          </div>
-        </div>
 
-        <div className="did-actions-row">
-          <a href={`tel:${phonePrimary}`} className="did-action-btn call">
-            <CallIcon /> Call Now
-          </a>
-          <a
-            href={`https://api.whatsapp.com/send?phone=91${phoneWhatsApp}&text=${encodeURIComponent("Hello Dr. Satyam Vishwakarma, I saw your visiting card and would like to book a consultation / home visit.")}`}
-            target="_blank"
-            rel="noreferrer"
-            className="did-action-btn wa"
-          >
-            <WhatsAppIcon /> WhatsApp
-          </a>
-          <a href="#consultation" className="did-action-btn book" onClick={() => window.dispatchEvent(new CustomEvent("highlight-assessment"))}>
-            Book Free Visit ↗
-          </a>
+            <div className="did-body-grid">
+              <div className="did-photo-wrap">
+                <img
+                  src="/doctor_satyam_green.png"
+                  alt="Dr. Satyam Vishwakarma - Chief Physiotherapist"
+                  className="did-photo-img"
+                  loading="lazy"
+                />
+              </div>
+
+              <div className="did-info-col">
+                <div className="did-name-exp-row">
+                  <h3 className="did-doc-name">Dr. Satyam Vishwakarma (PT)</h3>
+                  <span className="did-exp-badge">🏆 7+ Years Experience</span>
+                </div>
+                <p className="did-doc-role">Physiotherapist • DPT, BPT, CCYP (BHU)</p>
+                <p className="did-trust-quote">
+                  “Here is your trusted doctor that helps you get free from pain.”
+                </p>
+                <div className="did-home-visit-box">
+                  <span>🏠</span>
+                  <strong>Home Visit Facility Available</strong>
+                  <small>(Mirzapur &amp; Vindhyachal)</small>
+                </div>
+                <div className="did-meta-lines">
+                  <span>📞 +91 9793093316 • 📍 Atal Chauraha, Vindhyachal</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="did-flip-footer-hint">
+              <span>↻ Tap card to turn back &amp; see all treatments</span>
+            </div>
+          </article>
+
+          {/* BACK FACE: Treatments & Pain Areas List */}
+          <article className="doctor-id-card did-face did-face-back">
+            <div className="did-top-strip">
+              <div className="did-brand-left">
+                <img src="/vindhy-symbol.png" alt="Vindhy Emblem" className="did-emblem" />
+                <div>
+                  <span className="did-clinic-name">Specialized Treatments &amp; Care</span>
+                  <span className="did-card-tag">BACK SIDE • TAP TO FLIP FRONT</span>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="did-send-img-btn"
+                onClick={handleSendCardImage}
+                disabled={sendingImg}
+                title="Send Visiting Card Image on WhatsApp"
+              >
+                <span>📤</span>
+                <span>{sendingImg ? "Creating..." : "Send"}</span>
+              </button>
+            </div>
+
+            <div className="did-back-body">
+              <div className="did-back-pains-grid">
+                {painListBack.map((item) => (
+                  <span key={item} className="did-pain-chip">✓ {item}</span>
+                ))}
+              </div>
+              <div className="did-back-info-bar">
+                <span>🏠 Home Visit Facility Available</span>
+                <span>•</span>
+                <span>⏰ Mon–Sat: 9 AM – 8 PM</span>
+              </div>
+              <div className="did-actions-row" onClick={(e) => e.stopPropagation()}>
+                <a href={`tel:${phonePrimary}`} className="did-action-btn call">
+                  <CallIcon /> Call
+                </a>
+                <a
+                  href={`https://api.whatsapp.com/send?phone=91${phoneWhatsApp}&text=${encodeURIComponent("Hello Dr. Satyam Vishwakarma, I would like to book a physiotherapy consultation / home visit.")}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="did-action-btn wa"
+                >
+                  <WhatsAppIcon /> WhatsApp
+                </a>
+                <a href="#consultation" className="did-action-btn book" onClick={() => window.dispatchEvent(new CustomEvent("highlight-assessment"))}>
+                  Book Visit ↗
+                </a>
+              </div>
+            </div>
+          </article>
         </div>
-      </article>
+      </div>
+
+      {shareNote && <div className="did-share-toast">{shareNote}</div>}
     </section>
   );
 }
@@ -3032,12 +3273,12 @@ function App() {
       />
       <main>
         <Hero />
-        <DoctorVisitingCard />
         <CareProcess />
         <Treatments />
         <BodyMap />
         <ClinicBookingSection />
         <Testimonials />
+        <DoctorVisitingCard />
       </main>
       <Footer
         onOpenDoctorPortal={openDoctorPortal}

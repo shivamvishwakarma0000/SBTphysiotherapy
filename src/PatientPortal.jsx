@@ -1761,8 +1761,13 @@ export default function PatientPortal({ onClose, themeProps }) {
                               </div>
                               <div className="appt-body">
                                 <p><strong>Preferred Date:</strong> {cleanDateOnly(appt.appointmentDate || appt.date)}</p>
-                                <p><strong>Condition:</strong> {appt.painArea || "Physiotherapy Consultation"}</p>
+                                <p><strong>Condition:</strong> {appt.painArea || appt.service || "Physiotherapy Consultation"}</p>
                                 {appt.concern && <p><strong>Notes:</strong> {appt.concern}</p>}
+                                {isRejected && appt.rejectionReason && (
+                                  <p style={{ background: "#fef2f2", border: "1px solid #fecaca", borderRadius: "8px", padding: "6px 10px", color: "#991b1b", fontWeight: "700", marginTop: "6px" }}>
+                                    <strong>Doctor Reason:</strong> {appt.rejectionReason}
+                                  </p>
+                                )}
                                 <small>Submitted on {cleanDateOnly(appt.date)} {cleanTimeOnly(appt.time) ? `at ${cleanTimeOnly(appt.time)}` : ""}</small>
                               </div>
                             </div>

@@ -338,6 +338,10 @@ function doPost(e) {
       return handlePublicEnquiry(ss, data);
     }
 
+    if (action === "doctor_update_enquiry_status") {
+      return handleDoctorUpdateEnquiryStatus(ss, data);
+    }
+
     if (action === "submit_review") {
       return handleSubmitPublicReview(ss, data);
     }
@@ -861,29 +865,95 @@ function handlePatientPostAction(ss, patientId, action, payload) {
 
 function handlePublicEnquiry(ss, data) {
   var enquirySheet = ss.getSheetByName("ENQUIRIES") || ss.insertSheet("ENQUIRIES");
-  var newId = data.id || ("ENQ-" + Date.now().toString().slice(-6));
-  var today = new Date().toISOString().slice(0, 10);
-  var time = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
+  var headers = [
+    "id", "date", "time", "name", "phone", "painArea",
+    "duration", "appointmentDate", "concern", "status",
+    "linkedPatientId", "metaNote", "createdAt", "updatedAt"
+  ];
+  ensureSheetHeaders(enquirySheet, headers, "#1E3A5F", "#ffffff");
 
-  enquirySheet.appendRow([
+  var newId = String(data.id || data.enquiryId || ("ENQ-" + Date.now().toString().slice(-6))).trim();
+  var today = Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd");
+  var timeNow = Utilities.formatDate(new Date(), "Asia/Kolkata", "hh:mm a");
+
+  var rowVals = [
     newId,
     data.date || today,
-    data.time || time,
-    data.name || "Anonymous",
+    data.time || timeNow,
+    data.name || data.patientName || "Anonymous",
     data.phone || "",
-    data.painArea || "General Consultation",
+    data.painArea || data.service || data.reason || "General Consultation",
     data.duration || "Recent",
-    data.appointmentDate || "Flexible",
-    data.concern || "",
-    "NEW",
-    "",
-    "",
-    new Date().toISOString(),
+    data.appointmentDate || data.date || "Flexible",
+    data.concern || data.message || "",
+    data.status || "NEW",
+    data.linkedPatientId || data.patientId || "",
+    data.rejectionReason || data.confirmedTime || "",
+    data.createdAt || new Date().toISOString(),
     new Date().toISOString()
-  ]);
+  ];
 
-  logAudit("PUBLIC", "GUEST", "SUBMIT_ENQUIRY", newId, "SUCCESS");
-  return successResponse({ id: newId }, "Consultation enquiry received.");
+  var existingRow = -1;
+  if (enquirySheet.getLastRow() > 1) {
+    var ids = enquirySheet.getRange(2, 1, enquirySheet.getLastRow() - 1, 1).getValues();
+    for (var i = 0; i < ids.length; i++) {
+      if (String(ids[i][0] || "").trim().toUpperCase() === newId.toUpperCase()) {
+        existingRow = i + 2;
+        break;
+      }
+    }
+  }
+
+  if (existingRow > 0) {
+    enquirySheet.getRange(existingRow, 1, 1, rowVals.length).setValues([rowVals]);
+  } else {
+    enquirySheet.appendRow(rowVals);
+  }
+
+  logAudit("PUBLIC", data.patientId || "GUEST", "SUBMIT_ENQUIRY", newId, "SUCCESS");
+  return successResponse({ id: newId, status: rowVals[9] }, "Consultation enquiry recorded.");
+}
+
+function handleDoctorUpdateEnquiryStatus(ss, data) {
+  var targetId = String((data && (data.enquiryId || data.id || data.appointmentId)) || "").trim().toUpperCase();
+  var nextStatus = String((data && data.status) || "Approved").trim();
+  var linkedPid = String((data && (data.linkedPatientId || data.patientId)) || "").trim();
+  var confirmedTime = String((data && data.confirmedTime) || "").trim();
+  var rejectionReason = String((data && data.rejectionReason) || "").trim();
+  var eSheet = ss.getSheetByName("ENQUIRIES");
+  if (!eSheet || eSheet.getLastRow() < 2) {
+    return errorResponse("NOT_FOUND", "Enquiries sheet empty.");
+  }
+
+  var maxCols = Math.max(eSheet.getLastColumn(), 14);
+  var rows = eSheet.getRange(2, 1, eSheet.getLastRow() - 1, maxCols).getValues();
+  for (var i = 0; i < rows.length; i++) {
+    if (String(rows[i][0] || "").trim().toUpperCase() === targetId) {
+      var rNum = i + 2;
+      if (confirmedTime) {
+        eSheet.getRange(rNum, 3).setValue(confirmedTime);
+      }
+      eSheet.getRange(rNum, 10).setValue(nextStatus);
+      if (linkedPid) {
+        eSheet.getRange(rNum, 11).setValue(linkedPid);
+      }
+      if (rejectionReason) {
+        eSheet.getRange(rNum, 12).setValue("REASON:" + rejectionReason);
+      } else if (confirmedTime) {
+        eSheet.getRange(rNum, 12).setValue("TIME:" + confirmedTime);
+      }
+      eSheet.getRange(rNum, 14).setValue(new Date().toISOString());
+      logAudit("DOCTOR", AUTHORIZED_DOCTOR_EMAIL, "UPDATE_ENQUIRY_STATUS", targetId + "->" + nextStatus, "OK");
+      return successResponse({
+        enquiryId: targetId,
+        status: nextStatus,
+        linkedPatientId: linkedPid,
+        confirmedTime: confirmedTime,
+        rejectionReason: rejectionReason
+      }, "Enquiry status updated cleanly.");
+    }
+  }
+  return errorResponse("NOT_FOUND", "Enquiry ID not found in Google Sheet.");
 }
 
 // =============================================================================
@@ -1491,11 +1561,35 @@ function handleDoctorTogglePatientStatus(ss, data) {
 }
 
 function collectSheetSnapshotData_(ss) {
+  var rawPatients = [];
+  var activePatientPids = {};
+  var activePatientPhones = {};
+  var waitingPatientPids = {};
   var patients = [];
   var visits = [];
   var enquiries = [];
 
-  // 1. Collect VISITS first so we know exact visit count per patientId & phone
+  // 1. Collect PATIENTS first so orphan VISITS from previously deleted patients never leak in or attach to waiting patients
+  var pSheet = ss.getSheetByName("PATIENTS");
+  if (pSheet && pSheet.getLastRow() > 1) {
+    var pCols = Math.min(Math.max(pSheet.getLastColumn(), 12), 26);
+    var pData = pSheet.getRange(2, 1, pSheet.getLastRow() - 1, pCols).getValues();
+    pData.forEach(function(r) {
+      if (r[0]) {
+        var pidKey = String(r[0]).trim().toUpperCase();
+        var phKey = normalizePhone(r[5]);
+        var rawStatus = String(r[11] || "").trim();
+        activePatientPids[pidKey] = true;
+        if (phKey.length === 10) activePatientPhones[phKey] = true;
+        if (rawStatus.toLowerCase().indexOf("wait") !== -1) {
+          waitingPatientPids[pidKey] = true;
+        }
+        rawPatients.push({ r: r, pCols: pCols, pidKey: pidKey, phKey: phKey, rawStatus: rawStatus });
+      }
+    });
+  }
+
+  // 2. Collect VISITS belonging only to active Patients in PATIENTS sheet
   var visitCountByPid = {};
   var visitCountByPhone = {};
   var vSheet = ss.getSheetByName("VISITS");
@@ -1504,6 +1598,13 @@ function collectSheetSnapshotData_(ss) {
     var vData = vSheet.getRange(2, 1, vSheet.getLastRow() - 1, vCols).getValues();
     vData.forEach(function(r) {
       if (r[0] && r[1]) {
+        var vPid = String(r[1]).trim().toUpperCase();
+        var vPh = normalizePhone(r[3]);
+        var belongsToExisting = Boolean(activePatientPids[vPid] || (vPh.length === 10 && activePatientPhones[vPh]));
+        if (!belongsToExisting) return;
+        // Skip visits against a patient explicitly marked Waiting for Doctor unless visit ID matches their exact PID
+        if (waitingPatientPids[vPid]) return;
+
         var rawAmt = vCols >= 16 ? r[15] : "";
         var cleanAmtStr = (rawAmt !== undefined && rawAmt !== null && String(rawAmt).trim() !== "")
           ? ("₹" + String(rawAmt).replace(/[^0-9]/g, ""))
@@ -1514,8 +1615,6 @@ function collectSheetSnapshotData_(ss) {
         var formattedTime = (r[6] instanceof Date)
           ? Utilities.formatDate(r[6], "Asia/Kolkata", "hh:mm a")
           : String(r[6] || "");
-        var vPid = String(r[1]).trim().toUpperCase();
-        var vPh = normalizePhone(r[3]);
         if (vPid) visitCountByPid[vPid] = (visitCountByPid[vPid] || 0) + 1;
         if (vPh.length === 10) visitCountByPhone[vPh] = (visitCountByPhone[vPh] || 0) + 1;
 
@@ -1542,70 +1641,77 @@ function collectSheetSnapshotData_(ss) {
     });
   }
 
-  // 2. Collect PATIENTS and preserve Waiting for Doctor whenever 0 visits & no confirmed diagnosis
-  var pSheet = ss.getSheetByName("PATIENTS");
-  if (pSheet && pSheet.getLastRow() > 1) {
-    var pCols = Math.min(Math.max(pSheet.getLastColumn(), 12), 26);
-    var pData = pSheet.getRange(2, 1, pSheet.getLastRow() - 1, pCols).getValues();
-    pData.forEach(function(r) {
-      if (r[0]) {
-        var pidKey = String(r[0]).trim().toUpperCase();
-        var phKey = normalizePhone(r[5]);
-        var matchedVisitCount = Math.max(
+  // 3. Build PATIENTS array preserving Waiting for Doctor cleanly when unconfirmed
+  rawPatients.forEach(function(item) {
+    var r = item.r;
+    var pCols = item.pCols;
+    var pidKey = item.pidKey;
+    var phKey = item.phKey;
+    var rawStatus = item.rawStatus;
+
+    var matchedVisitCount = rawStatus.toLowerCase().indexOf("wait") !== -1
+      ? (visitCountByPid[pidKey] || 0)
+      : Math.max(
           visitCountByPid[pidKey] || 0,
           phKey.length === 10 ? (visitCountByPhone[phKey] || 0) : 0
         );
-        var rawStatus = String(r[11] || "").trim();
-        var hasDiag = (pCols >= 15 && String(r[14] || "").trim() !== "");
-        var resolvedStatus;
-        if (rawStatus.toLowerCase().indexOf("complete") !== -1) {
-          resolvedStatus = rawStatus;
-        } else if (matchedVisitCount > 0) {
-          resolvedStatus = (rawStatus && rawStatus.toLowerCase().indexOf("wait") === -1) ? rawStatus : "Active";
-        } else if (!rawStatus || rawStatus.toLowerCase().indexOf("wait") !== -1 || (rawStatus === "Active" && !hasDiag)) {
-          resolvedStatus = "Waiting for Doctor";
-        } else {
-          resolvedStatus = rawStatus;
-        }
+    var hasDiag = (pCols >= 15 && String(r[14] || "").trim() !== "");
+    var resolvedStatus;
+    if (rawStatus.toLowerCase().indexOf("complete") !== -1) {
+      resolvedStatus = rawStatus;
+    } else if (rawStatus.toLowerCase().indexOf("wait") !== -1 && (visitCountByPid[pidKey] || 0) === 0) {
+      resolvedStatus = "Waiting for Doctor";
+    } else if (matchedVisitCount > 0) {
+      resolvedStatus = (rawStatus && rawStatus.toLowerCase().indexOf("wait") === -1) ? rawStatus : "Active";
+    } else if (!rawStatus || rawStatus.toLowerCase().indexOf("wait") !== -1 || (rawStatus === "Active" && !hasDiag)) {
+      resolvedStatus = "Waiting for Doctor";
+    } else {
+      resolvedStatus = rawStatus;
+    }
 
-        var obj = {
-          patientId: String(r[0]),
-          registrationDate: String(r[1]),
-          name: String(r[2]),
-          age: String(r[3]),
-          gender: String(r[4]),
-          phone: String(r[5]),
-          altPhone: String(r[6]),
-          address: String(r[7]),
-          dob: String(r[8]),
-          emergencyContact: String(r[9]),
-          firstVisitReason: String(r[10]),
-          status: resolvedStatus,
-          totalVisits: matchedVisitCount
-        };
-        if (pCols >= 15 && r[14]) obj.lastDiagnosis = String(r[14]);
-        if (pCols >= 16 && r[15]) obj.lastFee = String(r[15]);
-        if (pCols >= 17 && r[16]) obj.followUpDate = String(r[16]);
-        if (pCols >= 18 && r[17]) obj.followUpTime = String(r[17]);
-        if (pCols >= 19 && String(r[18]).toLowerCase() === "true") obj.isDailyCourse = true;
-        if (pCols >= 20 && r[19]) obj.dailyCourseDuration = String(r[19]);
-        if (pCols >= 21 && r[20]) obj.dailyCourseStartDate = String(r[20]);
-        if (pCols >= 22 && r[21]) obj.dailyCourseEndDate = String(r[21]);
-        if (pCols >= 23 && r[22]) obj.packageTotalPrice = Number(r[22]) || 0;
-        if (pCols >= 24 && r[23]) obj.packagePerSessionFee = Number(r[23]) || 200;
-        if (pCols >= 25 && r[24]) obj.recoveredCondition = String(r[24]);
-        if (pCols >= 26 && r[25]) obj.treatmentCompletedDate = String(r[25]);
-        patients.push(obj);
-      }
-    });
-  }
+    var obj = {
+      patientId: String(r[0]),
+      registrationDate: String(r[1]),
+      name: String(r[2]),
+      age: String(r[3]),
+      gender: String(r[4]),
+      phone: String(r[5]),
+      altPhone: String(r[6]),
+      address: String(r[7]),
+      dob: String(r[8]),
+      emergencyContact: String(r[9]),
+      firstVisitReason: String(r[10]),
+      status: resolvedStatus,
+      totalVisits: resolvedStatus === "Waiting for Doctor" ? 0 : matchedVisitCount
+    };
+    if (pCols >= 15 && r[14]) obj.lastDiagnosis = String(r[14]);
+    if (pCols >= 16 && r[15]) obj.lastFee = String(r[15]);
+    if (pCols >= 17 && r[16]) obj.followUpDate = String(r[16]);
+    if (pCols >= 18 && r[17]) obj.followUpTime = String(r[17]);
+    if (pCols >= 19 && String(r[18]).toLowerCase() === "true") obj.isDailyCourse = true;
+    if (pCols >= 20 && r[19]) obj.dailyCourseDuration = String(r[19]);
+    if (pCols >= 21 && r[20]) obj.dailyCourseStartDate = String(r[20]);
+    if (pCols >= 22 && r[21]) obj.dailyCourseEndDate = String(r[21]);
+    if (pCols >= 23 && r[22]) obj.packageTotalPrice = Number(r[22]) || 0;
+    if (pCols >= 24 && r[23]) obj.packagePerSessionFee = Number(r[23]) || 200;
+    if (pCols >= 25 && r[24]) obj.recoveredCondition = String(r[24]);
+    if (pCols >= 26 && r[25]) obj.treatmentCompletedDate = String(r[25]);
+    patients.push(obj);
+  });
 
   var eSheet = ss.getSheetByName("ENQUIRIES");
   if (eSheet && eSheet.getLastRow() > 1) {
-    var eData = eSheet.getRange(2, 1, eSheet.getLastRow() - 1, 10).getValues();
+    var eCols = Math.min(Math.max(eSheet.getLastColumn(), 10), 14);
+    var eData = eSheet.getRange(2, 1, eSheet.getLastRow() - 1, eCols).getValues();
     eData.forEach(function(r) {
       if (r[0]) {
-        enquiries.push({
+        var metaStr = (eCols >= 12 && r[11]) ? String(r[11]) : "";
+        var linkedPid = (eCols >= 11 && r[10]) ? String(r[10]).trim() : "";
+        var rejReason = "";
+        if (metaStr.indexOf("REASON:") === 0) {
+          rejReason = metaStr.slice(7).trim();
+        }
+        var enqObj = {
           id: String(r[0]),
           date: String(r[1]),
           time: String(r[2]),
@@ -1616,7 +1722,15 @@ function collectSheetSnapshotData_(ss) {
           appointmentDate: String(r[7]),
           concern: String(r[8]),
           status: String(r[9]) || "NEW"
-        });
+        };
+        if (linkedPid) {
+          enqObj.linkedPatientId = linkedPid;
+          enqObj.patientId = linkedPid;
+        }
+        if (rejReason) {
+          enqObj.rejectionReason = rejReason;
+        }
+        enquiries.push(enqObj);
       }
     });
   }

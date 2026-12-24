@@ -410,8 +410,9 @@ export default function DoctorPortal({ onClose, themeProps }) {
   const [planJustConfirmed, setPlanJustConfirmed] = useState(false);
   const [showAllReceipts, setShowAllReceipts] = useState(false);
 
-  // Doctor Appointment Timing Approval Modal State
+  // Doctor Appointment Timing Approval Modal & Rejection Reason Modal State
   const [timingModalData, setTimingModalData] = useState(null);
+  const [rejectModalData, setRejectModalData] = useState(null);
 
   const openTimingApprovalModal = (item) => {
     const rawDate = item.appointmentDate || item.date || new Date();
@@ -428,46 +429,92 @@ export default function DoctorPortal({ onClose, themeProps }) {
       phone: pPhone,
       date: cleanDateOnly(rawDate),
       time: cleanTimeOnly(rawTime) || "10:30 AM",
-      reason: item.service || item.reason || item.painArea || "Physiotherapy Rehabilitation Session"
+      reason: item.service || item.reason || item.painArea || "Physiotherapy Rehabilitation Session",
+      approvedDone: false
     });
   };
 
   const handleConfirmTimingApproval = async () => {
     if (!timingModalData) return;
-    const { aptId, patientId, patientName, phone, date, time } = timingModalData;
-    const cleanPhone = String(phone || "").replace(/\D/g, "").slice(-10);
+    const { aptId, patientId, patientName, date, time } = timingModalData;
 
-    // 1. Optimistic state update in enquiries
-    setEnquiries(prev => prev.map(item => 
+    // 1. Mark Approved FIRST in state + Google Sheet (no auto-jumping WhatsApp before done!)
+    setEnquiries(prev => prev.map(item =>
       (String(item.id) === String(aptId) || String(item.enquiryId) === String(aptId) || (item.appointmentId && String(item.appointmentId) === String(aptId)))
         ? { ...item, status: "Approved", time }
         : item
     ));
 
-    // 2. If viewing a selected patient, update their profile followUpTime/followUpDate
     if (selectedPatient && (selectedPatient.patientId === patientId || !patientId)) {
       setSelectedPatient(prev => prev ? { ...prev, followUpDate: date, followUpTime: time } : prev);
     }
 
-    setLeadActionToast(`✅ Appointment on ${date} at ${time} approved for ${patientName}!`);
-    setTimeout(() => setLeadActionToast(""), 4000);
+    setTimingModalData(prev => prev ? { ...prev, approvedDone: true } : null);
+    setLeadActionToast(`✅ Appointment Approved on ${date} at ${time} for ${patientName}! Click "Inform on WhatsApp" to notify patient.`);
+    setTimeout(() => setLeadActionToast(""), 5000);
 
-    // 3. Open WhatsApp synchronously before awaiting async calls so browser pop-up blocker doesn't block it
-    if (cleanPhone) {
-      const waMsg = `Namaste ${patientName} ji, your physiotherapy appointment on ${date} at ${time} has been APPROVED by Dr. Satyam Vishwakarma at Vindhy Physiotherapy & Rehab Center (Reg: PHY/11123). Please arrive 5 minutes before your scheduled slot. See you soon!`;
-      window.open(`https://wa.me/91${cleanPhone}?text=${encodeURIComponent(waMsg)}`, "_blank");
-    }
-
-    // 4. Close modal
-    setTimingModalData(null);
-
-    // 5. Persist to API / Supabase / Google Sheets
     try {
       await api.updateEnquiryStatus(aptId, "Approved", patientId, time);
       fetchEnquiries();
     } catch (err) {
       console.error("Error updating appointment approval timing:", err);
     }
+  };
+
+  const openRejectAppointmentModal = (item) => {
+    const rawDate = item.appointmentDate || item.date || new Date();
+    const pName = item.name || item.patientName || (selectedPatient ? selectedPatient.name : "Patient");
+    const pPhone = item.phone || (selectedPatient ? selectedPatient.phone : "");
+    const pId = item.patientId || item.linkedPatientId || (selectedPatient ? selectedPatient.patientId : null);
+    const aptId = item.id || item.enquiryId || item.appointmentId;
+    setRejectModalData({
+      aptId,
+      patientId: pId,
+      patientName: pName,
+      phone: pPhone,
+      date: cleanDateOnly(rawDate),
+      time: cleanTimeOnly(item.time) || "",
+      reason: item.rejectionReason || "Doctor Not Available on Selected Date"
+    });
+  };
+
+  const handleConfirmRejectAppointment = async () => {
+    if (!rejectModalData) return;
+    const { aptId, patientId, patientName, reason } = rejectModalData;
+    const cleanReason = String(reason || "").trim() || "Doctor Not Available on Selected Date";
+
+    // 1. Mark Rejected FIRST in state + Google Sheet
+    setEnquiries(prev => prev.map(item =>
+      (String(item.id) === String(aptId) || String(item.enquiryId) === String(aptId) || (item.appointmentId && String(item.appointmentId) === String(aptId)))
+        ? { ...item, status: "Rejected", rejectionReason: cleanReason }
+        : item
+    ));
+
+    setRejectModalData(prev => prev ? { ...prev, reason: cleanReason, rejectedDone: true } : null);
+    setLeadActionToast(`❌ Appointment Rejected for ${patientName}. Click "Inform on WhatsApp" to share the reason.`);
+    setTimeout(() => setLeadActionToast(""), 5000);
+
+    try {
+      await api.updateEnquiryStatus(aptId, "Rejected", patientId, null, cleanReason);
+      fetchEnquiries();
+    } catch (err) {
+      console.error("Error rejecting appointment:", err);
+    }
+  };
+
+  const getAppointmentWhatsAppUrl = (item, mode = "approved") => {
+    const cleanPhone = String(item.phone || "").replace(/\D/g, "").slice(-10);
+    if (!cleanPhone) return "";
+    const pName = item.patientName || item.name || "Patient";
+    const dt = cleanDateOnly(item.date || item.appointmentDate || "") || "your scheduled date";
+    const tm = cleanTimeOnly(item.time) || item.time || "10:30 AM";
+    if (mode === "rejected") {
+      const why = item.rejectionReason || item.reason || "Doctor unavailable on requested date";
+      const msg = `Namaste *${pName} ji* 🙏\n\nRegarding your physiotherapy appointment request for *${dt}*${tm ? ` (${tm})` : ""} at *Vindhy Physiotherapy & Rehab Center*:\n\n❌ *Status:* Unable to confirm this slot.\n📝 *Reason:* ${why}\n\nKindly book another available slot in your Patient Portal or call +91 9793093316.\n\n*Dr. Satyam Vishwakarma (PT)*`;
+      return `https://api.whatsapp.com/send?phone=91${cleanPhone}&text=${encodeURIComponent(msg)}`;
+    }
+    const msg = `Namaste *${pName} ji* 🙏\n\nYour physiotherapy appointment at *Vindhy Physiotherapy & Rehab Center* is *APPROVED* ✅\n\n📅 *Date:* ${dt}\n⏰ *Time:* ${tm}\n🩺 *Doctor:* Dr. Satyam Vishwakarma (PT)\n\nPlease arrive 5 minutes before your scheduled slot.\n📞 +91 9793093316`;
+    return `https://api.whatsapp.com/send?phone=91${cleanPhone}&text=${encodeURIComponent(msg)}`;
   };
 
   // Manual Date Range Treatment Plan States
@@ -702,9 +749,28 @@ export default function DoctorPortal({ onClose, themeProps }) {
 
   const getNowTimeStr = () => new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
 
+  const isExistingPatientBooking = (e) => {
+    if (!e) return false;
+    const st = String(e.status || "").trim();
+    const isApptType =
+      st === "Pending Approval" ||
+      st === "Pending" ||
+      st === "Approved" ||
+      st === "Rejected" ||
+      e.type === "Follow-up" ||
+      String(e.id || "").startsWith("APT-");
+    if (isApptType && (e.patientId || e.linkedPatientId)) return true;
+    const cleanEPhone = String(e.phone || "").replace(/\D/g, "").slice(-10);
+    return Boolean(isApptType && cleanEPhone && patients.some(p => String(p.phone || "").replace(/\D/g, "").slice(-10) === cleanEPhone));
+  };
+
   const isEnquiryEnrolled = (e) => {
     if (!e) return false;
-    if (e.status === "Converted" || String(e.status || "").startsWith("Linked:") || e.linkedPatientId) return true;
+    const st = String(e.status || "").trim();
+    // Existing-patient Appointments (Pending Approval / Approved / Rejected) stay visible in Active Bookings, never buried under Archive
+    if (st === "Pending Approval" || st === "Pending" || st === "Approved" || st === "Rejected") return false;
+    if (st === "Converted" || st.startsWith("Linked:") || st === "Completed") return true;
+    if (e.linkedPatientId) return true;
     const cleanEPhone = String(e.phone || "").replace(/\D/g, "").slice(-10);
     const cleanEName = String(e.name || "").trim().toLowerCase();
     if (cleanEPhone && patients.some(p => String(p.phone || "").replace(/\D/g, "").slice(-10) === cleanEPhone)) return true;
@@ -1412,10 +1478,11 @@ export default function DoctorPortal({ onClose, themeProps }) {
           (cleanPhone && p.phone && String(p.phone).replace(/\D/g, "").slice(-10) === cleanPhone)
       );
 
-      // Skip completed patients from online bookings if already enrolled and finished
+      // Keep completed patients with an active self-booked appointment so doctor can Approve/Reject!
       if (matchedP) {
         const mStatus = String(matchedP.status || "").toLowerCase();
-        if (mStatus === "completed" || mStatus.includes("complete") || mStatus.includes("recovered")) return;
+        const isPendingSelfBook = e.status === "Pending Approval" || e.status === "Pending" || e.status === "Approved";
+        if ((mStatus === "completed" || mStatus.includes("complete") || mStatus.includes("recovered")) && !isPendingSelfBook) return;
       }
 
       const key = matchedP?.patientId || e.patientId || e.linkedPatientId || cleanPhone || e.id;
@@ -2307,44 +2374,72 @@ export default function DoctorPortal({ onClose, themeProps }) {
     }
   };
 
-  const handleDirectEnrollFromQueue = async (patient) => {
+  // Confirm explicitly via in-app modal before marking Active & generating Visit #1 receipt
+  const handleDirectEnrollFromQueue = (patient) => {
     if (!patient || processingQueuePatientId === patient.patientId) return;
-    setProcessingQueuePatientId(patient.patientId);
-    try {
-      const todayIso = getTodayISTIso();
-      const alreadyHasVisitToday = [...(allVisits || []), ...(todayVisits || [])].some(
-        (v) => v && doesVisitBelongToPatient(v, patient) && isSameDayIST(v.date || v.visitDate, todayIso)
-      );
-      if (alreadyHasVisitToday) {
-        await api.updatePatient(patient.patientId, { ...patient, status: "Active" });
-        setPatients(prev => prev.map(p => p.patientId === patient.patientId ? { ...p, status: "Active" } : p));
-        setLeadActionToast(`✅ ${patient.name} (${patient.patientId}) already has today's visit — marked Active without duplicate!`);
-        setTimeout(() => setLeadActionToast(""), 4000);
-        await Promise.all([fetchPatients(), fetchStats(), fetchTodayVisits(), fetchAllVisits()]);
-        return;
-      }
-
-      const chosenFee = patient.lastFee
-        ? (String(patient.lastFee).startsWith("₹") ? patient.lastFee : `₹${String(patient.lastFee).replace(/[^0-9]/g, "")}`)
-        : (patient.packagePerSessionFee ? `₹${patient.packagePerSessionFee}` : (patient.fee ? `₹${String(patient.fee).replace(/[^0-9]/g, "")}` : "₹200"));
-
-      await api.finalizeConsultation(patient.patientId, {
-        reason: patient.firstVisitReason || "Physiotherapy Consultation",
-        complaint: patient.complaint || "Initial consultation completed.",
-        diagnosis: "Clinical Evaluation - Active Rehabilitation",
-        treatmentNotes: "Patient enrolled directly from waiting room.",
-        fee: chosenFee
+    const todayIso = getTodayISTIso();
+    const alreadyHasVisitToday = [...(allVisits || []), ...(todayVisits || [])].some(
+      (v) => v && doesVisitBelongToPatient(v, patient) && isSameDayIST(v.date || v.visitDate, todayIso)
+    );
+    if (alreadyHasVisitToday) {
+      setConfirmActionModal({
+        title: "✅ Mark Enrolled & Active?",
+        message: `${patient.name} (${patient.patientId}) already has a visit recorded today. Mark them Enrolled & Active without creating a duplicate visit?`,
+        confirmLabel: "Yes, Mark Active",
+        confirmColor: "#059669",
+        onConfirm: async () => {
+          setProcessingQueuePatientId(patient.patientId);
+          try {
+            await api.updatePatient(patient.patientId, { ...patient, status: "Active" });
+            setPatients(prev => prev.map(p => p.patientId === patient.patientId ? { ...p, status: "Active" } : p));
+            setLeadActionToast(`✅ ${patient.name} (${patient.patientId}) marked Active without duplicate!`);
+            setTimeout(() => setLeadActionToast(""), 4000);
+            await Promise.all([fetchPatients(), fetchStats(), fetchTodayVisits(), fetchAllVisits()]);
+          } finally {
+            setProcessingQueuePatientId(null);
+          }
+        }
       });
-      setPatients(prev => prev.map(p => p.patientId === patient.patientId ? { ...p, status: "Active", totalVisits: Math.max(1, (p.totalVisits || 0) + 1), lastFee: chosenFee } : p));
-      setLeadActionToast(`✅ ${patient.name} (${patient.patientId}) enrolled and moved to Enrolled Patients!`);
-      setTimeout(() => setLeadActionToast(""), 4000);
-      await Promise.all([fetchPatients(), fetchStats(), fetchTodayVisits(), fetchAllVisits()]);
-    } catch (err) {
-      setLeadActionToast(`❌ Failed to enroll patient: ${err.message}`);
-      setTimeout(() => setLeadActionToast(""), 4000);
-    } finally {
-      setProcessingQueuePatientId("");
+      return;
     }
+
+    const chosenFee = patient.lastFee
+      ? (String(patient.lastFee).startsWith("₹") ? patient.lastFee : `₹${String(patient.lastFee).replace(/[^0-9]/g, "")}`)
+      : (patient.packagePerSessionFee ? `₹${patient.packagePerSessionFee}` : (patient.fee ? `₹${String(patient.fee).replace(/[^0-9]/g, "")}` : "₹200"));
+
+    setConfirmActionModal({
+      title: "✅ Confirm Consultation & Visit #1?",
+      message: `Confirm marking "${patient.name}" (${patient.patientId}) as Active and generating Visit #1 (${chosenFee})? If you haven't consulted them yet, click Cancel so they stay in Waiting Queue.`,
+      confirmLabel: `Confirm Visit #1 (${chosenFee})`,
+      confirmColor: "#059669",
+      onConfirm: async () => {
+        setProcessingQueuePatientId(patient.patientId);
+        try {
+          await api.finalizeConsultation(patient.patientId, {
+            reason: patient.firstVisitReason || "Physiotherapy Consultation",
+            complaint: patient.complaint || "Initial consultation completed.",
+            diagnosis: "Clinical Evaluation - Active Rehabilitation",
+            treatmentNotes: "Patient enrolled directly from waiting room.",
+            fee: chosenFee
+          });
+          setPatients(prev => prev.map(p => p.patientId === patient.patientId ? { ...p, status: "Active", totalVisits: Math.max(1, (p.totalVisits || 0) + 1), lastFee: chosenFee } : p));
+          setLeadActionToast(`✅ ${patient.name} (${patient.patientId}) confirmed & moved to Enrolled Patients!`);
+          setTimeout(() => setLeadActionToast(""), 4000);
+          await Promise.all([
+            fetchPatients(),
+            fetchStats(),
+            fetchTodayVisits(),
+            fetchAllVisits(),
+            fetchReviewQueue()
+          ]);
+        } catch (err) {
+          setLeadActionToast(`❌ Failed to enroll patient: ${err.message}`);
+          setTimeout(() => setLeadActionToast(""), 4000);
+        } finally {
+          setProcessingQueuePatientId("");
+        }
+      }
+    });
   };
 
   const handleDoctorResetPatientPassword = async (e) => {
@@ -5451,12 +5546,22 @@ _(Saved in patient clinic records)_`;
                     const isHidden = e.status === "Hidden" || e.status === "Hidden / Spam";
                     const isConverted = e.status === "Converted";
                     const isLinked = String(e.status || "").startsWith("Linked:");
+                    const isExistingAppt = isExistingPatientBooking(e);
+                    const isApptPending = e.status === "Pending Approval" || e.status === "Pending" || e.status === "Requested";
+                    const isApptApproved = e.status === "Approved" || e.status === "Confirmed" || e.status === "Booked";
+                    const isApptRejected = e.status === "Rejected";
                     const cleanPhone = String(e.phone || "").replace(/\D/g, "").slice(-10);
+                    const matchedExistingPt = patients.find(
+                      (p) =>
+                        (e.patientId && p.patientId === e.patientId) ||
+                        (e.linkedPatientId && p.patientId === e.linkedPatientId) ||
+                        (cleanPhone && p.phone && String(p.phone).replace(/\D/g, "").slice(-10) === cleanPhone)
+                    );
                     const patientName = (
                       e.name ||
                       e.patientName ||
                       e.fullName ||
-                      patients.find(p => String(p.phone || "").replace(/\D/g, "").slice(-10) === cleanPhone)?.name ||
+                      matchedExistingPt?.name ||
                       "Patient (Online Lead)"
                     ).trim();
 
@@ -5466,8 +5571,8 @@ _(Saved in patient clinic records)_`;
                         className="lead-card-premium"
                         style={{
                           background: "var(--card-bg, #ffffff)",
-                          border: isHidden ? "1.5px solid #f59e0b" : isConverted ? "1.5px solid #10b981" : "1.5px solid var(--border-color, #e2e8f0)",
-                          borderRadius: "14px",
+                          border: isApptRejected ? "1.5px solid #fca5a5" : isApptApproved ? "1.5px solid #86efac" : isApptPending ? "2px solid #2E6CF6" : isHidden ? "1.5px solid #f59e0b" : isConverted ? "1.5px solid #10b981" : "1.5px solid var(--border-color, #e2e8f0)",
+                          borderRadius: "16px",
                           padding: "18px",
                           boxShadow: "0 4px 16px rgba(0,0,0,0.04)",
                           display: "flex",
@@ -5477,7 +5582,7 @@ _(Saved in patient clinic records)_`;
                         }}
                       >
                         {/* Top Meta Bar */}
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "6px" }}>
                           <div style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "12px", color: "var(--text-secondary)", fontWeight: "600" }}>
                             <span>📅 {cleanDateOnly(e.date)}</span>
                             {e.time && <span>• ⏰ {cleanTimeOnly(e.time) || e.time}</span>}
@@ -5489,11 +5594,24 @@ _(Saved in patient clinic records)_`;
                               fontWeight: "800",
                               padding: "4px 10px",
                               borderRadius: "20px",
-                              background: isHidden ? "#fef3c7" : isConverted ? "#dcfce7" : isLinked ? "#f3e8ff" : "#e0f2fe",
-                              color: isHidden ? "#b45309" : isConverted ? "#15803d" : isLinked ? "#7e22ce" : "#0369a1"
+                              background: isApptRejected ? "#fee2e2" : isApptApproved ? "#dcfce7" : isApptPending ? "#EFF6FF" : isHidden ? "#fef3c7" : isConverted ? "#dcfce7" : isLinked ? "#f3e8ff" : "#e0f2fe",
+                              color: isApptRejected ? "#b91c1c" : isApptApproved ? "#15803d" : isApptPending ? "#1D56E0" : isHidden ? "#b45309" : isConverted ? "#15803d" : isLinked ? "#7e22ce" : "#0369a1",
+                              border: isApptPending ? "1px solid #93C5FD" : "none"
                             }}
                           >
-                            {isHidden ? "👁️ Hidden" : isConverted ? "✅ Converted Patient" : isLinked ? e.status : "⚡ New Lead"}
+                            {isApptRejected
+                              ? "❌ Rejected"
+                              : isApptApproved
+                              ? "✅ Approved Appointment"
+                              : isApptPending
+                              ? `⏳ ${matchedExistingPt ? `Existing Patient (${matchedExistingPt.patientId})` : "Appointment"} • Pending`
+                              : isHidden
+                              ? "👁️ Hidden"
+                              : isConverted
+                              ? "✅ Converted Patient"
+                              : isLinked
+                              ? e.status
+                              : "⚡ New Lead"}
                           </span>
                         </div>
 
@@ -5584,74 +5702,38 @@ _(Saved in patient clinic records)_`;
 
                         {/* Action Buttons Toolbar */}
                         <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginTop: "auto", paddingTop: "10px", borderTop: "1px solid var(--border-color, #f1f5f9)" }}>
-                          {(e.status === "Pending Approval" || e.status === "Pending") && (
+                          {(isApptPending || isExistingAppt) && !isApptApproved && !isApptRejected && (
                             <div style={{ width: "100%", display: "flex", gap: "6px", marginBottom: "4px", flexWrap: "wrap" }}>
                               <button
                                 type="button"
-                                onClick={() => openTimingApprovalModal({ ...e, name: patientName, phone: cleanPhone })}
+                                onClick={() => openTimingApprovalModal({ ...e, name: patientName, phone: cleanPhone, patientId: matchedExistingPt?.patientId || e.patientId || e.linkedPatientId })}
                                 style={{
                                   flex: 1,
-                                  background: "#16a34a",
+                                  background: "linear-gradient(135deg, #16a34a, #15803d)",
                                   color: "#ffffff",
                                   border: "none",
-                                  borderRadius: "7px",
-                                  padding: "7px 10px",
-                                  fontSize: "12px",
+                                  borderRadius: "8px",
+                                  padding: "8px 10px",
+                                  fontSize: "12.5px",
                                   fontWeight: "800",
                                   cursor: "pointer",
                                   boxShadow: "0 2px 6px rgba(22, 163, 74, 0.25)",
                                   minWidth: "120px"
                                 }}
                               >
-                                ✅ Approve &amp; Set Time
+                                ✅ Approve
                               </button>
                               <button
                                 type="button"
-                                onClick={() => {
-                                  setEnquiries(prev => prev.map(item => item.id === e.id ? { ...item, status: "Completed" } : item));
-                                  setLeadActionToast(`✓ Appointment for ${patientName} marked Completed.`);
-                                  setTimeout(() => setLeadActionToast(""), 3500);
-                                  api.updateEnquiryStatus(e.id, "Completed");
-                                }}
-                                style={{
-                                  flex: 1,
-                                  background: "#0878C9",
-                                  color: "#ffffff",
-                                  border: "none",
-                                  borderRadius: "7px",
-                                  padding: "7px 10px",
-                                  fontSize: "12px",
-                                  fontWeight: "800",
-                                  cursor: "pointer",
-                                  minWidth: "110px"
-                                }}
-                              >
-                                ✓ Mark Completed
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setEnquiries(prev => prev.map(item => item.id === e.id ? { ...item, status: "Rejected" } : item));
-                                  setLeadActionToast(`❌ Appointment marked Doctor Unavailable.`);
-                                  setTimeout(() => setLeadActionToast(""), 3500);
-                                  if (cleanPhone) {
-                                    window.open(
-                                      `https://wa.me/91${cleanPhone}?text=${encodeURIComponent(
-                                        `Namaste ${patientName} ji, Dr. Satyam Vishwakarma will NOT be available on ${cleanDateOnly(e.appointmentDate) || "requested date"}. Please choose another date or contact us. Thank you.`
-                                      )}`,
-                                      "_blank"
-                                    );
-                                  }
-                                  api.updateEnquiryStatus(e.id, "Rejected");
-                                }}
+                                onClick={() => openRejectAppointmentModal({ ...e, name: patientName, phone: cleanPhone, patientId: matchedExistingPt?.patientId || e.patientId || e.linkedPatientId })}
                                 style={{
                                   flex: 1,
                                   background: "#ef4444",
                                   color: "#ffffff",
                                   border: "none",
-                                  borderRadius: "7px",
-                                  padding: "7px 10px",
-                                  fontSize: "12px",
+                                  borderRadius: "8px",
+                                  padding: "8px 10px",
+                                  fontSize: "12.5px",
                                   fontWeight: "800",
                                   cursor: "pointer",
                                   minWidth: "100px"
@@ -5661,15 +5743,73 @@ _(Saved in patient clinic records)_`;
                               </button>
                             </div>
                           )}
+
+                          {(isApptApproved || isApptRejected) && (
+                            <div style={{ width: "100%", display: "flex", flexDirection: "column", gap: "6px", marginBottom: "4px" }}>
+                              {isApptRejected && e.rejectionReason && (
+                                <div style={{ background: "#fef2f2", border: "1px solid #fecaca", color: "#991b1b", fontSize: "12px", fontWeight: "700", borderRadius: "8px", padding: "6px 10px" }}>
+                                  📝 Reason: {e.rejectionReason}
+                                </div>
+                              )}
+                              <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                                {cleanPhone && (
+                                  <a
+                                    href={getAppointmentWhatsAppUrl({ ...e, name: patientName, phone: cleanPhone }, isApptRejected ? "rejected" : "approved")}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="appt-inform-wa-btn"
+                                    style={{
+                                      flex: 1,
+                                      display: "inline-flex",
+                                      alignItems: "center",
+                                      justifyContent: "center",
+                                      gap: "6px",
+                                      background: "#16a34a",
+                                      color: "#ffffff",
+                                      borderRadius: "8px",
+                                      padding: "8px 12px",
+                                      fontSize: "12.5px",
+                                      fontWeight: "800",
+                                      textDecoration: "none",
+                                      boxShadow: "0 3px 10px rgba(22, 163, 74, 0.28)"
+                                    }}
+                                  >
+                                    💬 Inform on WhatsApp ({isApptRejected ? "Why Rejected" : "Approved"})
+                                  </a>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEnquiries(prev => prev.map(item => item.id === e.id ? { ...item, status: "Completed" } : item));
+                                    setLeadActionToast(`✓ Appointment for ${patientName} moved to Completed archive.`);
+                                    setTimeout(() => setLeadActionToast(""), 3500);
+                                    api.updateEnquiryStatus(e.id, "Completed");
+                                  }}
+                                  style={{
+                                    background: "#EFF6FF",
+                                    color: "#1D56E0",
+                                    border: "1px solid #BFDBFE",
+                                    borderRadius: "8px",
+                                    padding: "8px 10px",
+                                    fontSize: "12px",
+                                    fontWeight: "800",
+                                    cursor: "pointer"
+                                  }}
+                                >
+                                  ✓ Done
+                                </button>
+                              </div>
+                            </div>
+                          )}
                           {(() => {
-                            const matchedPatient = patients.find(
+                            const matchedPatient = matchedExistingPt || patients.find(
                               (p) =>
                                 (e.patientId && p.patientId === e.patientId) ||
                                 (cleanPhone && p.phone && String(p.phone).replace(/\D/g, "").slice(-10) === cleanPhone) ||
                                 (p.name && patientName && p.name.trim().toLowerCase() === patientName.trim().toLowerCase())
                             );
                             if (matchedPatient) {
-                              const nextVNum = (matchedPatient.totalVisits || 1) + 1;
+                              const nextVNum = (matchedPatient.totalVisits || 0) + 1;
                               return (
                                 <button
                                   type="button"
@@ -5679,7 +5819,7 @@ _(Saved in patient clinic records)_`;
                                     padding: "8px 12px",
                                     borderRadius: "8px",
                                     border: "none",
-                                    background: "linear-gradient(135deg, #16a34a, #059669)",
+                                    background: "linear-gradient(135deg, #2E6CF6, #1D56E0)",
                                     color: "#ffffff",
                                     fontWeight: "800",
                                     fontSize: "12.5px",
@@ -5688,7 +5828,7 @@ _(Saved in patient clinic records)_`;
                                     alignItems: "center",
                                     justifyContent: "center",
                                     gap: "5px",
-                                    boxShadow: "0 2px 8px rgba(22, 163, 74, 0.3)"
+                                    boxShadow: "0 2px 8px rgba(29, 86, 224, 0.25)"
                                   }}
                                   title={`Log session for enrolled patient ${matchedPatient.name}`}
                                 >
@@ -5699,7 +5839,7 @@ _(Saved in patient clinic records)_`;
                             return null;
                           })()}
 
-                          {!isConverted && (
+                          {!isConverted && !isExistingAppt && !matchedExistingPt && (
                             <button
                               type="button"
                               onClick={() => openQuickConvertModal(e)}
@@ -6303,8 +6443,8 @@ _(Saved in patient clinic records)_`;
                         </div>
                       )}
 
-                      {/* Self-Booked Pending Approval Actions */}
-                      {item.isSelfBooked && item.appointmentId && item.bookingStatus === "Pending Approval" && (
+                      {/* Self-Booked Pending Approval / Approved / Rejected Actions */}
+                      {item.isSelfBooked && item.appointmentId && (item.bookingStatus === "Pending Approval" || item.bookingStatus === "Pending") && (
                         <div style={{ display: "flex", gap: "6px" }}>
                           <button
                             type="button"
@@ -6314,51 +6454,55 @@ _(Saved in patient clinic records)_`;
                               background: "#16a34a",
                               color: "#ffffff",
                               border: "none",
-                              borderRadius: "7px",
-                              padding: "7px 10px",
+                              borderRadius: "8px",
+                              padding: "8px 10px",
                               fontSize: "12px",
                               fontWeight: "800",
                               cursor: "pointer",
                               boxShadow: "0 2px 6px rgba(22, 163, 74, 0.25)"
                             }}
                           >
-                            ✅ Approve &amp; Set Time
+                            ✅ Approve
                           </button>
                           <button
                             type="button"
-                            onClick={async () => {
-                              try {
-                                await api.updateEnquiryStatus(item.appointmentId, "Rejected");
-                                setEnquiries(prev => prev.map(e => (e.id === item.appointmentId || e.enquiryId === item.appointmentId) ? { ...e, status: "Rejected" } : e));
-                                setLeadActionToast(`❌ Appointment marked Doctor Unavailable.`);
-                                setTimeout(() => setLeadActionToast(""), 3500);
-                                if (cleanPhone) {
-                                  window.open(
-                                    `https://wa.me/91${cleanPhone}?text=${encodeURIComponent(
-                                      `Namaste ${item.patientName} ji, Dr. Satyam Vishwakarma is unavailable for your requested slot today. Please contact clinic to reschedule.`
-                                    )}`,
-                                    "_blank"
-                                  );
-                                }
-                              } catch (err) {
-                                console.error(err);
-                                alert("Failed to update appointment.");
-                              }
-                            }}
+                            onClick={() => openRejectAppointmentModal({ ...item, appointmentId: item.appointmentId, id: item.appointmentId, date: todayKey, phone: cleanPhone })}
                             style={{
                               background: "#fee2e2",
                               color: "#dc2626",
                               border: "1px solid #f87171",
-                              borderRadius: "7px",
-                              padding: "7px 10px",
+                              borderRadius: "8px",
+                              padding: "8px 10px",
                               fontSize: "12px",
-                              fontWeight: "700",
+                              fontWeight: "800",
                               cursor: "pointer"
                             }}
                           >
-                            ❌ Unavailable
+                            ❌ Reject
                           </button>
                         </div>
+                      )}
+                      {item.isSelfBooked && item.appointmentId && item.bookingStatus === "Approved" && cleanPhone && (
+                        <a
+                          href={getAppointmentWhatsAppUrl({ ...item, date: todayKey, phone: cleanPhone }, "approved")}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            gap: "6px",
+                            background: "#16a34a",
+                            color: "#ffffff",
+                            borderRadius: "8px",
+                            padding: "8px 12px",
+                            fontSize: "12px",
+                            fontWeight: "800",
+                            textDecoration: "none"
+                          }}
+                        >
+                          💬 Inform Approved on WhatsApp
+                        </a>
                       )}
 
                       {/* Card Action Buttons */}
@@ -10928,51 +11072,291 @@ _(Saved in patient clinic records)_`;
               </div>
             </div>
 
-            <div style={{ background: "#f8fafc", border: "1px dashed #94a3b8", borderRadius: "10px", padding: "10px 14px", marginBottom: "18px", fontSize: "12px", color: "#475569" }}>
-              💬 <strong>WhatsApp Notification:</strong> Clicking confirm will approve the session at <strong>{timingModalData.time}</strong> on <strong>{timingModalData.date}</strong> and open WhatsApp to notify the patient.
+            <div style={{ background: "#f8fafc", border: "1.5px solid #cbd5e1", borderRadius: "12px", padding: "11px 14px", marginBottom: "16px", fontSize: "12.5px", color: "#334155" }}>
+              {timingModalData.approvedDone ? (
+                <div style={{ color: "#15803d", fontWeight: "800" }}>
+                  ✅ Appointment Approved for <strong>{timingModalData.date}</strong> at <strong>{timingModalData.time}</strong>! Now tap below to inform the patient on WhatsApp.
+                </div>
+              ) : (
+                <div>
+                  1️⃣ First click <strong>Confirm Approve</strong> below to save the approved slot. Then tap <strong>Inform on WhatsApp</strong> to notify the patient.
+                </div>
+              )}
             </div>
 
-            <div style={{ display: "flex", gap: "10px" }}>
+            {timingModalData.approvedDone ? (
+              <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+                {timingModalData.phone && (
+                  <a
+                    href={getAppointmentWhatsAppUrl(timingModalData, "approved")}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="appt-modal-wa-btn"
+                    style={{
+                      flex: 2,
+                      minWidth: "200px",
+                      background: "linear-gradient(135deg, #16a34a, #15803d)",
+                      color: "#ffffff",
+                      border: "none",
+                      borderRadius: "11px",
+                      padding: "12px 16px",
+                      fontSize: "13.5px",
+                      fontWeight: "800",
+                      textDecoration: "none",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      gap: "6px",
+                      boxShadow: "0 4px 12px rgba(22, 163, 74, 0.3)"
+                    }}
+                  >
+                    💬 Inform on WhatsApp ({timingModalData.time})
+                  </a>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setTimingModalData(null)}
+                  style={{
+                    flex: 1,
+                    background: "#EFF6FF",
+                    color: "#1D56E0",
+                    border: "1.5px solid #BFDBFE",
+                    borderRadius: "11px",
+                    padding: "12px 16px",
+                    fontSize: "13px",
+                    fontWeight: "800",
+                    cursor: "pointer"
+                  }}
+                >
+                  Done
+                </button>
+              </div>
+            ) : (
+              <div style={{ display: "flex", gap: "10px" }}>
+                <button
+                  type="button"
+                  onClick={handleConfirmTimingApproval}
+                  className="appt-confirm-approve-btn"
+                  style={{
+                    flex: 2,
+                    background: "linear-gradient(135deg, #16a34a, #15803d)",
+                    color: "#ffffff",
+                    border: "none",
+                    borderRadius: "11px",
+                    padding: "11px 16px",
+                    fontSize: "13.5px",
+                    fontWeight: "800",
+                    cursor: "pointer",
+                    boxShadow: "0 4px 12px rgba(22, 163, 74, 0.3)",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: "6px"
+                  }}
+                >
+                  <span>✅ Confirm Approve ({timingModalData.time})</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTimingModalData(null)}
+                  style={{
+                    flex: 1,
+                    background: "#f1f5f9",
+                    color: "#475569",
+                    border: "1px solid #cbd5e1",
+                    borderRadius: "11px",
+                    padding: "11px 16px",
+                    fontSize: "13px",
+                    fontWeight: "700",
+                    cursor: "pointer"
+                  }}
+                >
+                  Cancel
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Doctor Appointment Rejection Reason Modal (Step 1: Save Reject + Reason -> Step 2: Inform on WhatsApp) */}
+      {rejectModalData && (
+        <div className="add-visit-modal-overlay" style={{ zIndex: 10000 }} onClick={() => setRejectModalData(null)}>
+          <div
+            className="add-visit-card appt-reject-modal-card"
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              maxWidth: "520px",
+              width: "95%",
+              background: "#ffffff",
+              borderRadius: "20px",
+              border: "2px solid #ef4444",
+              boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.35)",
+              padding: "22px",
+              boxSizing: "border-box",
+              color: "#0f172a"
+            }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "14px", borderBottom: "1.5px solid #fee2e2", paddingBottom: "12px" }}>
+              <div>
+                <span style={{ fontSize: "11px", fontWeight: "800", background: "#fee2e2", color: "#b91c1c", padding: "3px 9px", borderRadius: "999px", textTransform: "uppercase" }}>
+                  ❌ Reject Appointment
+                </span>
+                <h3 style={{ margin: "6px 0 2px 0", fontSize: "18px", fontWeight: "900", color: "#0f172a" }}>
+                  {rejectModalData.patientName}
+                </h3>
+                <p style={{ margin: 0, fontSize: "12.5px", color: "#64748b" }}>
+                  Requested Date: <strong style={{ color: "#b91c1c" }}>{rejectModalData.date}</strong> {rejectModalData.time ? `• ${rejectModalData.time}` : ""}
+                </p>
+              </div>
               <button
                 type="button"
-                onClick={handleConfirmTimingApproval}
-                style={{
-                  flex: 2,
-                  background: "linear-gradient(135deg, #16a34a, #15803d)",
-                  color: "#ffffff",
-                  border: "none",
-                  borderRadius: "10px",
-                  padding: "11px 16px",
-                  fontSize: "13.5px",
-                  fontWeight: "800",
-                  cursor: "pointer",
-                  boxShadow: "0 4px 12px rgba(22, 163, 74, 0.3)",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: "6px"
-                }}
+                onClick={() => setRejectModalData(null)}
+                style={{ background: "#f1f5f9", border: "1px solid #cbd5e1", borderRadius: "8px", padding: "6px 12px", cursor: "pointer", fontSize: "15px", fontWeight: "800" }}
               >
-                <span>✅ Confirm &amp; WhatsApp ({timingModalData.time})</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setTimingModalData(null)}
-                style={{
-                  flex: 1,
-                  background: "#f1f5f9",
-                  color: "#475569",
-                  border: "1px solid #cbd5e1",
-                  borderRadius: "10px",
-                  padding: "11px 16px",
-                  fontSize: "13px",
-                  fontWeight: "700",
-                  cursor: "pointer"
-                }}
-              >
-                Cancel
+                ✕
               </button>
             </div>
+
+            {rejectModalData.rejectedDone ? (
+              <div>
+                <div style={{ background: "#fef2f2", border: "1.5px solid #fca5a5", borderRadius: "12px", padding: "12px 14px", marginBottom: "16px", fontSize: "13px", color: "#991b1b", fontWeight: "700" }}>
+                  ❌ Appointment marked <strong>Rejected</strong> in clinic records &amp; Google Sheet.<br />
+                  <span style={{ display: "inline-block", marginTop: "4px" }}>📝 Reason: {rejectModalData.reason}</span>
+                </div>
+                <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+                  {rejectModalData.phone && (
+                    <a
+                      href={getAppointmentWhatsAppUrl(rejectModalData, "rejected")}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="appt-reject-wa-btn"
+                      style={{
+                        flex: 2,
+                        minWidth: "200px",
+                        background: "linear-gradient(135deg, #16a34a, #15803d)",
+                        color: "#ffffff",
+                        borderRadius: "11px",
+                        padding: "12px 16px",
+                        fontSize: "13.5px",
+                        fontWeight: "800",
+                        textDecoration: "none",
+                        display: "inline-flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        gap: "6px",
+                        boxShadow: "0 4px 12px rgba(22, 163, 74, 0.3)"
+                      }}
+                    >
+                      💬 Inform on WhatsApp Why Rejected
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setRejectModalData(null)}
+                    style={{
+                      flex: 1,
+                      background: "#f1f5f9",
+                      color: "#334155",
+                      border: "1px solid #cbd5e1",
+                      borderRadius: "11px",
+                      padding: "12px 16px",
+                      fontSize: "13px",
+                      fontWeight: "800",
+                      cursor: "pointer"
+                    }}
+                  >
+                    Done
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div>
+                <label style={{ display: "block", fontSize: "13px", fontWeight: "800", color: "#1e293b", marginBottom: "8px" }}>
+                  Select or Write Why Rejected:
+                </label>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: "6px", marginBottom: "10px" }}>
+                  {[
+                    "Doctor Not Available on Selected Date",
+                    "Clinic Closed / Holiday",
+                    "Selected Time Slot Already Full — Choose Another Slot",
+                    "Doctor Busy in Emergency Procedure"
+                  ].map((rOpt) => (
+                    <button
+                      key={rOpt}
+                      type="button"
+                      onClick={() => setRejectModalData(prev => ({ ...prev, reason: rOpt }))}
+                      style={{
+                        padding: "6px 10px",
+                        borderRadius: "8px",
+                        border: rejectModalData.reason === rOpt ? "2px solid #dc2626" : "1px solid #cbd5e1",
+                        background: rejectModalData.reason === rOpt ? "#fef2f2" : "#f8fafc",
+                        color: rejectModalData.reason === rOpt ? "#b91c1c" : "#334155",
+                        fontSize: "11.5px",
+                        fontWeight: "700",
+                        cursor: "pointer"
+                      }}
+                    >
+                      {rOpt}
+                    </button>
+                  ))}
+                </div>
+                <textarea
+                  rows={2}
+                  value={rejectModalData.reason}
+                  onChange={(e) => setRejectModalData(prev => ({ ...prev, reason: e.target.value }))}
+                  placeholder="Write exact reason for rejecting..."
+                  style={{
+                    width: "100%",
+                    boxSizing: "border-box",
+                    padding: "10px 12px",
+                    borderRadius: "10px",
+                    border: "1.5px solid #cbd5e1",
+                    fontSize: "13.5px",
+                    fontWeight: "600",
+                    marginBottom: "14px"
+                  }}
+                />
+                <div style={{ display: "flex", gap: "10px" }}>
+                  <button
+                    type="button"
+                    onClick={handleConfirmRejectAppointment}
+                    className="appt-confirm-reject-btn"
+                    style={{
+                      flex: 2,
+                      background: "linear-gradient(135deg, #dc2626, #b91c1c)",
+                      color: "#ffffff",
+                      border: "none",
+                      borderRadius: "11px",
+                      padding: "11px 16px",
+                      fontSize: "13.5px",
+                      fontWeight: "800",
+                      cursor: "pointer",
+                      boxShadow: "0 4px 12px rgba(220, 38, 38, 0.28)"
+                    }}
+                  >
+                    ❌ Confirm Reject
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRejectModalData(null)}
+                    style={{
+                      flex: 1,
+                      background: "#f1f5f9",
+                      color: "#475569",
+                      border: "1px solid #cbd5e1",
+                      borderRadius: "11px",
+                      padding: "11px 16px",
+                      fontSize: "13px",
+                      fontWeight: "700",
+                      cursor: "pointer"
+                    }}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}

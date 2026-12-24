@@ -1233,8 +1233,10 @@ export async function restoreFromGoogleSheets() {
           if (eid && !deletedEnquiryIds.has(eid) && (!altId || !deletedEnquiryIds.has(altId))) {
             if (recentOps.upserts[eid]) {
               eMap.set(eid, { ...(eMap.get(eid) || {}), ...le, id: eid });
-            } else if (!eMap.has(eid) && !prevConfirmed.enquiries.has(eid)) {
+            } else if (!eMap.has(eid) && !prevConfirmed.enquiries.has(eid) && le._pendingCloudSync) {
               eMap.set(eid, { ...le, id: eid });
+            } else if (eMap.has(eid) && le.rejectionReason && !eMap.get(eid).rejectionReason) {
+              eMap.set(eid, { ...eMap.get(eid), rejectionReason: le.rejectionReason });
             }
           }
         });
@@ -2860,7 +2862,7 @@ export const api = {
     }
   },
 
-  async updateEnquiryStatus(enquiryId, status, linkedPatientId = null, confirmedTime = null) {
+  async updateEnquiryStatus(enquiryId, status, linkedPatientId = null, confirmedTime = null, rejectionReason = "") {
     const token = this.getToken();
     let serverData = null;
     if (token) {
@@ -2871,7 +2873,7 @@ export const api = {
             "Content-Type": "application/json",
             Authorization: `Bearer ${token}`
           },
-          body: JSON.stringify({ status, linkedPatientId, confirmedTime })
+          body: JSON.stringify({ status, linkedPatientId, confirmedTime, rejectionReason })
         });
         if (res.ok) {
           serverData = await res.json();
@@ -2892,8 +2894,12 @@ export const api = {
       enq.status = status;
       if (confirmedTime) enq.time = confirmedTime;
       if (linkedPatientId) enq.linkedPatientId = linkedPatientId;
+      if (rejectionReason !== undefined && rejectionReason !== null && String(rejectionReason).trim() !== "") {
+        enq.rejectionReason = String(rejectionReason).trim();
+      }
       enq.updatedAt = new Date().toISOString();
       setLocal(KEYS.ENQUIRIES, enquiries);
+      markRecentSheetOp("upsert", enq.id || enquiryId);
     }
 
     // Also update patient's followUpDate if confirmed
@@ -2911,16 +2917,20 @@ export const api = {
       }
     }
 
-    // Dual push status update to Supabase and Google Sheets
-    try {
-      if (enq) {
-        supabaseUpsertEnquiry(enq).catch(() => {});
-      }
-    } catch (_) {}
+    // Dual push status update to Google Sheets
+    await Promise.race([
+      syncToGoogleSheets("doctor_update_enquiry_status", {
+        enquiryId,
+        id: enquiryId,
+        status,
+        linkedPatientId,
+        confirmedTime,
+        rejectionReason: rejectionReason || enq?.rejectionReason || ""
+      }).catch(() => {}),
+      new Promise(r => setTimeout(r, 1200))
+    ]);
 
-    syncToGoogleSheets("doctor_update_enquiry_status", { enquiryId, id: enquiryId, status, linkedPatientId, confirmedTime });
-
-    return serverData || { ok: true, status, linkedPatientId, confirmedTime };
+    return serverData || { ok: true, status, linkedPatientId, confirmedTime, rejectionReason };
   }
 };
 
@@ -3396,48 +3406,41 @@ export const patientApi = {
       linkedPatientId: p.patientId,
       name: p.name,
       phone: p.phone,
+      painArea: payload.reason || "Follow-up Physiotherapy Session",
       service: payload.reason || "Follow-up Physiotherapy Session",
+      concern: payload.notes || "Existing Patient Appointment Request via Patient Portal.",
       message: payload.notes || "Follow-up appointment booked via Patient Recovery Calendar.",
       date: cleanDate,
       time: cleanTime,
       appointmentDate: cleanDate,
       status: payload.status || "Pending Approval",
       type: "Follow-up",
+      _pendingCloudSync: true,
       createdAt: new Date().toISOString()
     };
 
-    // 1. Save locally to enquiries
+    // 1. Save locally to enquiries with active upsert guard
     enquiries.unshift(appointment);
     setLocal(KEYS.ENQUIRIES, enquiries);
+    markRecentSheetOp("upsert", aptId);
 
-    // 2. Update patient's followUpDate to this new date
-    const pIdx = patients.findIndex(item => item.patientId === p.patientId);
-    if (pIdx >= 0) {
-      patients[pIdx].followUpDate = cleanDate;
-      patients[pIdx].followUpTime = cleanTime;
-      setLocal(KEYS.PATIENTS, patients);
-      localStorage.setItem(PATIENT_PROFILE_KEY, JSON.stringify(patients[pIdx]));
-    }
-
-    // 3. Dual sync to Supabase & Google Sheets (Resilient)
-    try {
-      await supabaseUpsertEnquiry(appointment);
-      if (pIdx >= 0) {
-        await supabaseUpsertPatient(patients[pIdx]);
-      }
-    } catch (e) {
-      console.warn("Supabase appointment sync warning:", e);
-    }
-
+    // 2. Sync to Google Sheets (awaited briefly so Doctor Portal & Patient Refresh stay 1:1)
     try {
       if (getWebhookUrl()) {
-        syncToGoogleSheets("sync_enquiry", appointment).catch(err => console.warn("Google Sheets appointment sync warning:", err));
+        await Promise.race([
+          syncToGoogleSheets("sync_enquiry", appointment).catch(err => console.warn("Google Sheets appointment sync warning:", err)),
+          new Promise(r => setTimeout(r, 1200))
+        ]);
       }
     } catch (e) {
       console.warn("Google Sheets appointment sync warning:", e);
     }
 
-    return { ok: true, appointment, patient: pIdx >= 0 ? patients[pIdx] : p };
+    try {
+      window.dispatchEvent(new CustomEvent("patient-records-updated", { detail: { appointment } }));
+    } catch (_) {}
+
+    return { ok: true, appointment, patient: p };
   },
 
   async changePassword(currentPassword, newPassword) {

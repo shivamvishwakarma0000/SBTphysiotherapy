@@ -951,9 +951,9 @@ function CareProcess() {
           <a
             key={s.num}
             href={s.href}
-            className={`care-process-card cp-tone-${idx % 4} scroll-reveal-el`}
-            data-reveal={idx % 2 === 0 ? "slide-left" : "slide-right"}
-            style={{ "--reveal-delay": `${idx * 75}ms` }}
+            className={`care-process-card cp-tone-${idx % 4} cp-anim-${idx % 4} scroll-reveal-el`}
+            data-reveal={`cp-${idx % 4}`}
+            style={{ "--reveal-delay": `${idx * 85}ms` }}
           >
             <div className="cp-top-row">
               <span className="cp-step-pill">Step {s.num}</span>
@@ -1432,9 +1432,9 @@ function Treatments() {
       <div className="treatment-grid treatment-grid-compact">
         {treatments.map(([icon, title, , imgSrc, tag], idx) => (
           <article
-            className={`treatment-card treatment-card-compact tc-tone-${idx % 4} scroll-reveal-el`}
-            data-reveal={idx % 2 === 0 ? "slide-left" : "slide-right"}
-            style={{ "--reveal-delay": `${idx * 90}ms` }}
+            className={`treatment-card treatment-card-compact tc-tone-${idx % 4} tr-anim-${idx % 4} scroll-reveal-el`}
+            data-reveal={`tr-${idx % 4}`}
+            style={{ "--reveal-delay": `${idx * 95}ms` }}
             key={title}
             onClick={() => handleBookService(title)}
             role="button"
@@ -1521,9 +1521,9 @@ function BodyMap() {
       <div className="body-grid body-grid-clean">
         {bodyProblems.map(([, title, , number, image], idx) => (
           <article
-            className="new-body-card body-card-visual-only scroll-reveal-el"
-            data-reveal={["slide-up", "slide-left", "slide-right", "zoom-in"][idx % 4]}
-            style={{ "--reveal-delay": `${(idx % 3) * 65}ms` }}
+            className={`new-body-card body-card-visual-only bm-anim-${idx % 12} scroll-reveal-el`}
+            data-reveal={`bm-${idx % 12}`}
+            style={{ "--reveal-delay": `${(idx % 3) * 70}ms` }}
             key={title}
             onClick={() => openRegionConsult(title)}
             role="button"
@@ -3328,30 +3328,21 @@ function App() {
   );
   const canShowDownloadBtn = isTabletOrPhone && !isAppInstalled && !showDoctorPortal && !showPatientPortal;
 
-  // Dismiss splash immediately when React mounts (no artificial delay on cached open)
+  // Dismiss splash immediately at 0ms when React paints so opening app feels instant
   useEffect(() => {
-    let removeTimer;
-    const fadeTimer = setTimeout(() => {
-      const splashEl = document.getElementById("vindhy-boot-splash");
-      if (splashEl) {
-        splashEl.classList.add("is-fading");
-        try {
-          const metaColor = document.querySelector('meta[name="theme-color"]');
-          if (metaColor) {
-            const isDarkResolved = document.documentElement.getAttribute("data-theme") === "dark";
-            metaColor.setAttribute("content", isDarkResolved ? "#0B1F2A" : "#073B63");
-          }
-        } catch (_) {}
-        removeTimer = setTimeout(() => {
-          if (splashEl.parentNode) splashEl.parentNode.removeChild(splashEl);
-        }, 180);
+    const splashEl = document.getElementById("vindhy-boot-splash");
+    if (splashEl) {
+      splashEl.style.opacity = "0";
+      splashEl.style.pointerEvents = "none";
+      if (splashEl.parentNode) splashEl.parentNode.removeChild(splashEl);
+    }
+    try {
+      const metaColor = document.querySelector('meta[name="theme-color"]');
+      if (metaColor) {
+        const isDarkResolved = document.documentElement.getAttribute("data-theme") === "dark";
+        metaColor.setAttribute("content", isDarkResolved ? "#0F1E3A" : "#1E3A5F");
       }
-    }, 30);
-
-    return () => {
-      clearTimeout(fadeTimer);
-      if (removeTimer) clearTimeout(removeTimer);
-    };
+    } catch (_) {}
   }, []);
 
   useEffect(() => {

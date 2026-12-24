@@ -1110,8 +1110,8 @@ export default function PatientPortal({ onClose, themeProps }) {
                 gap: "8px",
                 marginBottom: "6px",
                 padding: "5px 8px",
-                background: "rgba(4, 27, 43, 0.55)",
-                border: "1px solid rgba(103, 232, 249, 0.22)",
+                background: "rgba(30, 58, 95, 0.42)",
+                border: "1px solid rgba(147, 197, 253, 0.35)",
                 borderRadius: "14px"
               }}>
                 <span style={{
@@ -1133,9 +1133,9 @@ export default function PatientPortal({ onClose, themeProps }) {
                   style={{
                     background: patientRefreshDone
                       ? "linear-gradient(135deg, #10b981, #059669)"
-                      : "linear-gradient(135deg, #0284c7, #0ea5e9)",
+                      : "linear-gradient(135deg, #1E3A8A, #2563EB)",
                     color: "#ffffff",
-                    border: "1px solid rgba(255,255,255,0.3)",
+                    border: "1px solid rgba(255,255,255,0.35)",
                     borderRadius: "10px",
                     padding: "5px 12px",
                     minHeight: "30px",

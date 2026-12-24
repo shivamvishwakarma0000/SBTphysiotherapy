@@ -16811,12 +16811,70 @@ body {
 .hero-doctor-cobalt-card,
 .mobile-app-greeting-card,
 .mobile-app-greeting-card.doctor-greeting,
+.doctor-portal-header,
 .patient-header,
 .patient-portal-root .section-title-box,
 .patient-main-container .section-title-box,
 .section-title-box.receipts-hero-banner,
-.patient-billing-summary-banner {
+.patient-billing-summary-banner,
+.welcome-banner,
+.dp-section-banner,
+.doctor-portal-fullscreen .mobile-subview-header {
+  background: linear-gradient(180deg, #1E3A5F 0%, #2C4F82 100%) !important;
+  border-color: #3B82F6 !important;
+}
+
+/* Unified Slate-Indigo & Royal Cobalt Theme Across ALL Doctor & Patient Portal Screens */
+.doctor-portal-fullscreen,
+.patient-portal-root {
+  background: #F4F7FC !important;
+}
+
+[data-theme="dark"] .doctor-portal-fullscreen,
+[data-theme="dark"] .patient-portal-root {
+  background: #091326 !important;
+}
+
+.doctor-nav-tabs button.active,
+.patient-navbar .nav-tab.active,
+.bottom-nav-item.active .bottom-nav-icon,
+.mobile-bottom-nav-4 .bottom-nav-item.active {
+  color: #1D4ED8 !important;
+}
+
+.doctor-nav-tabs button.active,
+.patient-navbar .nav-tab.active {
   background: linear-gradient(135deg, #1E3A8A 0%, #2563EB 100%) !important;
+  color: #FFFFFF !important;
+}
+
+.mobile-bottom-nav-4 {
+  background: #FFFFFF !important;
+  border-top: 2px solid #DBEAFE !important;
+  box-shadow: 0 -6px 20px rgba(30, 58, 95, 0.08) !important;
+}
+
+[data-theme="dark"] .mobile-bottom-nav-4 {
+  background: #0F1E3A !important;
+  border-top-color: #1E3A5F !important;
+}
+
+.mobile-bottom-nav-4 .bottom-nav-item.active {
+  background: #EFF6FF !important;
+  border-radius: 12px !important;
+}
+
+[data-theme="dark"] .mobile-bottom-nav-4 .bottom-nav-item.active {
+  background: rgba(37, 99, 235, 0.22) !important;
+  color: #93C5FD !important;
+}
+
+.doctor-portal-fullscreen .btn-primary,
+.doctor-portal-fullscreen .consult-confirm-btn,
+.patient-portal-root .patient-primary-btn,
+.patient-portal-root .submit-btn {
+  background: linear-gradient(135deg, #1E3A8A 0%, #2563EB 100%) !important;
+  color: #FFFFFF !important;
 }
 
 /* High-Contrast Crisp Royal Navy Footer (All Text Clearly Readable) */
@@ -16984,20 +17042,20 @@ body {
 
 .hero-overlay-cta {
   position: relative;
-  margin-top: 14px !important;
-  margin-bottom: 14px !important;
-  padding: 12px 14px 12px 26px !important;
-  min-height: 54px !important;
-  font-size: 16.5px !important;
-  font-weight: 900 !important;
+  margin-top: -10px !important;
+  margin-bottom: 12px !important;
+  padding: 6px 8px 6px 20px !important;
+  min-height: 46px !important;
+  font-size: 14.5px !important;
+  font-weight: 800 !important;
   z-index: 5;
-  box-shadow: 0 14px 32px rgba(30, 58, 138, 0.3) !important;
+  box-shadow: 0 12px 26px rgba(30, 58, 138, 0.28) !important;
 }
 
 .hero-pill-arrow-circle {
-  width: 38px !important;
-  height: 38px !important;
-  font-size: 19px !important;
+  width: 34px !important;
+  height: 34px !important;
+  font-size: 16px !important;
   background: linear-gradient(135deg, #1E3A8A 0%, #2563EB 100%) !important;
 }
 
@@ -17791,33 +17849,12 @@ body {
   }
 }
 
-/* Noticeable Smooth Dynamic Scroll Reveal Animations (Trigger on Scroll Up & Down) */
+/* Noticeable Smooth Dynamic Scroll Reveal Animations (Distinct Keyframe Families Across All 3 Groups) */
 .scroll-reveal-el {
   opacity: 0.08;
-  transition:
-    transform 680ms cubic-bezier(0.16, 1, 0.3, 1) var(--reveal-delay, 0ms),
-    opacity 540ms ease var(--reveal-delay, 0ms);
+  transform: translateY(26px);
+  transition: opacity 420ms ease var(--reveal-delay, 0ms), transform 520ms ease var(--reveal-delay, 0ms);
   will-change: transform, opacity;
-}
-
-.scroll-reveal-el[data-reveal="slide-up"] {
-  transform: translateY(46px);
-}
-
-.scroll-reveal-el[data-reveal="slide-left"] {
-  transform: translateX(-48px);
-}
-
-.scroll-reveal-el[data-reveal="slide-right"] {
-  transform: translateX(48px);
-}
-
-.scroll-reveal-el[data-reveal="zoom-in"] {
-  transform: perspective(1000px) rotateX(12deg) translateY(38px);
-}
-
-.scroll-reveal-el[data-reveal="flip-up"] {
-  transform: perspective(1200px) rotateX(14deg) translateY(44px);
 }
 
 .scroll-reveal-el.is-inview {
@@ -17825,14 +17862,54 @@ body {
   transform: none !important;
 }
 
-.care-process-card,
-.treatment-card-compact,
-.body-card-visual-only {
-  transition:
-    transform 680ms cubic-bezier(0.16, 1, 0.3, 1) var(--reveal-delay, 0ms),
-    opacity 540ms ease var(--reveal-delay, 0ms),
-    box-shadow 240ms ease !important;
-}
+/* Group 1 (First 4 Boxes — Care Process): Tilt-Slide, 3D Flip-X, Spring-Drop, Swing-Right */
+.scroll-reveal-el[data-reveal="cp-0"].is-inview { animation: cpAnim0 680ms cubic-bezier(0.22, 1.25, 0.36, 1) var(--reveal-delay, 0ms) both; }
+.scroll-reveal-el[data-reveal="cp-1"].is-inview { animation: cpAnim1 680ms cubic-bezier(0.22, 1.25, 0.36, 1) var(--reveal-delay, 0ms) both; }
+.scroll-reveal-el[data-reveal="cp-2"].is-inview { animation: cpAnim2 680ms cubic-bezier(0.22, 1.25, 0.36, 1) var(--reveal-delay, 0ms) both; }
+.scroll-reveal-el[data-reveal="cp-3"].is-inview { animation: cpAnim3 680ms cubic-bezier(0.22, 1.25, 0.36, 1) var(--reveal-delay, 0ms) both; }
+
+/* Group 2 (Second 4 Boxes — Specialized Treatments): Diagonal Skew & 3D Door Swing */
+.scroll-reveal-el[data-reveal="tr-0"].is-inview { animation: trAnim0 700ms cubic-bezier(0.16, 1, 0.3, 1) var(--reveal-delay, 0ms) both; }
+.scroll-reveal-el[data-reveal="tr-1"].is-inview { animation: trAnim1 700ms cubic-bezier(0.16, 1, 0.3, 1) var(--reveal-delay, 0ms) both; }
+.scroll-reveal-el[data-reveal="tr-2"].is-inview { animation: trAnim2 700ms cubic-bezier(0.16, 1, 0.3, 1) var(--reveal-delay, 0ms) both; }
+.scroll-reveal-el[data-reveal="tr-3"].is-inview { animation: trAnim3 700ms cubic-bezier(0.16, 1, 0.3, 1) var(--reveal-delay, 0ms) both; }
+
+/* Group 3 (Last 12 Boxes — Body Map Pain Areas): 12 Varied Scenic Showcase Entrances */
+.scroll-reveal-el[data-reveal="bm-0"].is-inview  { animation: bmAnim0 700ms cubic-bezier(0.22, 1.2, 0.36, 1) var(--reveal-delay, 0ms) both; }
+.scroll-reveal-el[data-reveal="bm-1"].is-inview  { animation: bmAnim1 700ms cubic-bezier(0.22, 1.2, 0.36, 1) var(--reveal-delay, 0ms) both; }
+.scroll-reveal-el[data-reveal="bm-2"].is-inview  { animation: bmAnim2 700ms cubic-bezier(0.22, 1.2, 0.36, 1) var(--reveal-delay, 0ms) both; }
+.scroll-reveal-el[data-reveal="bm-3"].is-inview  { animation: bmAnim3 700ms cubic-bezier(0.22, 1.2, 0.36, 1) var(--reveal-delay, 0ms) both; }
+.scroll-reveal-el[data-reveal="bm-4"].is-inview  { animation: bmAnim4 700ms cubic-bezier(0.22, 1.2, 0.36, 1) var(--reveal-delay, 0ms) both; }
+.scroll-reveal-el[data-reveal="bm-5"].is-inview  { animation: bmAnim5 700ms cubic-bezier(0.22, 1.2, 0.36, 1) var(--reveal-delay, 0ms) both; }
+.scroll-reveal-el[data-reveal="bm-6"].is-inview  { animation: bmAnim6 700ms cubic-bezier(0.22, 1.2, 0.36, 1) var(--reveal-delay, 0ms) both; }
+.scroll-reveal-el[data-reveal="bm-7"].is-inview  { animation: bmAnim7 700ms cubic-bezier(0.22, 1.2, 0.36, 1) var(--reveal-delay, 0ms) both; }
+.scroll-reveal-el[data-reveal="bm-8"].is-inview  { animation: bmAnim8 700ms cubic-bezier(0.22, 1.2, 0.36, 1) var(--reveal-delay, 0ms) both; }
+.scroll-reveal-el[data-reveal="bm-9"].is-inview  { animation: bmAnim9 700ms cubic-bezier(0.22, 1.2, 0.36, 1) var(--reveal-delay, 0ms) both; }
+.scroll-reveal-el[data-reveal="bm-10"].is-inview { animation: bmAnim10 700ms cubic-bezier(0.22, 1.2, 0.36, 1) var(--reveal-delay, 0ms) both; }
+.scroll-reveal-el[data-reveal="bm-11"].is-inview { animation: bmAnim11 700ms cubic-bezier(0.22, 1.2, 0.36, 1) var(--reveal-delay, 0ms) both; }
+
+@keyframes cpAnim0 { from { opacity: 0.1; transform: translate(-48px, -16px) rotateZ(-3deg); } to { opacity: 1; transform: none; } }
+@keyframes cpAnim1 { from { opacity: 0.1; transform: perspective(900px) rotateX(26deg) translateY(34px); } to { opacity: 1; transform: none; } }
+@keyframes cpAnim2 { from { opacity: 0.1; transform: translateY(48px) scale(0.86); } to { opacity: 1; transform: none; } }
+@keyframes cpAnim3 { from { opacity: 0.1; transform: translate(48px, 16px) rotateZ(3deg); } to { opacity: 1; transform: none; } }
+
+@keyframes trAnim0 { from { opacity: 0.1; transform: translateX(-50px) skewX(-6deg) scale(0.92); } to { opacity: 1; transform: none; } }
+@keyframes trAnim1 { from { opacity: 0.1; transform: translateX(50px) skewX(6deg) scale(0.92); } to { opacity: 1; transform: none; } }
+@keyframes trAnim2 { from { opacity: 0.1; transform: perspective(900px) rotateY(-20deg) scale(0.9); } to { opacity: 1; transform: none; } }
+@keyframes trAnim3 { from { opacity: 0.1; transform: perspective(900px) rotateY(20deg) scale(0.9); } to { opacity: 1; transform: none; } }
+
+@keyframes bmAnim0  { from { opacity: 0.1; transform: perspective(1000px) rotateX(22deg) translateY(40px); } to { opacity: 1; transform: none; } }
+@keyframes bmAnim1  { from { opacity: 0.1; transform: translate(-46px, 24px) rotateZ(-3deg); } to { opacity: 1; transform: none; } }
+@keyframes bmAnim2  { from { opacity: 0.1; transform: translate(46px, 24px) rotateZ(3deg); } to { opacity: 1; transform: none; } }
+@keyframes bmAnim3  { from { opacity: 0.1; transform: perspective(1000px) rotateY(-22deg) scale(0.9); } to { opacity: 1; transform: none; } }
+@keyframes bmAnim4  { from { opacity: 0.1; transform: perspective(1000px) rotateY(22deg) scale(0.9); } to { opacity: 1; transform: none; } }
+@keyframes bmAnim5  { from { opacity: 0.1; transform: scale(0.8) translateY(36px); } to { opacity: 1; transform: none; } }
+@keyframes bmAnim6  { from { opacity: 0.1; transform: translateX(-52px) skewY(3deg); } to { opacity: 1; transform: none; } }
+@keyframes bmAnim7  { from { opacity: 0.1; transform: translateX(52px) skewY(-3deg); } to { opacity: 1; transform: none; } }
+@keyframes bmAnim8  { from { opacity: 0.1; transform: perspective(1000px) rotateX(-20deg) translateY(40px); } to { opacity: 1; transform: none; } }
+@keyframes bmAnim9  { from { opacity: 0.1; transform: scale(0.86) rotateZ(-4deg) translateY(32px); } to { opacity: 1; transform: none; } }
+@keyframes bmAnim10 { from { opacity: 0.1; transform: scale(0.86) rotateZ(4deg) translateY(32px); } to { opacity: 1; transform: none; } }
+@keyframes bmAnim11 { from { opacity: 0.1; transform: translateY(52px) scale(0.84); } to { opacity: 1; transform: none; } }
 
 .care-process-card.is-inview:hover,
 .treatment-card-compact.is-inview:hover,

@@ -1279,6 +1279,11 @@ export async function restoreFromGoogleSheets() {
         setLocal(KEYS.VISITS, deduped.visits);
         setLocal(KEYS.ENQUIRIES, mergedEnquiries);
 
+        // Sync Google Sheet REVIEWS tab alongside patients/visits/enquiries so every device stays identical
+        if (Array.isArray(data.reviews)) {
+          await reconcileCloudReviewsList(data.reviews).catch(() => {});
+        }
+
         if (typeof window !== "undefined" && typeof CustomEvent !== "undefined") {
           try {
             window.dispatchEvent(new CustomEvent("vindhy-sheet-synced", {
@@ -3882,6 +3887,114 @@ export function getReviewDeviceKey() {
   return `device:${uid}`;
 }
 
+async function reconcileCloudReviewsList(cloudList, { skipPendingRetry = false } = {}) {
+  if (!Array.isArray(cloudList)) return getPublicReviewsLocal();
+  const local = getPublicReviewsLocal();
+  const cloudKeys = new Set();
+  cloudList.forEach((rev) => {
+    if (!rev || !rev.name) return;
+    const k = String(rev.contactKey || rev.deviceKey || rev.id || `${rev.name}-${rev.rating}`).toLowerCase();
+    cloudKeys.add(k);
+  });
+
+  // Retry ONLY fresh (<15m) genuinely unsynced local reviews so stale browser cache NEVER overrides Google Sheets across devices
+  const pendingUnsynced = local.filter((r) => {
+    if (!r || !r._pendingCloudSync || !r.name) return false;
+    const k = String(r.contactKey || r.deviceKey || r.id || `${r.name}-${r.rating}`).toLowerCase();
+    const ageMs = Date.now() - new Date(r.createdAt || 0).getTime();
+    return !cloudKeys.has(k) && Number.isFinite(ageMs) && ageMs >= 0 && ageMs < 15 * 60 * 1000;
+  });
+  const confirmedRetryKeys = new Set();
+  if (!skipPendingRetry) {
+    for (const pend of pendingUnsynced) {
+      try {
+        let pushRes = await syncToGoogleSheets("submit_review", pend);
+        if ((!pushRes || pushRes.noCorsFallback || pushRes.ok === false) && getWebhookUrl()) {
+          pushRes = await submitReviewViaGetFallback(pend).catch(() => pushRes);
+        }
+        if (pushRes && (pushRes.ok || pushRes.success) && !pushRes.noCorsFallback) {
+          const pk = String(pend.contactKey || pend.deviceKey || pend.id || `${pend.name}-${pend.rating}`).toLowerCase();
+          confirmedRetryKeys.add(pk);
+        }
+      } catch (_) {}
+    }
+  }
+
+  const mergedMap = new Map();
+  // Authoritative Google Sheet list so Phone & Mac show identical reviews
+  cloudList.forEach((rev) => {
+    if (!rev || !rev.name) return;
+    const k = String(rev.contactKey || rev.deviceKey || rev.id || `${rev.name}-${rev.rating}`).toLowerCase();
+    if (!mergedMap.has(k)) {
+      const cleanRev = { ...rev };
+      delete cleanRev._pendingCloudSync;
+      mergedMap.set(k, cleanRev);
+    }
+  });
+  pendingUnsynced.forEach((rev) => {
+    const k = String(rev.contactKey || rev.deviceKey || rev.id || `${rev.name}-${rev.rating}`).toLowerCase();
+    if (!mergedMap.has(k)) {
+      mergedMap.set(k, confirmedRetryKeys.has(k) ? (() => { const c = { ...rev }; delete c._pendingCloudSync; return c; })() : rev);
+    }
+  });
+
+  const merged = Array.from(mergedMap.values()).sort(
+    (a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
+  );
+  setLocal(KEYS.PUBLIC_REVIEWS, merged);
+
+  // Reconcile device lock from authoritative list
+  try {
+    const myDev = getReviewDeviceKey().toLowerCase();
+    const myMatch = merged.find(
+      (r) => String(r.deviceKey || "").toLowerCase() === myDev || String(r.contactKey || "").toLowerCase() === myDev
+    );
+    if (myMatch) {
+      localStorage.setItem(
+        KEYS.REVIEW_DEVICE_LOCK,
+        JSON.stringify({
+          contactKey: myMatch.contactKey || myDev,
+          deviceKey: myMatch.deviceKey || myDev,
+          emailKey: myMatch.emailKey || "",
+          name: myMatch.name,
+          rating: Number(myMatch.rating || 5),
+          reviewType: myMatch.reviewType || "star_only",
+          submittedAt: myMatch.createdAt || new Date().toISOString()
+        })
+      );
+    } else {
+      localStorage.removeItem(KEYS.REVIEW_DEVICE_LOCK);
+    }
+  } catch (_) {}
+
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("vindhy-reviews-updated", { detail: merged }));
+  }
+  return merged;
+}
+
+async function submitReviewViaGetFallback(reviewObj) {
+  const webhookUrl = getWebhookUrl();
+  if (!webhookUrl) return { ok: false };
+  const sep = webhookUrl.includes("?") ? "&" : "?";
+  const cleanPayload = { ...reviewObj };
+  delete cleanPayload._pendingCloudSync;
+  const controller = new AbortController();
+  const tId = setTimeout(() => controller.abort(), 9000);
+  try {
+    const res = await fetch(
+      `${webhookUrl}${sep}action=submit_review&payload=${encodeURIComponent(JSON.stringify(cleanPayload))}&_t=${Date.now()}`,
+      { method: "GET", cache: "no-store", credentials: "omit", redirect: "follow", signal: controller.signal }
+    );
+    clearTimeout(tId);
+    const json = await res.json().catch(() => null);
+    return json && typeof json === "object" ? json : { ok: false };
+  } catch (e) {
+    clearTimeout(tId);
+    return { ok: false, error: e?.message };
+  }
+}
+
 export async function syncPublicReviewsFromCloud() {
   const local = getPublicReviewsLocal();
   const webhookUrl = getWebhookUrl();
@@ -3901,82 +4014,7 @@ export async function syncPublicReviewsFromCloud() {
     const json = await res.json().catch(() => null);
     const cloudList = Array.isArray(json?.reviews) ? json.reviews : (Array.isArray(json?.data?.reviews) ? json.data.reviews : null);
     if (json && (json.ok || json.success) && Array.isArray(cloudList)) {
-      const cloudKeys = new Set();
-      cloudList.forEach((rev) => {
-        if (!rev || !rev.name) return;
-        const k = String(rev.contactKey || rev.deviceKey || rev.id || `${rev.name}-${rev.rating}`).toLowerCase();
-        cloudKeys.add(k);
-      });
-
-      // Retry ONLY fresh (<15m) genuinely unsynced local reviews so stale browser cache NEVER overrides Google Sheets across devices
-      const pendingUnsynced = local.filter((r) => {
-        if (!r || !r._pendingCloudSync || !r.name) return false;
-        const k = String(r.contactKey || r.deviceKey || r.id || `${r.name}-${r.rating}`).toLowerCase();
-        const ageMs = Date.now() - new Date(r.createdAt || 0).getTime();
-        return !cloudKeys.has(k) && Number.isFinite(ageMs) && ageMs >= 0 && ageMs < 15 * 60 * 1000;
-      });
-      const confirmedRetryKeys = new Set();
-      for (const pend of pendingUnsynced) {
-        try {
-          const pushRes = await syncToGoogleSheets("submit_review", pend);
-          if (pushRes && (pushRes.ok || pushRes.success) && !pushRes.noCorsFallback) {
-            const pk = String(pend.contactKey || pend.deviceKey || pend.id || `${pend.name}-${pend.rating}`).toLowerCase();
-            confirmedRetryKeys.add(pk);
-          }
-        } catch (_) {}
-      }
-
-      const mergedMap = new Map();
-      // Authoritative Google Sheet list so Phone & Mac show identical reviews
-      cloudList.forEach((rev) => {
-        if (!rev || !rev.name) return;
-        const k = String(rev.contactKey || rev.deviceKey || rev.id || `${rev.name}-${rev.rating}`).toLowerCase();
-        if (!mergedMap.has(k)) {
-          const cleanRev = { ...rev };
-          delete cleanRev._pendingCloudSync;
-          mergedMap.set(k, cleanRev);
-        }
-      });
-      pendingUnsynced.forEach((rev) => {
-        const k = String(rev.contactKey || rev.deviceKey || rev.id || `${rev.name}-${rev.rating}`).toLowerCase();
-        if (!mergedMap.has(k)) {
-          mergedMap.set(k, confirmedRetryKeys.has(k) ? (() => { const c = { ...rev }; delete c._pendingCloudSync; return c; })() : rev);
-        }
-      });
-
-      const merged = Array.from(mergedMap.values()).sort(
-        (a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
-      );
-      setLocal(KEYS.PUBLIC_REVIEWS, merged);
-
-      // Reconcile device lock from authoritative list
-      try {
-        const myDev = getReviewDeviceKey().toLowerCase();
-        const myMatch = merged.find(
-          (r) => String(r.deviceKey || "").toLowerCase() === myDev || String(r.contactKey || "").toLowerCase() === myDev
-        );
-        if (myMatch) {
-          localStorage.setItem(
-            KEYS.REVIEW_DEVICE_LOCK,
-            JSON.stringify({
-              contactKey: myMatch.contactKey || myDev,
-              deviceKey: myMatch.deviceKey || myDev,
-              emailKey: myMatch.emailKey || "",
-              name: myMatch.name,
-              rating: Number(myMatch.rating || 5),
-              reviewType: myMatch.reviewType || "star_only",
-              submittedAt: myMatch.createdAt || new Date().toISOString()
-            })
-          );
-        } else {
-          localStorage.removeItem(KEYS.REVIEW_DEVICE_LOCK);
-        }
-      } catch (_) {}
-
-      if (typeof window !== "undefined") {
-        window.dispatchEvent(new CustomEvent("vindhy-reviews-updated", { detail: merged }));
-      }
-      return merged;
+      return await reconcileCloudReviewsList(cloudList);
     }
   } catch (_) {}
   return local;
@@ -4070,16 +4108,26 @@ export async function submitPublicReview({ name, contact, email, condition, quot
   };
 
   let cloudConfirmed = false;
+  let sheetReviewsFromRes = null;
   try {
-    const res = await Promise.race([
-      syncToGoogleSheets("submit_review", newReview),
-      new Promise((r) => setTimeout(() => r({ ok: true, timedOut: true }), 6500))
-    ]);
+    let res = await syncToGoogleSheets("submit_review", newReview);
+    if ((!res || res.ok === false || res.noCorsFallback) && String(res?.error || res?.errorCode || "").toUpperCase() !== "DUPLICATE_REVIEW") {
+      // Fallback via GET in case mobile Safari/Chrome blocked reading POST 302 redirect response
+      const getRes = await submitReviewViaGetFallback(newReview).catch(() => null);
+      if (getRes && (getRes.ok || getRes.success)) {
+        res = getRes;
+      } else if (getRes && String(getRes.error || getRes.errorCode || "").toUpperCase() === "DUPLICATE_REVIEW") {
+        res = getRes;
+      }
+    }
     if (res && (res.ok === false || res.success === false) && String(res.error || res.errorCode || "").toUpperCase() === "DUPLICATE_REVIEW") {
+      await syncPublicReviewsFromCloud().catch(() => {});
       throw new Error(res.message || "Only 1 review is allowed per device/browser or email.");
     }
-    if (res && (res.ok || res.success) && !res.timedOut && !res.noCorsFallback) {
+    if (res && (res.ok || res.success) && !res.noCorsFallback) {
       cloudConfirmed = true;
+      const arr = Array.isArray(res.reviews) ? res.reviews : (Array.isArray(res.data?.reviews) ? res.data.reviews : null);
+      if (arr) sheetReviewsFromRes = arr;
     }
   } catch (err) {
     if (err && /only 1 review|already/i.test(err.message)) {
@@ -4087,12 +4135,17 @@ export async function submitPublicReview({ name, contact, email, condition, quot
     }
   }
 
-  const storedReview = cloudConfirmed ? newReview : { ...newReview, _pendingCloudSync: true };
-  const nextList = [
-    storedReview,
-    ...existingReviews.filter((r) => String(r.contactKey || "").toLowerCase() !== resolvedContactKey)
-  ];
-  setLocal(KEYS.PUBLIC_REVIEWS, nextList);
+  let nextList;
+  if (Array.isArray(sheetReviewsFromRes) && sheetReviewsFromRes.length > 0) {
+    nextList = await reconcileCloudReviewsList(sheetReviewsFromRes, { skipPendingRetry: true });
+  } else {
+    const storedReview = cloudConfirmed ? newReview : { ...newReview, _pendingCloudSync: true };
+    nextList = [
+      storedReview,
+      ...existingReviews.filter((r) => String(r.contactKey || "").toLowerCase() !== resolvedContactKey)
+    ];
+    setLocal(KEYS.PUBLIC_REVIEWS, nextList);
+  }
   try {
     localStorage.setItem(
       KEYS.REVIEW_DEVICE_LOCK,

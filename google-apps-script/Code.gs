@@ -288,6 +288,16 @@ function doGet(e) {
       return handleGetPublicReviews(ss);
     }
 
+    if (action === "submit_review" && params.payload) {
+      var revLock = LockService.getScriptLock();
+      try {
+        revLock.waitLock(12000);
+        return handleSubmitPublicReview(ss, JSON.parse(params.payload));
+      } finally {
+        try { revLock.releaseLock(); } catch (rlErr) {}
+      }
+    }
+
     if (action === "backup_status" || action === "get_backup_status") {
       return handleDoctorGetBackupStatus(ss);
     }

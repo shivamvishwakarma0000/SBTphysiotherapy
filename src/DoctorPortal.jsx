@@ -20,6 +20,7 @@ import {
   getReviewWhatsAppUrl,
   restoreFromGoogleSheets,
   fastCloudSync,
+  syncPublicReviewsFromCloud,
   syncToGoogleSheets,
   clearLocalPatientsCache,
   isDoctorSessionValid,
@@ -1764,7 +1765,7 @@ export default function DoctorPortal({ onClose, themeProps }) {
             fetchEnquiries()
           ]);
         })(),
-        new Promise((resolve) => setTimeout(resolve, 480))
+        new Promise((resolve) => setTimeout(resolve, 680))
       ]);
 
       if (selectedPatient?.patientId) {
@@ -1776,11 +1777,11 @@ export default function DoctorPortal({ onClose, themeProps }) {
       }
 
       setDoctorRefreshDone(true);
-      setTimeout(() => setDoctorRefreshDone(false), 2000);
+      setTimeout(() => setDoctorRefreshDone(false), 2500);
     } catch (err) {
       console.error("Refresh error:", err);
       setDoctorRefreshDone(true);
-      setTimeout(() => setDoctorRefreshDone(false), 1800);
+      setTimeout(() => setDoctorRefreshDone(false), 2200);
     } finally {
       setIsDoctorRefreshing(false);
     }
@@ -10939,9 +10940,9 @@ _(Saved in patient clinic records)_`;
                 type="button"
                 className={`doctor-more-feature-tile refresh vindhy-refresh-btn ${isDoctorRefreshing ? "is-syncing" : ""} ${doctorRefreshDone ? "is-refresh-done" : ""}`}
                 disabled={isDoctorRefreshing}
-                onClick={() => {
-                  setShowDoctorMore(false);
-                  handleDoctorFullRefresh();
+                onClick={async () => {
+                  await handleDoctorFullRefresh();
+                  setTimeout(() => setShowDoctorMore(false), 900);
                 }}
               >
                 <span className="tile-emoji">

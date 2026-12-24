@@ -16197,32 +16197,53 @@ body {
 }
 
 @keyframes spinSvg {
+  from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
 }
 
 .spin-svg svg,
 .vindhy-refresh-icon.is-spinning {
-  animation: spinSvg 0.72s linear infinite !important;
+  -webkit-animation: spinSvg 0.68s linear infinite !important;
+  animation: spinSvg 0.68s linear infinite !important;
+  animation-duration: 0.68s !important;
+  animation-iteration-count: infinite !important;
+  transform-box: view-box !important;
   transform-origin: center center !important;
+  display: inline-block !important;
+  flex-shrink: 0 !important;
 }
 
 .vindhy-refresh-btn {
   transition: background 220ms ease, border-color 220ms ease, color 220ms ease, box-shadow 220ms ease, transform 140ms ease !important;
+  opacity: 1 !important;
 }
 
-.vindhy-refresh-btn.is-syncing {
+.vindhy-refresh-btn.is-syncing,
+.doctor-portal .vindhy-refresh-btn.is-syncing,
+.doctor-main-content .secondary-btn.vindhy-refresh-btn.is-syncing {
   cursor: wait !important;
-  box-shadow: 0 0 0 3px rgba(46, 108, 246, 0.25) !important;
+  opacity: 1 !important;
+  box-shadow: 0 0 0 3px rgba(46, 108, 246, 0.28) !important;
 }
 
 .vindhy-refresh-btn.is-refresh-done,
 .header-refresh-pill.is-refresh-done,
+.doctor-refresh-btn.is-refresh-done,
+.doctor-portal .vindhy-refresh-btn.is-refresh-done,
+.doctor-main-content .secondary-btn.vindhy-refresh-btn.is-refresh-done,
+.doctor-more-feature-tile.refresh.is-refresh-done,
 .vindhy-refresh-btn.is-refresh-done:hover {
   background: linear-gradient(135deg, #10B981 0%, #059669 100%) !important;
   border-color: #6EE7B7 !important;
   color: #FFFFFF !important;
-  box-shadow: 0 6px 18px rgba(16, 185, 129, 0.42) !important;
+  opacity: 1 !important;
+  box-shadow: 0 6px 18px rgba(16, 185, 129, 0.45) !important;
   transform: scale(1.03);
+}
+
+.doctor-more-feature-tile.refresh.is-refresh-done strong,
+.doctor-more-feature-tile.refresh.is-refresh-done small {
+  color: #FFFFFF !important;
 }
 
 /* Tight Section Spacing (No Extra Empty White Voids) */

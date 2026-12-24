@@ -73,8 +73,12 @@ export default function PatientPortal({ onClose, themeProps }) {
   });
 
   // Inline appointment booking state for Appointments tab
-  const [schedInlineDate, setSchedInlineDate] = useState("");
-  const [schedInlineTime, setSchedInlineTime] = useState("10:00 AM");
+  const [schedInlineDate, setSchedInlineDate] = useState(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  });
+  const [schedInlineTime, setSchedInlineTime] = useState("05:00 PM");
+  const [showCustomApptDate, setShowCustomApptDate] = useState(false);
   const [schedInlineReason, setSchedInlineReason] = useState("Follow-up Rehabilitation Session");
   const [schedInlineLoading, setSchedInlineLoading] = useState(false);
   const [schedInlineSuccess, setSchedInlineSuccess] = useState("");
@@ -1480,100 +1484,94 @@ export default function PatientPortal({ onClose, themeProps }) {
                     }}
                     style={{ background: "#f8fafc", border: "1.5px solid #cbd5e1", borderRadius: "14px", padding: "16px 18px", marginBottom: "16px" }}
                   >
-                    {/* 1. Date Selection with Quick Chips & Calendar Picker */}
-                    <div style={{ marginBottom: "14px" }}>
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px", flexWrap: "wrap", gap: "6px" }}>
+                    {/* 1. Date Selection — 6-Day Capsule Strip Matching Main Booking UI */}
+                    <div style={{ marginBottom: "16px" }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px", gap: "6px" }}>
                         <label style={{ fontSize: "13px", fontWeight: "800", color: "#1e293b" }}>
-                          📅 1. Choose Appointment Date:
+                          📅 1. Choose Clinic Date
                         </label>
-                        <span style={{ fontSize: "11.5px", color: "#64748b" }}>Pick from calendar or quick chips</span>
+                        <button
+                          type="button"
+                          onClick={() => setShowCustomApptDate((prev) => !prev)}
+                          style={{
+                            background: showCustomApptDate ? "#DBEAFE" : "#EFF6FF",
+                            color: "#1D56E0",
+                            border: "1px solid #BFDBFE",
+                            borderRadius: "999px",
+                            padding: "3px 10px",
+                            fontSize: "11px",
+                            fontWeight: "800",
+                            cursor: "pointer"
+                          }}
+                        >
+                          {showCustomApptDate ? "✕ Hide Calendar" : "📅 Other Date"}
+                        </button>
                       </div>
 
-                      {/* Quick Date Presets */}
-                      <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginBottom: "8px" }}>
+                      <div className="hdc-date-capsules appt-date-capsules" role="radiogroup" aria-label="Select clinic date">
                         {(() => {
-                          const now = new Date();
-                          const addDays = (n) => {
-                            const d = new Date(now);
-                            d.setDate(d.getDate() + n);
-                            return d.toISOString().split("T")[0];
-                          };
-                          const quickDays = [
-                            { label: "Today", val: addDays(0) },
-                            { label: "Tomorrow", val: addDays(1) },
-                            { label: "In 2 Days", val: addDays(2) },
-                            { label: "In 3 Days", val: addDays(3) },
-                            { label: "Next Week", val: addDays(7) }
-                          ];
-                          return quickDays.map((q) => (
-                            <button
-                              key={q.label}
-                              type="button"
-                              onClick={() => setSchedInlineDate(q.val)}
-                              style={{
-                                padding: "6px 11px",
-                                borderRadius: "9px",
-                                border: schedInlineDate === q.val ? "2px solid #1D56E0" : "1px solid #cbd5e1",
-                                background: schedInlineDate === q.val ? "linear-gradient(135deg, #EFF6FF, #DBEAFE)" : "#ffffff",
-                                color: schedInlineDate === q.val ? "#1D56E0" : "#475569",
-                                fontSize: "12px",
-                                fontWeight: "800",
-                                cursor: "pointer"
-                              }}
-                            >
-                              {q.label}
-                            </button>
-                          ));
+                          const days = [];
+                          const base = new Date();
+                          for (let i = 0; i < 6; i++) {
+                            const d = new Date(base);
+                            d.setDate(base.getDate() + i);
+                            const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+                            const shortDay = d.toLocaleDateString("en-IN", { weekday: "short" });
+                            const dayNum = d.getDate();
+                            days.push({ iso, label: i === 0 ? "Today" : shortDay, dayNum });
+                          }
+                          return days.map((day) => {
+                            const isActive = schedInlineDate === day.iso;
+                            return (
+                              <button
+                                key={day.iso}
+                                type="button"
+                                className={`hdc-date-cap ${isActive ? "active" : ""}`}
+                                onClick={() => setSchedInlineDate(day.iso)}
+                              >
+                                <small>{day.label}</small>
+                                <strong>{day.dayNum}</strong>
+                              </button>
+                            );
+                          });
                         })()}
                       </div>
 
-                      {/* Standard Calendar Date Input (Minimum: Today) */}
-                      <input
-                        type="date"
-                        min={new Date().toISOString().split("T")[0]}
-                        value={schedInlineDate}
-                        onChange={(e) => setSchedInlineDate(e.target.value)}
-                        required
-                        style={{
-                          width: "100%",
-                          padding: "10px 14px",
-                          borderRadius: "10px",
-                          border: "1.5px solid #2E6CF6",
-                          fontSize: "14px",
-                          fontWeight: "700",
-                          color: "#0f172a",
-                          background: "#ffffff",
-                          boxSizing: "border-box"
-                        }}
-                      />
+                      {showCustomApptDate && (
+                        <input
+                          type="date"
+                          min={new Date().toISOString().split("T")[0]}
+                          value={schedInlineDate}
+                          onChange={(e) => setSchedInlineDate(e.target.value)}
+                          required
+                          style={{
+                            width: "100%",
+                            marginTop: "10px",
+                            padding: "10px 14px",
+                            borderRadius: "12px",
+                            border: "1.5px solid #2E6CF6",
+                            fontSize: "16px",
+                            fontWeight: "700",
+                            color: "#0f172a",
+                            background: "#ffffff",
+                            boxSizing: "border-box"
+                          }}
+                        />
+                      )}
                     </div>
 
-                    {/* 2. Preferred Timing Slot */}
-                    <div style={{ marginBottom: "14px" }}>
-                      <label style={{ display: "block", fontSize: "13px", fontWeight: "800", color: "#1e293b", marginBottom: "6px" }}>
-                        🕒 2. Preferred Therapy Timing:
+                    {/* 2. Preferred Timing Slot — Clean 5 Capsule Pills Matching Reference */}
+                    <div style={{ marginBottom: "16px" }}>
+                      <label style={{ display: "block", fontSize: "13px", fontWeight: "800", color: "#1e293b", marginBottom: "8px" }}>
+                        🕒 2. Choose Time Slot
                       </label>
-                      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(95px, 1fr))", gap: "6px", marginBottom: "6px" }}>
-                        {[
-                          "09:30 AM", "10:30 AM", "11:30 AM", "12:30 PM",
-                          "04:00 PM", "05:00 PM", "06:00 PM", "07:00 PM"
-                        ].map((slot) => (
+                      <div className="hdc-time-chips appt-time-chips" role="radiogroup" aria-label="Select clinic timing">
+                        {["10:00 AM", "12:00 PM", "05:00 PM", "06:30 PM", "07:30 PM"].map((slot) => (
                           <button
                             key={slot}
                             type="button"
+                            className={`hdc-time-chip ${schedInlineTime === slot ? "active" : ""}`}
                             onClick={() => setSchedInlineTime(slot)}
-                            style={{
-                              padding: "8px 4px",
-                              borderRadius: "9px",
-                              border: schedInlineTime === slot ? "2px solid #1D56E0" : "1px solid #cbd5e1",
-                              background: schedInlineTime === slot ? "linear-gradient(135deg, #2E6CF6 0%, #1D56E0 100%)" : "#ffffff",
-                              color: schedInlineTime === slot ? "#ffffff" : "#334155",
-                              fontSize: "12px",
-                              fontWeight: schedInlineTime === slot ? "800" : "600",
-                              cursor: "pointer",
-                              textAlign: "center",
-                              boxShadow: schedInlineTime === slot ? "0 3px 10px rgba(29, 86, 224, 0.28)" : "none"
-                            }}
                           >
                             {slot}
                           </button>

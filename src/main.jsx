@@ -1506,6 +1506,44 @@ function BodyMap() {
     setModalSubmitted(null);
   };
 
+  // Block all background page scroll while Pain Region consultation modal is open
+  useEffect(() => {
+    if (!modalRegion) return undefined;
+    const savedScrollY = window.scrollY || window.pageYOffset || 0;
+    const prevBodyStyle = {
+      overflow: document.body.style.overflow,
+      position: document.body.style.position,
+      top: document.body.style.top,
+      left: document.body.style.left,
+      right: document.body.style.right,
+      width: document.body.style.width
+    };
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+
+    document.body.classList.add("modal-open");
+    document.documentElement.classList.add("modal-open");
+    document.documentElement.style.overflow = "hidden";
+    document.body.style.overflow = "hidden";
+    document.body.style.position = "fixed";
+    document.body.style.top = `-${savedScrollY}px`;
+    document.body.style.left = "0";
+    document.body.style.right = "0";
+    document.body.style.width = "100%";
+
+    return () => {
+      document.body.classList.remove("modal-open");
+      document.documentElement.classList.remove("modal-open");
+      document.documentElement.style.overflow = prevHtmlOverflow;
+      document.body.style.overflow = prevBodyStyle.overflow;
+      document.body.style.position = prevBodyStyle.position;
+      document.body.style.top = prevBodyStyle.top;
+      document.body.style.left = prevBodyStyle.left;
+      document.body.style.right = prevBodyStyle.right;
+      document.body.style.width = prevBodyStyle.width;
+      window.scrollTo(0, savedScrollY);
+    };
+  }, [modalRegion]);
+
   const submitQuickRegion = async (e) => {
     e.preventDefault();
     const cleanPhone = modalPhone.replace(/\D/g, "").slice(-10);
@@ -2542,7 +2580,7 @@ function Testimonials({ isReviewOnlyMode = false, onExitReviewOnly }) {
         setTimeout(() => setIsReviewHighlighted(false), 4500);
         const ptName = getReviewPrefillNameFromUrl();
         if (ptName) {
-          setFeedbackForm((prev) => (prev.name ? prev : { ...prev, name: ptName }));
+          setFeedbackForm((prev) => ({ ...prev, name: ptName }));
         }
       }
     };
@@ -2628,7 +2666,7 @@ function Testimonials({ isReviewOnlyMode = false, onExitReviewOnly }) {
       {isReviewOnlyMode && (
         <div className="review-only-top-bar">
           <span className="review-only-pill">⭐ Patient Review &amp; Feedback</span>
-          <span className="review-scroll-hint-pill">↓ Scroll down anytime to browse Clinic Website</span>
+          <span className="review-scroll-hint-pill">↕ Scroll up or down anytime to browse Clinic Website</span>
         </div>
       )}
       <div className="gr-section-top">
@@ -3452,7 +3490,7 @@ function App() {
     } catch (e) {}
   };
 
-  // Direct #reviews / #reviews?pt=... deep link handler: opens strictly on Review section cleanly
+  // Direct #reviews / #reviews?pt=... deep link handler: keeps #reviews in its own place and scrolls directly there
   useEffect(() => {
     const focusReviewSectionIfLinked = () => {
       const matched = isReviewDeepLinkUrl();
@@ -3462,13 +3500,17 @@ function App() {
       setShowPatientPortal(false);
       setShowExercisePortal(false);
       setShowAutoEnquiry(false);
+      setShowDownloadModal(false);
       const scrollToReviews = () => {
-        window.scrollTo({ top: 0, behavior: "instant" });
         const el = document.getElementById("reviews");
-        if (el) el.scrollIntoView({ behavior: "instant", block: "start" });
+        if (el) {
+          el.scrollIntoView({ behavior: "instant", block: "start" });
+          window.dispatchEvent(new Event("scroll"));
+        }
       };
-      setTimeout(scrollToReviews, 40);
-      setTimeout(scrollToReviews, 180);
+      setTimeout(scrollToReviews, 50);
+      setTimeout(scrollToReviews, 220);
+      setTimeout(scrollToReviews, 480);
     };
     focusReviewSectionIfLinked();
     window.addEventListener("hashchange", focusReviewSectionIfLinked);
@@ -3826,28 +3868,14 @@ function App() {
         onOpenDownloadApp={() => setShowDownloadModal(true)}
         themeProps={themeProps}
       />
-      <main className={isReviewOnlyMode ? "review-first-main" : undefined}>
-        {isReviewOnlyMode ? (
-          <>
-            <Testimonials isReviewOnlyMode onExitReviewOnly={exitReviewOnlyMode} />
-            <Hero />
-            <CareProcess />
-            <Treatments />
-            <BodyMap />
-            <ClinicBookingSection />
-            <DoctorVisitingCard />
-          </>
-        ) : (
-          <>
-            <Hero />
-            <CareProcess />
-            <Treatments />
-            <BodyMap />
-            <ClinicBookingSection />
-            <Testimonials />
-            <DoctorVisitingCard />
-          </>
-        )}
+      <main>
+        <Hero />
+        <CareProcess />
+        <Treatments />
+        <BodyMap />
+        <ClinicBookingSection />
+        <Testimonials isReviewOnlyMode={isReviewOnlyMode} onExitReviewOnly={exitReviewOnlyMode} />
+        <DoctorVisitingCard />
       </main>
       <Footer
         onOpenDoctorPortal={openDoctorPortal}

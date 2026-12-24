@@ -6,6 +6,7 @@ import { PatientAvatar } from "./PatientAvatar";
 import ErrorBoundary from "./ErrorBoundary";
 import PatientVisitCalendar from "./PatientVisitCalendar";
 import ClinicLeafletMap, { CLINIC_SHARE_URL, CLINIC_EXACT_LOCATION } from "./ClinicLeafletMap";
+import { EXERCISE_CATEGORIES, matchExerciseCategoryForCondition } from "./exerciseLibraryData";
 
 export default function PatientPortal({ onClose, themeProps }) {
   const handleToggleTheme = () => {
@@ -17,7 +18,7 @@ export default function PatientPortal({ onClose, themeProps }) {
       document.documentElement.setAttribute("data-theme", next);
       document.documentElement.classList.remove("light", "dark");
       document.documentElement.classList.add(next);
-      try { localStorage.setItem("vindhy_physio_theme", next); } catch (e) {}
+      try { localStorage.setItem("vindhy_physio_theme", next); } catch (e) { }
     }
   };
 
@@ -43,7 +44,7 @@ export default function PatientPortal({ onClose, themeProps }) {
       if (activeTab) {
         sessionStorage.setItem("vindhy_patient_active_tab", activeTab);
       }
-    } catch (e) {}
+    } catch (e) { }
   }, [activeTab]);
   const [visitViewMode, setVisitViewMode] = useState("timeline"); // default view is "timeline" as required
   const [recordsData, setRecordsData] = useState({
@@ -138,6 +139,8 @@ export default function PatientPortal({ onClose, themeProps }) {
   // Mobile App Navigation States
   const [showMoreSheet, setShowMoreSheet] = useState(false);
   const [showContactModal, setShowContactModal] = useState(false);
+  const [zoomExerciseImg, setZoomExerciseImg] = useState(null);
+  const [selectedExCatId, setSelectedExCatId] = useState("");
 
   // Expanded Visit IDs accordion state
   const [expandedVisitIds, setExpandedVisitIds] = useState({});
@@ -404,7 +407,7 @@ export default function PatientPortal({ onClose, themeProps }) {
       if (window.location.hash === "#patient") {
         history.replaceState(null, "", window.location.pathname);
       }
-    } catch (e) {}
+    } catch (e) { }
     setShowMoreSheet(false);
     if (onClose) onClose();
   };
@@ -624,7 +627,7 @@ export default function PatientPortal({ onClose, themeProps }) {
     try {
       const pid = patientProfile?.patientId || "guest";
       localStorage.setItem(`vpr_read_notifs_${pid}`, JSON.stringify(allKeys));
-    } catch (_) {}
+    } catch (_) { }
   };
 
   return (
@@ -792,10 +795,10 @@ export default function PatientPortal({ onClose, themeProps }) {
             disabled={isManualRefreshing}
             title="Refresh clinical records & visits"
             style={{
-              background: isManualRefreshing 
-                ? "rgba(2, 132, 199, 0.22)" 
-                : patientRefreshDone 
-                  ? "rgba(16, 185, 129, 0.2)" 
+              background: isManualRefreshing
+                ? "rgba(2, 132, 199, 0.22)"
+                : patientRefreshDone
+                  ? "rgba(16, 185, 129, 0.2)"
                   : "rgba(2, 132, 199, 0.12)",
               border: patientRefreshDone ? "1px solid #10b981" : "1px solid rgba(2, 132, 199, 0.35)",
               color: patientRefreshDone ? "#10b981" : "#0284c7",
@@ -1100,1551 +1103,1565 @@ export default function PatientPortal({ onClose, themeProps }) {
             {/* ================================================================= */}
             {activeTab === "dashboard" && (
               <div className="tab-pane dashboard-pane mobile-app-home-view">
-            {/* 1. Dynamic Greeting & Patient Identity with Sleek Top Dock */}
-            <div className="mobile-app-greeting-card">
-              <div style={{
-                width: "100%",
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                gap: "8px",
-                marginBottom: "6px",
-                padding: "5px 8px",
-                background: "rgba(30, 58, 95, 0.42)",
-                border: "1px solid rgba(147, 197, 253, 0.35)",
-                borderRadius: "14px"
-              }}>
-                <span style={{
-                  fontSize: "11px",
-                  fontWeight: "800",
-                  color: "#6ee7b7",
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "5px",
-                  paddingLeft: "4px"
-                }}>
-                  <span style={{ width: "7px", height: "7px", borderRadius: "50%", background: "#34d399", display: "inline-block" }}></span>
-                  <span>Live Sync Active</span>
-                </span>
-                <button
-                  type="button"
-                  onClick={handlePatientRefresh}
-                  disabled={isManualRefreshing}
-                  style={{
-                    background: patientRefreshDone
-                      ? "linear-gradient(135deg, #10b981, #059669)"
-                      : "linear-gradient(135deg, #1E3A8A, #2563EB)",
-                    color: "#ffffff",
-                    border: "1px solid rgba(255,255,255,0.35)",
-                    borderRadius: "10px",
-                    padding: "5px 12px",
-                    minHeight: "30px",
-                    fontSize: "11.5px",
-                    fontWeight: "800",
-                    cursor: isManualRefreshing ? "wait" : "pointer",
-                    display: "inline-flex",
+                {/* 1. Dynamic Greeting & Patient Identity with Sleek Top Dock */}
+                <div className="mobile-app-greeting-card">
+                  <div style={{
+                    width: "100%",
+                    display: "flex",
+                    justifyContent: "space-between",
                     alignItems: "center",
-                    gap: "5px",
-                    boxShadow: "0 2px 8px rgba(2, 132, 199, 0.35)"
-                  }}
-                  title="Refresh visits, receipts & check updates"
-                >
-                  <span>{patientRefreshDone ? "✅" : isManualRefreshing ? <span className="spinning-hourglass">⏳</span> : "🔄"}</span>
-                  <span>{isManualRefreshing ? "Syncing..." : (patientRefreshDone ? "Updated!" : "Refresh")}</span>
-                </button>
-              </div>
-              <div className="mobile-hero-brand">
-                {CLINIC_LOGO_B64 && (
-                  <img
-                    src={CLINIC_LOGO_B64}
-                    alt="Vindhy Physiotherapy & Rehab Center"
-                    className="mobile-hero-logo"
-                  />
-                )}
-              </div>
-
-              <div className="greeting-text-col">
-                <span className="greeting-salutation">👋 Hello, {patientFirstName}</span>
-                <h2 className="greeting-headline" style={{ color: "#ffffff", margin: "4px 0", fontSize: "22px", fontWeight: "800", textShadow: "0 2px 4px rgba(0,0,0,0.4)" }}>Take Charge of Your Recovery!</h2>
-
-                <div className="patient-hero-id-badge" style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
-                  <div style={{ display: "flex", flexDirection: "column" }}>
-                    <span className="id-sub-label">PATIENT ID</span>
-                    <span className="id-main-code">{patientProfile?.patientId || "VPR-0001"}</span>
-                  </div>
-                  {isPatientCompleted && (
+                    gap: "8px",
+                    marginBottom: "6px",
+                    padding: "5px 8px",
+                    background: "rgba(30, 58, 95, 0.42)",
+                    border: "1px solid rgba(147, 197, 253, 0.35)",
+                    borderRadius: "14px"
+                  }}>
                     <span style={{
-                      background: "#10b981",
-                      color: "#ffffff",
-                      padding: "4px 10px",
-                      borderRadius: "12px",
                       fontSize: "11px",
-                      fontWeight: "900",
-                      letterSpacing: "0.5px",
+                      fontWeight: "800",
+                      color: "#6ee7b7",
                       display: "inline-flex",
                       alignItems: "center",
-                      gap: "4px",
-                      boxShadow: "0 2px 6px rgba(16, 185, 129, 0.4)"
+                      gap: "5px",
+                      paddingLeft: "4px"
                     }}>
-                      ✓ COMPLETED &amp; RECOVERED
+                      <span style={{ width: "7px", height: "7px", borderRadius: "50%", background: "#34d399", display: "inline-block" }}></span>
+                      <span>Live Sync Active</span>
                     </span>
-                  )}
+                    <button
+                      type="button"
+                      onClick={handlePatientRefresh}
+                      disabled={isManualRefreshing}
+                      style={{
+                        background: patientRefreshDone
+                          ? "linear-gradient(135deg, #10b981, #059669)"
+                          : "linear-gradient(135deg, #1E3A8A, #2563EB)",
+                        color: "#ffffff",
+                        border: "1px solid rgba(255,255,255,0.35)",
+                        borderRadius: "10px",
+                        padding: "5px 12px",
+                        minHeight: "30px",
+                        fontSize: "11.5px",
+                        fontWeight: "800",
+                        cursor: isManualRefreshing ? "wait" : "pointer",
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: "5px",
+                        boxShadow: "0 2px 8px rgba(2, 132, 199, 0.35)"
+                      }}
+                      title="Refresh visits, receipts & check updates"
+                    >
+                      <span>{patientRefreshDone ? "✅" : isManualRefreshing ? <span className="spinning-hourglass">⏳</span> : "🔄"}</span>
+                      <span>{isManualRefreshing ? "Syncing..." : (patientRefreshDone ? "Updated!" : "Refresh")}</span>
+                    </button>
+                  </div>
+                  <div className="mobile-hero-brand">
+                    {CLINIC_LOGO_B64 && (
+                      <img
+                        src={CLINIC_LOGO_B64}
+                        alt="Vindhy Physiotherapy & Rehab Center"
+                        className="mobile-hero-logo"
+                      />
+                    )}
+                  </div>
+
+                  <div className="greeting-text-col">
+                    <span className="greeting-salutation">👋 Hello, {patientFirstName}</span>
+                    <h2 className="greeting-headline" style={{ color: "#ffffff", margin: "4px 0", fontSize: "22px", fontWeight: "800", textShadow: "0 2px 4px rgba(0,0,0,0.4)" }}>Take Charge of Your Recovery!</h2>
+
+                    <div className="patient-hero-id-badge" style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
+                      <div style={{ display: "flex", flexDirection: "column" }}>
+                        <span className="id-sub-label">PATIENT ID</span>
+                        <span className="id-main-code">{patientProfile?.patientId || "VPR-0001"}</span>
+                      </div>
+                      {isPatientCompleted && (
+                        <span style={{
+                          background: "#10b981",
+                          color: "#ffffff",
+                          padding: "4px 10px",
+                          borderRadius: "12px",
+                          fontSize: "11px",
+                          fontWeight: "900",
+                          letterSpacing: "0.5px",
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: "4px",
+                          boxShadow: "0 2px 6px rgba(16, 185, 129, 0.4)"
+                        }}>
+                          ✓ COMPLETED &amp; RECOVERED
+                        </span>
+                      )}
+                    </div>
+                  </div>
                 </div>
-              </div>
-            </div>
 
-            {/* SLEEK, COMPACT & PROFESSIONAL RECOVERY CELEBRATION CARD */}
-            {isPatientCompleted && (
-              <div
-                className="patient-treatment-completed-banner"
-                style={{
-                  background: "linear-gradient(135deg, #064e3b 0%, #065f46 50%, #047857 100%)",
-                  borderRadius: "16px",
-                  padding: "16px 18px",
-                  color: "#ffffff",
-                  margin: "10px 12px 14px 12px",
-                  boxShadow: "0 6px 20px -3px rgba(4, 120, 87, 0.35)",
-                  border: "1.5px solid #34d399",
-                  textAlign: "center",
-                  boxSizing: "border-box"
-                }}
-              >
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", marginBottom: "6px" }}>
-                  <span style={{ fontSize: "22px" }}>🎉</span>
-                  <h3 style={{ fontSize: "17px", fontWeight: "900", margin: 0, color: "#ffffff", letterSpacing: "-0.3px", textShadow: "0 1px 3px rgba(0,0,0,0.5)" }}>
-                    Treatment Completed &amp; Recovered!
-                  </h3>
-                  <span style={{ fontSize: "22px" }}>🏆</span>
-                </div>
-
-                <p style={{ fontSize: "13.5px", lineHeight: "1.45", margin: "0 0 10px 0", color: "#ecfdf5", fontWeight: "600", textShadow: "0 1px 2px rgba(0,0,0,0.4)" }}>
-                  Congratulations <strong>{patientDisplayName}</strong>! Your physiotherapy treatment course is officially completed.
-                </p>
-
-                <div style={{
-                  display: "inline-block",
-                  background: "rgba(255, 255, 255, 0.16)",
-                  backdropFilter: "blur(6px)",
-                  padding: "4px 14px",
-                  borderRadius: "20px",
-                  fontSize: "12px",
-                  fontWeight: "700",
-                  color: "#ffffff",
-                  border: "1px solid rgba(255, 255, 255, 0.3)",
-                  marginBottom: "12px"
-                }}>
-                  🩺 Certified Recovered by Dr. Satyam Vishwakarma (D.P.T., B.P.T.)
-                </div>
-
-                <div style={{ display: "flex", gap: "8px", justifyContent: "center", flexWrap: "wrap" }}>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab("receipts")}
+                {/* SLEEK, COMPACT & PROFESSIONAL RECOVERY CELEBRATION CARD */}
+                {isPatientCompleted && (
+                  <div
+                    className="patient-treatment-completed-banner"
                     style={{
-                      background: "#ffffff",
-                      color: "#065f46",
-                      border: "none",
-                      padding: "8px 14px",
-                      borderRadius: "8px",
-                      fontWeight: "800",
-                      fontSize: "12.5px",
-                      cursor: "pointer",
-                      boxShadow: "0 2px 8px rgba(0, 0, 0, 0.15)",
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: "5px"
-                    }}
-                  >
-                    🧾 All Receipts ({recordsData?.visits?.length || 0})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab("visits")}
-                    style={{
-                      background: "rgba(255, 255, 255, 0.2)",
+                      background: "linear-gradient(135deg, #064e3b 0%, #065f46 50%, #047857 100%)",
+                      borderRadius: "16px",
+                      padding: "16px 18px",
                       color: "#ffffff",
-                      border: "1px solid rgba(255, 255, 255, 0.6)",
-                      padding: "8px 14px",
-                      borderRadius: "8px",
-                      fontWeight: "800",
-                      fontSize: "12.5px",
-                      cursor: "pointer",
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: "5px"
-                    }}
-                  >
-                    📅 Recovery Calendar
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* 2. Desktop Only: Status / Next Appointment Highlight */}
-            <div className="app-status-highlight-card desktop-only-widget">
-              {isPatientCompleted ? (
-                <div className="status-highlight-body" style={{ borderLeft: "4px solid #10b981" }}>
-                  <div className="status-badge-row">
-                    <span className="status-indicator-dot green"></span>
-                    <span className="status-tag-text" style={{ color: "#059669" }}>TREATMENT COURSE COMPLETED</span>
-                    <span className="status-date-sub">Recovered &amp; Discharged</span>
-                  </div>
-                  <div className="status-highlight-content">
-                    <h4>{patientProfile?.recoveredCondition || patientProfile?.firstVisitReason || "Full Physiotherapy Course Completed"}</h4>
-                    <p>Total {recordsData?.visits?.length || 0} sessions attended • All official receipts permanently available</p>
-                  </div>
-                  <button className="status-action-btn" onClick={() => selectTab("receipts")}>
-                    View All Receipts ({recordsData?.visits?.length || 0}) →
-                  </button>
-                </div>
-              ) : (recordsData?.appointments?.length || 0) > 0 ? (
-                <div className="status-highlight-body">
-                  <div className="status-badge-row">
-                    <span className="status-indicator-dot green"></span>
-                    <span className="status-tag-text">NEXT APPOINTMENT</span>
-                  </div>
-                  <div className="status-highlight-content">
-                    <h4>{cleanDateOnly(recordsData?.appointments?.[0]?.date)} • {cleanTimeOnly(recordsData?.appointments?.[0]?.time)}</h4>
-                    <p>{recordsData?.appointments?.[0]?.reason || "Physiotherapy & Rehabilitation Session"}</p>
-                  </div>
-                  <button className="status-action-btn" onClick={() => selectTab("appointments")}>
-                    View Appointment →
-                  </button>
-                </div>
-              ) : latestVisit ? (
-                <div className="status-highlight-body">
-                  <div className="status-badge-row">
-                    <span className="status-indicator-dot blue"></span>
-                    <span className="status-tag-text">RECENT VISIT</span>
-                    <span className="status-date-sub">{cleanDateOnly(latestVisit.date)}</span>
-                  </div>
-                  <div className="status-highlight-content">
-                    <h4>{latestVisit.diagnosis || "Active Clinical Rehabilitation"}</h4>
-                    <p>✓ {latestVisit.status || "Completed"}</p>
-                  </div>
-                  <button className="status-action-btn" onClick={() => selectTab("visits")}>
-                    View Visit Details →
-                  </button>
-                </div>
-              ) : (
-                <div className="status-highlight-body">
-                  <div className="status-badge-row">
-                    <span className="status-indicator-dot green"></span>
-                    <span className="status-tag-text">CARE STATUS</span>
-                  </div>
-                  <div className="status-highlight-content">
-                    <h4>Active Clinic Rehabilitation</h4>
-                    <p>Consultant: Dr. Satyam Vishwakarma (D.P.T., B.P.T.)</p>
-                  </div>
-                  <button className="status-action-btn" onClick={openContact}>
-                    Contact Clinic →
-                  </button>
-                </div>
-              )}
-            </div>
-
-            {/* 3. EXACTLY SIX PROMINENT FEATURE BOXES (2x3 Touch Grid) */}
-            <div className="mobile-app-grid-6">
-              <button className="mobile-app-card" onClick={() => selectTab("appointments")}>
-                <div className="card-icon-bubble blue">
-                  <span>📅</span>
-                </div>
-                <strong className="card-title">My Appointments</strong>
-                <span className="card-caption">
-                  {(recordsData?.appointments?.length || 0) > 0
-                    ? `${recordsData.appointments.length} Scheduled`
-                    : "View & manage"}
-                </span>
-              </button>
-
-              <button className="mobile-app-card" onClick={() => selectTab("visits")}>
-                <div className="card-icon-bubble green">
-                  <span>📋</span>
-                </div>
-                <strong className="card-title">My Visits</strong>
-                <span className="card-caption">
-                  {(recordsData?.visits?.length || 0) > 0
-                    ? `${recordsData.visits.length} Completed`
-                    : "Visit history"}
-                </span>
-              </button>
-
-              <button className="mobile-app-card" onClick={() => selectTab("receipts")}>
-                <div className="card-icon-bubble emerald">
-                  <span>🧾</span>
-                </div>
-                <strong className="card-title">My Receipts</strong>
-                <span className="card-caption">
-                  {(recordsData?.visits?.length || 0) > 0
-                    ? `${recordsData.visits.length} Official Slips`
-                    : "Official slips"}
-                </span>
-              </button>
-
-              <button className="mobile-app-card" onClick={() => selectTab("exercises")}>
-                <div className="card-icon-bubble cyan">
-                  <span>🏃</span>
-                </div>
-                <strong className="card-title">My Exercises</strong>
-                <span className="card-caption">Recovery exercises</span>
-              </button>
-
-              <button className="mobile-app-card" onClick={() => selectTab("security")}>
-                <div className="card-icon-bubble purple">
-                  <span>👤</span>
-                </div>
-                <strong className="card-title">My Profile</strong>
-                <span className="card-caption">Personal details</span>
-              </button>
-
-              <button className="mobile-app-card" onClick={openContact}>
-                <div className="card-icon-bubble green-phone">
-                  <span>📞</span>
-                </div>
-                <strong className="card-title">Contact Clinic</strong>
-                <span className="card-caption">Call & WhatsApp</span>
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* ================================================================= */}
-        {/* TAB 2: APPOINTMENTS */}
-        {/* ================================================================= */}
-        {activeTab === "appointments" && (
-          <div className="tab-pane appointments-pane">
-            <div className="section-title-box">
-              <h2 style={{ color: "#ffffff", fontWeight: "800", fontSize: "20px", margin: 0, textShadow: "0 2px 8px rgba(0,0,0,0.5)" }}>My Appointments &amp; Bookings</h2>
-            </div>
-
-            {isPatientCompleted && (
-              <div style={{ background: "#ecfdf5", border: "2px solid #86efac", borderRadius: "14px", padding: "18px 20px", marginBottom: "20px", color: "#166534" }}>
-                <strong style={{ fontSize: "17px", display: "flex", alignItems: "center", gap: "8px" }}>
-                  🎉 Treatment Course Completed &amp; Recovered!
-                </strong>
-                <p style={{ margin: "8px 0 0 0", fontSize: "14px", color: "#15803d", lineHeight: "1.5" }}>
-                  Your physiotherapy rehabilitation is successfully finished. Routine daily visits are complete. If you ever need advice, routine checkups, or SOS consultations, you can directly book a checkup below or call Dr. Satyam Vishwakarma at <strong>+91 9793093316</strong>.
-                </p>
-              </div>
-            )}
-
-            <div className="appointment-booking-card" style={{ background: "#ffffff", border: "2px solid #0284c7", borderRadius: "18px", padding: "20px 22px", marginBottom: "20px", boxShadow: "0 4px 16px rgba(2, 132, 199, 0.1)" }}>
-              <div className="booking-info" style={{ marginBottom: "16px" }}>
-                <span style={{ fontSize: "11px", fontWeight: "800", background: "#e0f2fe", color: "#0369a1", padding: "3px 9px", borderRadius: "6px", textTransform: "uppercase" }}>
-                  {isPatientCompleted ? "🗓️ Request Follow-Up or SOS Checkup" : "🗓️ Schedule Your Next Visit"}
-                </span>
-                <h3 className="appointment-schedule-title" style={{ color: "#0f172a", fontSize: "18.5px", fontWeight: "800", margin: "6px 0 4px 0" }}>
-                  {isPatientCompleted ? "Need a post-recovery follow-up or checkup?" : "Need to schedule your next session?"}
-                </h3>
-                <p style={{ color: "#475569", fontSize: "13.5px", margin: 0 }}>
-                  Choose your preferred clinic date and time slot below. Your appointment will be booked instantly and sent to Dr. Satyam Vishwakarma for confirmation.
-                </p>
-              </div>
-
-              {/* Interactive Calendar Date & Slot Selector */}
-              <form
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  if (!schedInlineDate) {
-                    alert("Please select your preferred appointment date.");
-                    return;
-                  }
-                  setSchedInlineLoading(true);
-                  setSchedInlineSuccess("");
-                  try {
-                    const parts = schedInlineDate.split("-");
-                    const ddmmyyyy = parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : schedInlineDate;
-                    const res = await patientApi.scheduleAppointment({
-                      date: ddmmyyyy,
-                      appointmentDate: ddmmyyyy,
-                      time: schedInlineTime || "10:00 AM",
-                      reason: schedInlineReason || "Follow-up Rehabilitation Session",
-                      status: "Pending Approval",
-                      requestedBy: "Patient"
-                    });
-                    if (res && res.ok === false) {
-                      alert("⚠️ Booking Notice: " + (res.error || "Slot conflict detected. Please select another slot."));
-                      return;
-                    }
-                    setSchedInlineSuccess(`✅ Appointment requested for ${ddmmyyyy} at ${schedInlineTime}! Status is ⏳ Pending Doctor Confirmation. Dr. Satyam Vishwakarma will review and confirm your session shortly.`);
-                    await loadPatientData();
-                  } catch (err) {
-                    console.error("Booking error:", err);
-                    alert("Error scheduling appointment: " + (err.message || "Please try again."));
-                  } finally {
-                    setSchedInlineLoading(false);
-                  }
-                }}
-                style={{ background: "#f8fafc", border: "1.5px solid #cbd5e1", borderRadius: "14px", padding: "16px 18px", marginBottom: "16px" }}
-              >
-                {/* 1. Date Selection with Quick Chips & Calendar Picker */}
-                <div style={{ marginBottom: "14px" }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px", flexWrap: "wrap", gap: "6px" }}>
-                    <label style={{ fontSize: "13px", fontWeight: "800", color: "#1e293b" }}>
-                      📅 1. Choose Appointment Date:
-                    </label>
-                    <span style={{ fontSize: "11.5px", color: "#64748b" }}>Pick from calendar or quick chips</span>
-                  </div>
-
-                  {/* Quick Date Presets */}
-                  <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginBottom: "8px" }}>
-                    {(() => {
-                      const now = new Date();
-                      const addDays = (n) => {
-                        const d = new Date(now);
-                        d.setDate(d.getDate() + n);
-                        return d.toISOString().split("T")[0];
-                      };
-                      const quickDays = [
-                        { label: "Today", val: addDays(0) },
-                        { label: "Tomorrow", val: addDays(1) },
-                        { label: "In 2 Days", val: addDays(2) },
-                        { label: "In 3 Days", val: addDays(3) },
-                        { label: "Next Week", val: addDays(7) }
-                      ];
-                      return quickDays.map((q) => (
-                        <button
-                          key={q.label}
-                          type="button"
-                          onClick={() => setSchedInlineDate(q.val)}
-                          style={{
-                            padding: "5px 10px",
-                            borderRadius: "8px",
-                            border: schedInlineDate === q.val ? "2px solid #0284c7" : "1px solid #cbd5e1",
-                            background: schedInlineDate === q.val ? "#e0f2fe" : "#ffffff",
-                            color: schedInlineDate === q.val ? "#0369a1" : "#475569",
-                            fontSize: "12px",
-                            fontWeight: "700",
-                            cursor: "pointer"
-                          }}
-                        >
-                          {q.label}
-                        </button>
-                      ));
-                    })()}
-                  </div>
-
-                  {/* Standard Calendar Date Input (Minimum: Today) */}
-                  <input
-                    type="date"
-                    min={new Date().toISOString().split("T")[0]}
-                    value={schedInlineDate}
-                    onChange={(e) => setSchedInlineDate(e.target.value)}
-                    required
-                    style={{
-                      width: "100%",
-                      padding: "10px 14px",
-                      borderRadius: "10px",
-                      border: "1.5px solid #0284c7",
-                      fontSize: "14px",
-                      fontWeight: "700",
-                      color: "#0f172a",
-                      background: "#ffffff",
+                      margin: "10px 12px 14px 12px",
+                      boxShadow: "0 6px 20px -3px rgba(4, 120, 87, 0.35)",
+                      border: "1.5px solid #34d399",
+                      textAlign: "center",
                       boxSizing: "border-box"
                     }}
-                  />
-                </div>
+                  >
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", marginBottom: "6px" }}>
+                      <span style={{ fontSize: "22px" }}>🎉</span>
+                      <h3 style={{ fontSize: "17px", fontWeight: "900", margin: 0, color: "#ffffff", letterSpacing: "-0.3px", textShadow: "0 1px 3px rgba(0,0,0,0.5)" }}>
+                        Treatment Completed &amp; Recovered!
+                      </h3>
+                      <span style={{ fontSize: "22px" }}>🏆</span>
+                    </div>
 
-                {/* 2. Preferred Timing Slot */}
-                <div style={{ marginBottom: "14px" }}>
-                  <label style={{ display: "block", fontSize: "13px", fontWeight: "800", color: "#1e293b", marginBottom: "6px" }}>
-                    🕒 2. Preferred Therapy Timing:
-                  </label>
-                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(95px, 1fr))", gap: "6px", marginBottom: "6px" }}>
-                    {[
-                      "09:30 AM", "10:30 AM", "11:30 AM", "12:30 PM",
-                      "04:00 PM", "05:00 PM", "06:00 PM", "07:00 PM"
-                    ].map((slot) => (
+                    <p style={{ fontSize: "13.5px", lineHeight: "1.45", margin: "0 0 10px 0", color: "#ecfdf5", fontWeight: "600", textShadow: "0 1px 2px rgba(0,0,0,0.4)" }}>
+                      Congratulations <strong>{patientDisplayName}</strong>! Your physiotherapy treatment course is officially completed.
+                    </p>
+
+                    <div style={{
+                      display: "inline-block",
+                      background: "rgba(255, 255, 255, 0.16)",
+                      backdropFilter: "blur(6px)",
+                      padding: "4px 14px",
+                      borderRadius: "20px",
+                      fontSize: "12px",
+                      fontWeight: "700",
+                      color: "#ffffff",
+                      border: "1px solid rgba(255, 255, 255, 0.3)",
+                      marginBottom: "12px"
+                    }}>
+                      🩺 Certified Recovered by Dr. Satyam Vishwakarma (D.P.T., B.P.T.)
+                    </div>
+
+                    <div style={{ display: "flex", gap: "8px", justifyContent: "center", flexWrap: "wrap" }}>
                       <button
-                        key={slot}
                         type="button"
-                        onClick={() => setSchedInlineTime(slot)}
+                        onClick={() => setActiveTab("receipts")}
                         style={{
-                          padding: "7px 4px",
+                          background: "#ffffff",
+                          color: "#065f46",
+                          border: "none",
+                          padding: "8px 14px",
                           borderRadius: "8px",
-                          border: schedInlineTime === slot ? "2px solid #0284c7" : "1px solid #cbd5e1",
-                          background: schedInlineTime === slot ? "#e0f2fe" : "#ffffff",
-                          color: schedInlineTime === slot ? "#0369a1" : "#334155",
-                          fontSize: "12px",
-                          fontWeight: schedInlineTime === slot ? "800" : "600",
+                          fontWeight: "800",
+                          fontSize: "12.5px",
                           cursor: "pointer",
-                          textAlign: "center"
+                          boxShadow: "0 2px 8px rgba(0, 0, 0, 0.15)",
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: "5px"
                         }}
                       >
-                        {slot}
+                        🧾 All Receipts ({recordsData?.visits?.length || 0})
                       </button>
-                    ))}
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab("visits")}
+                        style={{
+                          background: "rgba(255, 255, 255, 0.2)",
+                          color: "#ffffff",
+                          border: "1px solid rgba(255, 255, 255, 0.6)",
+                          padding: "8px 14px",
+                          borderRadius: "8px",
+                          fontWeight: "800",
+                          fontSize: "12.5px",
+                          cursor: "pointer",
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: "5px"
+                        }}
+                      >
+                        📅 Recovery Calendar
+                      </button>
+                    </div>
                   </div>
+                )}
+
+                {/* 2. Desktop Only: Status / Next Appointment Highlight */}
+                <div className="app-status-highlight-card desktop-only-widget">
+                  {isPatientCompleted ? (
+                    <div className="status-highlight-body" style={{ borderLeft: "4px solid #10b981" }}>
+                      <div className="status-badge-row">
+                        <span className="status-indicator-dot green"></span>
+                        <span className="status-tag-text" style={{ color: "#059669" }}>TREATMENT COURSE COMPLETED</span>
+                        <span className="status-date-sub">Recovered &amp; Discharged</span>
+                      </div>
+                      <div className="status-highlight-content">
+                        <h4>{patientProfile?.recoveredCondition || patientProfile?.firstVisitReason || "Full Physiotherapy Course Completed"}</h4>
+                        <p>Total {recordsData?.visits?.length || 0} sessions attended • All official receipts permanently available</p>
+                      </div>
+                      <button className="status-action-btn" onClick={() => selectTab("receipts")}>
+                        View All Receipts ({recordsData?.visits?.length || 0}) →
+                      </button>
+                    </div>
+                  ) : (recordsData?.appointments?.length || 0) > 0 ? (
+                    <div className="status-highlight-body">
+                      <div className="status-badge-row">
+                        <span className="status-indicator-dot green"></span>
+                        <span className="status-tag-text">NEXT APPOINTMENT</span>
+                      </div>
+                      <div className="status-highlight-content">
+                        <h4>{cleanDateOnly(recordsData?.appointments?.[0]?.date)} • {cleanTimeOnly(recordsData?.appointments?.[0]?.time)}</h4>
+                        <p>{recordsData?.appointments?.[0]?.reason || "Physiotherapy & Rehabilitation Session"}</p>
+                      </div>
+                      <button className="status-action-btn" onClick={() => selectTab("appointments")}>
+                        View Appointment →
+                      </button>
+                    </div>
+                  ) : latestVisit ? (
+                    <div className="status-highlight-body">
+                      <div className="status-badge-row">
+                        <span className="status-indicator-dot blue"></span>
+                        <span className="status-tag-text">RECENT VISIT</span>
+                        <span className="status-date-sub">{cleanDateOnly(latestVisit.date)}</span>
+                      </div>
+                      <div className="status-highlight-content">
+                        <h4>{latestVisit.diagnosis || "Active Clinical Rehabilitation"}</h4>
+                        <p>✓ {latestVisit.status || "Completed"}</p>
+                      </div>
+                      <button className="status-action-btn" onClick={() => selectTab("visits")}>
+                        View Visit Details →
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="status-highlight-body">
+                      <div className="status-badge-row">
+                        <span className="status-indicator-dot green"></span>
+                        <span className="status-tag-text">CARE STATUS</span>
+                      </div>
+                      <div className="status-highlight-content">
+                        <h4>Active Clinic Rehabilitation</h4>
+                        <p>Consultant: Dr. Satyam Vishwakarma (D.P.T., B.P.T.)</p>
+                      </div>
+                      <button className="status-action-btn" onClick={openContact}>
+                        Contact Clinic →
+                      </button>
+                    </div>
+                  )}
                 </div>
 
-                {/* 3. Reason / Treatment Focus */}
-                <div style={{ marginBottom: "16px" }}>
-                  <label style={{ display: "block", fontSize: "13px", fontWeight: "800", color: "#1e293b", marginBottom: "6px" }}>
-                    🎯 3. Rehabilitation Focus / Reason:
-                  </label>
-                  <select
-                    value={schedInlineReason}
-                    onChange={(e) => setSchedInlineReason(e.target.value)}
-                    style={{
-                      width: "100%",
-                      padding: "9px 12px",
-                      borderRadius: "8px",
-                      border: "1.5px solid #cbd5e1",
-                      fontSize: "13px",
-                      color: "#0f172a",
-                      background: "#ffffff",
-                      boxSizing: "border-box"
-                    }}
-                  >
-                    <option value="Follow-up Rehabilitation Session">Follow-up Rehabilitation Session</option>
-                    <option value="Spine & Lower Back Pain Therapy">Spine &amp; Lower Back Pain Therapy</option>
-                    <option value="Cervical / Neck Mobilization">Cervical / Neck Mobilization</option>
-                    <option value="Knee & Joint Mobility Therapy">Knee &amp; Joint Mobility Therapy</option>
-                    <option value="Shoulder / Frozen Shoulder Session">Shoulder / Frozen Shoulder Session</option>
-                    <option value="Post-Surgical Functional Recovery">Post-Surgical Functional Recovery</option>
-                    <option value="Routine Clinical Consultation">Routine Clinical Consultation</option>
-                  </select>
+                {/* 3. EXACTLY SIX PROMINENT FEATURE BOXES (2x3 Touch Grid) */}
+                <div className="mobile-app-grid-6">
+                  <button className="mobile-app-card" onClick={() => selectTab("appointments")}>
+                    <div className="card-icon-bubble blue">
+                      <span>📅</span>
+                    </div>
+                    <strong className="card-title">My Appointments</strong>
+                    <span className="card-caption">
+                      {(recordsData?.appointments?.length || 0) > 0
+                        ? `${recordsData.appointments.length} Scheduled`
+                        : "View & manage"}
+                    </span>
+                  </button>
+
+                  <button className="mobile-app-card" onClick={() => selectTab("visits")}>
+                    <div className="card-icon-bubble green">
+                      <span>📋</span>
+                    </div>
+                    <strong className="card-title">My Visits</strong>
+                    <span className="card-caption">
+                      {(recordsData?.visits?.length || 0) > 0
+                        ? `${recordsData.visits.length} Completed`
+                        : "Visit history"}
+                    </span>
+                  </button>
+
+                  <button className="mobile-app-card" onClick={() => selectTab("receipts")}>
+                    <div className="card-icon-bubble emerald">
+                      <span>🧾</span>
+                    </div>
+                    <strong className="card-title">My Receipts</strong>
+                    <span className="card-caption">
+                      {(recordsData?.visits?.length || 0) > 0
+                        ? `${recordsData.visits.length} Official Slips`
+                        : "Official slips"}
+                    </span>
+                  </button>
+
+                  <button className="mobile-app-card" onClick={() => selectTab("exercises")}>
+                    <div className="card-icon-bubble cyan">
+                      <span>🏃</span>
+                    </div>
+                    <strong className="card-title">My Exercises</strong>
+                    <span className="card-caption">Recovery exercises</span>
+                  </button>
+
+                  <button className="mobile-app-card" onClick={() => selectTab("security")}>
+                    <div className="card-icon-bubble purple">
+                      <span>👤</span>
+                    </div>
+                    <strong className="card-title">My Profile</strong>
+                    <span className="card-caption">Personal details</span>
+                  </button>
+
+                  <button className="mobile-app-card" onClick={openContact}>
+                    <div className="card-icon-bubble green-phone">
+                      <span>📞</span>
+                    </div>
+                    <strong className="card-title">Contact Clinic</strong>
+                    <span className="card-caption">Call & WhatsApp</span>
+                  </button>
                 </div>
-
-                {/* Submit Button */}
-                <button
-                  type="submit"
-                  disabled={schedInlineLoading}
-                  style={{
-                    width: "100%",
-                    background: "linear-gradient(135deg, #0284c7, #0369a1)",
-                    color: "#ffffff",
-                    border: "none",
-                    borderRadius: "10px",
-                    padding: "12px 18px",
-                    fontSize: "14px",
-                    fontWeight: "800",
-                    cursor: schedInlineLoading ? "wait" : "pointer",
-                    boxShadow: "0 4px 12px rgba(2, 132, 199, 0.3)",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    gap: "8px"
-                  }}
-                >
-                  <span>{schedInlineLoading ? "Booking & Alerting Doctor..." : "📅 Confirm & Request Visit"}</span>
-                </button>
-              </form>
-
-              {/* Success Notification Banner */}
-              {schedInlineSuccess && (
-                <div style={{ background: "#ecfdf5", border: "1.5px solid #86efac", borderRadius: "10px", padding: "12px 14px", marginBottom: "14px", color: "#166534", fontSize: "13px", lineHeight: "1.4" }}>
-                  <strong>{schedInlineSuccess}</strong>
-                </div>
-              )}
-
-              {/* Direct WhatsApp & Phone Action Buttons */}
-              <div className="booking-actions" style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-                <a
-                  href={`https://wa.me/919793093316?text=Hello%20Dr.%20Satyam,%20I%20am%20${encodeURIComponent(patientProfile.name)}%20(ID:%20${patientProfile.patientId}).%20I%20would%20like%20to%20schedule%20my%20next%20physiotherapy%20visit.`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="patient-primary-btn"
-                  style={{ flex: 1, minHeight: "38px", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "6px", padding: "8px 14px", fontSize: "12.5px", fontWeight: "700", borderRadius: "8px", background: "linear-gradient(135deg, #16a34a, #15803d)", color: "#ffffff", textDecoration: "none", border: "none" }}
-                >
-                  💬 Schedule via WhatsApp
-                </a>
-                <a
-                  href="tel:+919793093316"
-                  className="patient-secondary-btn"
-                  style={{ flex: 1, minHeight: "38px", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "6px", padding: "8px 14px", fontSize: "12.5px", fontWeight: "700", borderRadius: "8px", background: "linear-gradient(135deg, #0284c7, #0369a1)", color: "#ffffff", textDecoration: "none", border: "none" }}
-                >
-                  📞 Call +91 9793093316
-                </a>
               </div>
-            </div>
+            )}
 
-            {/* DOCTOR PRESCRIBED NEXT FOLLOW-UP SCHEDULE (ONLY UPCOMING OR TODAY) */}
-            {(() => {
-              const visitWithFollowUp = sortedVisits.find(v => {
-                const s = v?.followUpDate ? String(v.followUpDate).trim() : "";
-                return s && 
-                  s.toLowerCase() !== "none" && 
-                  s.toLowerCase() !== "sos" && 
-                  !s.toLowerCase().includes("as advised") && 
-                  !s.toLowerCase().includes("completed") &&
-                  isDateUpcomingOrToday(s);
-              });
+            {/* ================================================================= */}
+            {/* TAB 2: APPOINTMENTS */}
+            {/* ================================================================= */}
+            {activeTab === "appointments" && (
+              <div className="tab-pane appointments-pane">
+                <div className="section-title-box">
+                  <h2 style={{ color: "#ffffff", fontWeight: "800", fontSize: "20px", margin: 0, textShadow: "0 2px 8px rgba(0,0,0,0.5)" }}>My Appointments &amp; Bookings</h2>
+                </div>
 
-              if (!visitWithFollowUp) return null;
-              const followUpStr = String(visitWithFollowUp.followUpDate).trim();
+                {isPatientCompleted && (
+                  <div style={{ background: "#ecfdf5", border: "2px solid #86efac", borderRadius: "14px", padding: "18px 20px", marginBottom: "20px", color: "#166534" }}>
+                    <strong style={{ fontSize: "17px", display: "flex", alignItems: "center", gap: "8px" }}>
+                      🎉 Treatment Course Completed &amp; Recovered!
+                    </strong>
+                    <p style={{ margin: "8px 0 0 0", fontSize: "14px", color: "#15803d", lineHeight: "1.5" }}>
+                      Your physiotherapy rehabilitation is successfully finished. Routine daily visits are complete. If you ever need advice, routine checkups, or SOS consultations, you can directly book a checkup below or call Dr. Satyam Vishwakarma at <strong>+91 9793093316</strong>.
+                    </p>
+                  </div>
+                )}
 
-              return (
-                <div className="followup-schedule-box" style={{
-                  background: "linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%)",
-                  border: "2px solid #16a34a",
-                  borderRadius: "16px",
-                  padding: "16px 18px",
-                  marginBottom: "16px",
-                  boxShadow: "0 4px 14px rgba(22, 163, 74, 0.12)"
-                }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "6px", marginBottom: "8px" }}>
-                    <span style={{ background: "#16a34a", color: "#ffffff", padding: "4px 10px", borderRadius: "6px", fontSize: "11.5px", fontWeight: "800", textTransform: "uppercase" }}>
-                      📅 Scheduled Doctor Follow-Up
+                <div className="appointment-booking-card" style={{ background: "#ffffff", border: "2px solid #0284c7", borderRadius: "18px", padding: "20px 22px", marginBottom: "20px", boxShadow: "0 4px 16px rgba(2, 132, 199, 0.1)" }}>
+                  <div className="booking-info" style={{ marginBottom: "16px" }}>
+                    <span style={{ fontSize: "11px", fontWeight: "800", background: "#e0f2fe", color: "#0369a1", padding: "3px 9px", borderRadius: "6px", textTransform: "uppercase" }}>
+                      {isPatientCompleted ? "🗓️ Request Follow-Up or SOS Checkup" : "🗓️ Schedule Your Next Visit"}
                     </span>
-                    <span style={{ fontSize: "12.5px", fontWeight: "700", color: "#15803d" }}>
-                      From Visit #{visitWithFollowUp.visitNumber || 1}
-                    </span>
+                    <h3 className="appointment-schedule-title" style={{ color: "#0f172a", fontSize: "18.5px", fontWeight: "800", margin: "6px 0 4px 0" }}>
+                      {isPatientCompleted ? "Need a post-recovery follow-up or checkup?" : "Need to schedule your next session?"}
+                    </h3>
+                    <p style={{ color: "#475569", fontSize: "13.5px", margin: 0 }}>
+                      Choose your preferred clinic date and time slot below. Your appointment will be booked instantly and sent to Dr. Satyam Vishwakarma for confirmation.
+                    </p>
                   </div>
-                  <div style={{ fontSize: "16px", fontWeight: "800", color: "#14532d", marginBottom: "4px" }}>
-                    Follow-Up Date: {cleanDateOnly(followUpStr)} {visitWithFollowUp.followUpTime ? `• 🕒 ${visitWithFollowUp.followUpTime}` : ""}
-                  </div>
-                  <div style={{ fontSize: "13px", color: "#166534", marginBottom: "12px" }}>
-                    <strong>Clinical Purpose:</strong> {visitWithFollowUp.diagnosis || visitWithFollowUp.reason || "Rehabilitation Progress & Pain Assessment"} with Dr. Satyam Vishwakarma (D.P.T., B.P.T.)
-                  </div>
-                  <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+
+                  {/* Interactive Calendar Date & Slot Selector */}
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      if (!schedInlineDate) {
+                        alert("Please select your preferred appointment date.");
+                        return;
+                      }
+                      setSchedInlineLoading(true);
+                      setSchedInlineSuccess("");
+                      try {
+                        const parts = schedInlineDate.split("-");
+                        const ddmmyyyy = parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : schedInlineDate;
+                        const res = await patientApi.scheduleAppointment({
+                          date: ddmmyyyy,
+                          appointmentDate: ddmmyyyy,
+                          time: schedInlineTime || "10:00 AM",
+                          reason: schedInlineReason || "Follow-up Rehabilitation Session",
+                          status: "Pending Approval",
+                          requestedBy: "Patient"
+                        });
+                        if (res && res.ok === false) {
+                          alert("⚠️ Booking Notice: " + (res.error || "Slot conflict detected. Please select another slot."));
+                          return;
+                        }
+                        setSchedInlineSuccess(`✅ Appointment requested for ${ddmmyyyy} at ${schedInlineTime}! Status is ⏳ Pending Doctor Confirmation. Dr. Satyam Vishwakarma will review and confirm your session shortly.`);
+                        await loadPatientData();
+                      } catch (err) {
+                        console.error("Booking error:", err);
+                        alert("Error scheduling appointment: " + (err.message || "Please try again."));
+                      } finally {
+                        setSchedInlineLoading(false);
+                      }
+                    }}
+                    style={{ background: "#f8fafc", border: "1.5px solid #cbd5e1", borderRadius: "14px", padding: "16px 18px", marginBottom: "16px" }}
+                  >
+                    {/* 1. Date Selection with Quick Chips & Calendar Picker */}
+                    <div style={{ marginBottom: "14px" }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px", flexWrap: "wrap", gap: "6px" }}>
+                        <label style={{ fontSize: "13px", fontWeight: "800", color: "#1e293b" }}>
+                          📅 1. Choose Appointment Date:
+                        </label>
+                        <span style={{ fontSize: "11.5px", color: "#64748b" }}>Pick from calendar or quick chips</span>
+                      </div>
+
+                      {/* Quick Date Presets */}
+                      <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginBottom: "8px" }}>
+                        {(() => {
+                          const now = new Date();
+                          const addDays = (n) => {
+                            const d = new Date(now);
+                            d.setDate(d.getDate() + n);
+                            return d.toISOString().split("T")[0];
+                          };
+                          const quickDays = [
+                            { label: "Today", val: addDays(0) },
+                            { label: "Tomorrow", val: addDays(1) },
+                            { label: "In 2 Days", val: addDays(2) },
+                            { label: "In 3 Days", val: addDays(3) },
+                            { label: "Next Week", val: addDays(7) }
+                          ];
+                          return quickDays.map((q) => (
+                            <button
+                              key={q.label}
+                              type="button"
+                              onClick={() => setSchedInlineDate(q.val)}
+                              style={{
+                                padding: "5px 10px",
+                                borderRadius: "8px",
+                                border: schedInlineDate === q.val ? "2px solid #0284c7" : "1px solid #cbd5e1",
+                                background: schedInlineDate === q.val ? "#e0f2fe" : "#ffffff",
+                                color: schedInlineDate === q.val ? "#0369a1" : "#475569",
+                                fontSize: "12px",
+                                fontWeight: "700",
+                                cursor: "pointer"
+                              }}
+                            >
+                              {q.label}
+                            </button>
+                          ));
+                        })()}
+                      </div>
+
+                      {/* Standard Calendar Date Input (Minimum: Today) */}
+                      <input
+                        type="date"
+                        min={new Date().toISOString().split("T")[0]}
+                        value={schedInlineDate}
+                        onChange={(e) => setSchedInlineDate(e.target.value)}
+                        required
+                        style={{
+                          width: "100%",
+                          padding: "10px 14px",
+                          borderRadius: "10px",
+                          border: "1.5px solid #0284c7",
+                          fontSize: "14px",
+                          fontWeight: "700",
+                          color: "#0f172a",
+                          background: "#ffffff",
+                          boxSizing: "border-box"
+                        }}
+                      />
+                    </div>
+
+                    {/* 2. Preferred Timing Slot */}
+                    <div style={{ marginBottom: "14px" }}>
+                      <label style={{ display: "block", fontSize: "13px", fontWeight: "800", color: "#1e293b", marginBottom: "6px" }}>
+                        🕒 2. Preferred Therapy Timing:
+                      </label>
+                      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(95px, 1fr))", gap: "6px", marginBottom: "6px" }}>
+                        {[
+                          "09:30 AM", "10:30 AM", "11:30 AM", "12:30 PM",
+                          "04:00 PM", "05:00 PM", "06:00 PM", "07:00 PM"
+                        ].map((slot) => (
+                          <button
+                            key={slot}
+                            type="button"
+                            onClick={() => setSchedInlineTime(slot)}
+                            style={{
+                              padding: "7px 4px",
+                              borderRadius: "8px",
+                              border: schedInlineTime === slot ? "2px solid #0284c7" : "1px solid #cbd5e1",
+                              background: schedInlineTime === slot ? "#e0f2fe" : "#ffffff",
+                              color: schedInlineTime === slot ? "#0369a1" : "#334155",
+                              fontSize: "12px",
+                              fontWeight: schedInlineTime === slot ? "800" : "600",
+                              cursor: "pointer",
+                              textAlign: "center"
+                            }}
+                          >
+                            {slot}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* 3. Reason / Treatment Focus */}
+                    <div style={{ marginBottom: "16px" }}>
+                      <label style={{ display: "block", fontSize: "13px", fontWeight: "800", color: "#1e293b", marginBottom: "6px" }}>
+                        🎯 3. Rehabilitation Focus / Reason:
+                      </label>
+                      <select
+                        value={schedInlineReason}
+                        onChange={(e) => setSchedInlineReason(e.target.value)}
+                        style={{
+                          width: "100%",
+                          padding: "9px 12px",
+                          borderRadius: "8px",
+                          border: "1.5px solid #cbd5e1",
+                          fontSize: "13px",
+                          color: "#0f172a",
+                          background: "#ffffff",
+                          boxSizing: "border-box"
+                        }}
+                      >
+                        <option value="Follow-up Rehabilitation Session">Follow-up Rehabilitation Session</option>
+                        <option value="Spine & Lower Back Pain Therapy">Spine &amp; Lower Back Pain Therapy</option>
+                        <option value="Cervical / Neck Mobilization">Cervical / Neck Mobilization</option>
+                        <option value="Knee & Joint Mobility Therapy">Knee &amp; Joint Mobility Therapy</option>
+                        <option value="Shoulder / Frozen Shoulder Session">Shoulder / Frozen Shoulder Session</option>
+                        <option value="Post-Surgical Functional Recovery">Post-Surgical Functional Recovery</option>
+                        <option value="Routine Clinical Consultation">Routine Clinical Consultation</option>
+                      </select>
+                    </div>
+
+                    {/* Submit Button */}
+                    <button
+                      type="submit"
+                      disabled={schedInlineLoading}
+                      style={{
+                        width: "100%",
+                        background: "linear-gradient(135deg, #0284c7, #0369a1)",
+                        color: "#ffffff",
+                        border: "none",
+                        borderRadius: "10px",
+                        padding: "12px 18px",
+                        fontSize: "14px",
+                        fontWeight: "800",
+                        cursor: schedInlineLoading ? "wait" : "pointer",
+                        boxShadow: "0 4px 12px rgba(2, 132, 199, 0.3)",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        gap: "8px"
+                      }}
+                    >
+                      <span>{schedInlineLoading ? "Booking & Alerting Doctor..." : "📅 Confirm & Request Visit"}</span>
+                    </button>
+                  </form>
+
+                  {/* Success Notification Banner */}
+                  {schedInlineSuccess && (
+                    <div style={{ background: "#ecfdf5", border: "1.5px solid #86efac", borderRadius: "10px", padding: "12px 14px", marginBottom: "14px", color: "#166534", fontSize: "13px", lineHeight: "1.4" }}>
+                      <strong>{schedInlineSuccess}</strong>
+                    </div>
+                  )}
+
+                  {/* Direct WhatsApp & Phone Action Buttons */}
+                  <div className="booking-actions" style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
                     <a
-                      href={`https://wa.me/919793093316?text=Hello%20Dr.%20Satyam,%20I%20am%20confirming%20my%20scheduled%20follow-up%20on%20${encodeURIComponent(cleanDateOnly(followUpStr))}%20for%20${encodeURIComponent(patientProfile?.name || 'Patient')}%20(ID:%20${patientProfile?.patientId || ''}).`}
+                      href={`https://wa.me/919793093316?text=Hello%20Dr.%20Satyam,%20I%20am%20${encodeURIComponent(patientProfile.name)}%20(ID:%20${patientProfile.patientId}).%20I%20would%20like%20to%20schedule%20my%20next%20physiotherapy%20visit.`}
                       target="_blank"
                       rel="noreferrer"
                       className="patient-primary-btn"
                       style={{ flex: 1, minHeight: "38px", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "6px", padding: "8px 14px", fontSize: "12.5px", fontWeight: "700", borderRadius: "8px", background: "linear-gradient(135deg, #16a34a, #15803d)", color: "#ffffff", textDecoration: "none", border: "none" }}
                     >
-                      💬 Confirm on WhatsApp
+                      💬 Schedule via WhatsApp
                     </a>
                     <a
                       href="tel:+919793093316"
                       className="patient-secondary-btn"
                       style={{ flex: 1, minHeight: "38px", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "6px", padding: "8px 14px", fontSize: "12.5px", fontWeight: "700", borderRadius: "8px", background: "linear-gradient(135deg, #0284c7, #0369a1)", color: "#ffffff", textDecoration: "none", border: "none" }}
                     >
-                      📞 Call Clinic
+                      📞 Call +91 9793093316
                     </a>
                   </div>
                 </div>
-              );
-            })()}
 
-            {(() => {
-              const allAppointments = (recordsData?.appointments || []).filter((appt) => {
-                if (appt.status === "Hidden" || appt.status === "Hidden / Spam") return false;
-                // If patient treatment is completed, remove pending requests not confirmed by doctor
-                if (isPatientCompleted && (appt.status === "Pending" || appt.status === "Requested" || !appt.status)) {
-                  return false;
-                }
-                return true;
-              });
-
-              if (allAppointments.length === 0) return null;
-
-              return (
-                <div className="appointments-list-container">
-                  <h3 className="appointments-history-title" style={{ color: "#0f172a" }}>
-                    Appointment History &amp; Booking Enquiries ({allAppointments.length})
-                  </h3>
-                  <div className="appointments-grid">
-                    {allAppointments.map((appt) => {
-                      const isApproved = appt.status === "Approved" || appt.status === "Confirmed" || appt.status === "Booked";
-                      const isRejected = appt.status === "Rejected";
-                      const isCompleted = appt.status === "Completed";
-                      return (
-                        <div className="appointment-card" key={appt.id}>
-                          <div className="appt-head">
-                            <span className="appt-id">{appt.id}</span>
-                            <span
-                              className="status-pill"
-                              style={{
-                                background: isCompleted ? "#f1f5f9" : isApproved ? "#dcfce7" : isRejected ? "#fee2e2" : "#fef3c7",
-                                color: isCompleted ? "#475569" : isApproved ? "#15803d" : isRejected ? "#b91c1c" : "#b45309",
-                                fontWeight: "800",
-                                border: isCompleted ? "1px solid #cbd5e1" : isApproved ? "1px solid #86efac" : "1px solid #cbd5e1"
-                              }}
-                            >
-                              {isCompleted ? "✅ Completed" : isApproved ? "✅ Booked & Confirmed" : isRejected ? "❌ Doctor Unavailable" : "⏳ Pending Doctor Confirmation"}
-                            </span>
-                          </div>
-                          <div className="appt-body">
-                            <p><strong>Preferred Date:</strong> {cleanDateOnly(appt.appointmentDate || appt.date)}</p>
-                            <p><strong>Condition:</strong> {appt.painArea || "Physiotherapy Consultation"}</p>
-                            {appt.concern && <p><strong>Notes:</strong> {appt.concern}</p>}
-                            <small>Submitted on {cleanDateOnly(appt.date)} {cleanTimeOnly(appt.time) ? `at ${cleanTimeOnly(appt.time)}` : ""}</small>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              );
-            })()}
-          </div>
-        )}
-
-        {/* ================================================================= */}
-        {/* TAB 3: MY VISITS */}
-        {/* ================================================================= */}
-        {activeTab === "visits" && (
-          <div className="tab-pane visits-pane">
-            <div className="section-title-box">
-              <h2 style={{ color: "#ffffff", fontWeight: "800", fontSize: "20px", margin: 0, textShadow: "0 2px 8px rgba(0,0,0,0.5)" }}>Clinical Records &amp; Visit History ({recordsData?.visits?.length || 0})</h2>
-            </div>
-
-            {/* View Mode Switcher: Full Width 2-Column Segmented Bar */}
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "1fr 1fr",
-                gap: "10px",
-                margin: "14px 0 16px 0",
-                width: "100%",
-                boxSizing: "border-box"
-              }}
-            >
-              <button
-                type="button"
-                className={`secondary-btn ${visitViewMode === "calendar" ? "active" : ""}`}
-                style={{
-                  background:
-                    visitViewMode === "calendar"
-                      ? "linear-gradient(135deg, #1d4ed8 0%, #2563eb 100%)"
-                      : "#ffffff",
-                  color: visitViewMode === "calendar" ? "#ffffff" : "#1e293b",
-                  border: visitViewMode === "calendar" ? "2px solid #60a5fa" : "1.5px solid #cbd5e1",
-                  borderRadius: "12px",
-                  padding: "12px 8px",
-                  fontWeight: "800",
-                  fontSize: "13px",
-                  cursor: "pointer",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: "6px",
-                  textAlign: "center",
-                  width: "100%",
-                  boxShadow:
-                    visitViewMode === "calendar"
-                      ? "0 4px 14px rgba(37, 99, 235, 0.45)"
-                      : "0 2px 6px rgba(0, 0, 0, 0.05)",
-                  transition: "all 0.2s ease"
-                }}
-                onClick={() => setVisitViewMode("calendar")}
-              >
-                <span>📅</span>
-                <span>Interactive Calendar</span>
-              </button>
-              <button
-                type="button"
-                className={`secondary-btn ${visitViewMode === "timeline" ? "active" : ""}`}
-                style={{
-                  background:
-                    visitViewMode === "timeline"
-                      ? "linear-gradient(135deg, #0d9488 0%, #0f766e 100%)"
-                      : "#ffffff",
-                  color: visitViewMode === "timeline" ? "#ffffff" : "#1e293b",
-                  border: visitViewMode === "timeline" ? "2px solid #5eead4" : "1.5px solid #cbd5e1",
-                  borderRadius: "12px",
-                  padding: "12px 8px",
-                  fontWeight: "800",
-                  fontSize: "13px",
-                  cursor: "pointer",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: "6px",
-                  textAlign: "center",
-                  width: "100%",
-                  boxShadow:
-                    visitViewMode === "timeline"
-                      ? "0 4px 14px rgba(13, 148, 136, 0.45)"
-                      : "0 2px 6px rgba(0, 0, 0, 0.05)",
-                  transition: "all 0.2s ease"
-                }}
-                onClick={() => setVisitViewMode("timeline")}
-              >
-                <span>📋</span>
-                <span>Timeline List ({recordsData?.visits?.length || 0})</span>
-              </button>
-            </div>
-
-            {visitViewMode === "calendar" ? (
-              <PatientVisitCalendar
-                visits={recordsData?.visits || []}
-                appointments={recordsData?.appointments || []}
-                patientName={patientProfile?.name}
-                patientId={patientProfile?.patientId}
-                phone={patientProfile?.phone}
-                condition={patientProfile?.firstVisitReason || patientProfile?.reason || patientProfile?.complaint || "Physiotherapy"}
-                readOnly={true}
-                isDailyCourse={!!patientProfile?.isDailyCourse}
-                dailyCourseDuration={patientProfile?.dailyCourseDuration || ""}
-                dailyCourseStartDate={patientProfile?.dailyCourseStartDate || patientProfile?.enrollmentDate || ""}
-                dailyCourseEndDate={patientProfile?.dailyCourseEndDate || ""}
-                isCompleted={isPatientCompleted}
-                onSelectVisit={(v) => setPreviewReceipt(makeReceiptObj(v))}
-                onScheduleAppointment={() => setActiveTab("appointments")}
-                onSaveAppointment={async (payload) => {
-                  await patientApi.scheduleAppointment(payload);
-                  await loadPatientData();
-                }}
-              />
-            ) : (
-              (recordsData?.visits?.length || 0) === 0 ? (
-                <div className="empty-state-box">
-                  <span>🩺</span>
-                  <p>No clinic visits logged yet. Records are added in real-time during your consultation with Dr. Satyam Vishwakarma.</p>
-                </div>
-              ) : (
-                <>
-                {/* RECENT / LATEST VISIT PROMINENT HIGHLIGHT CARD */}
-                {latestVisit && (
-                  <div
-                    className="recent-visit-highlight-card"
-                    style={{
-                      background: "#ffffff",
-                      border: "2px solid #0284c7",
-                      borderRadius: "18px",
-                      padding: "16px 18px",
-                      marginBottom: "16px",
-                      boxShadow: "0 4px 16px rgba(2, 132, 199, 0.08)"
-                    }}
-                  >
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px", marginBottom: "12px" }}>
-                      <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                        <span style={{
-                          background: "#0284c7",
-                          color: "#ffffff",
-                          padding: "4px 10px",
-                          borderRadius: "6px",
-                          fontSize: "11.5px",
-                          fontWeight: "800",
-                          letterSpacing: "0.5px",
-                          textTransform: "uppercase"
-                        }}>
-                          ⚡ RECENT VISIT
-                        </span>
-                        <span style={{ fontWeight: "800", color: "#0369a1", fontSize: "14px" }}>
-                          Visit #{latestVisit.visitNumber || 1}
-                        </span>
-                      </div>
-                      <span style={{ fontSize: "13px", fontWeight: "700", color: "#0f172a" }}>
-                        📅 {cleanDateOnly(latestVisit.date)} {latestVisit.time ? `• 🕒 ${cleanTimeOnly(latestVisit.time)}` : ""}
-                      </span>
-                    </div>
-
-                    {/* Inside box: Light background color with clean medical border */}
-                    <div style={{
-                      background: "linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%)",
-                      borderRadius: "12px",
-                      padding: "14px 16px",
-                      border: "1.5px solid #38bdf8",
-                      marginBottom: "12px",
-                      boxShadow: "0 1px 4px rgba(2, 132, 199, 0.06)"
-                    }}>
-                      <div style={{ fontSize: "15px", fontWeight: "800", color: "#0f172a", display: "flex", alignItems: "center", gap: "6px" }}>
-                        <span>🩺</span>
-                        <span>{latestVisit.diagnosis || latestVisit.reason || patientProfile?.firstVisitReason || "Active Physiotherapy Rehabilitation"}</span>
-                      </div>
-                      <div style={{ fontSize: "12.5px", color: "#475569", marginTop: "4px" }}>
-                        Condition / Focus: <strong style={{ color: "#0f172a" }}>{latestVisit.reason || latestVisit.diagnosis || "Clinical Session"}</strong>
-                        {patientProfile?.age ? ` • Patient: ${patientProfile.name} (${patientProfile.age}y)` : ""}
-                      </div>
-
-                      <div style={{
-                        background: "#ffffff",
-                        border: "1px solid #bae6fd",
-                        borderRadius: "8px",
-                        padding: "8px 12px",
-                        marginTop: "10px",
-                        display: "flex",
-                        justifyContent: "space-between",
-                        flexWrap: "wrap",
-                        gap: "10px",
-                        fontSize: "12.5px"
-                      }}>
-                        <div>
-                          <span style={{ color: "#64748b" }}>Fee & Payment: </span>
-                          <strong style={{ color: "#16a34a" }}>
-                            {(() => {
-                              const f = latestVisit.fee || patientProfile?.lastFee || "500";
-                              return String(f).startsWith("₹") ? f : `₹${f}`;
-                            })()} (Paid)
-                          </strong>
-                        </div>
-                        <div>
-                          <span style={{ color: "#64748b" }}>Next Follow-Up: </span>
-                          <strong style={{ color: latestVisit.followUpDate ? "#0284c7" : "#64748b" }}>
-                            {latestVisit.followUpDate ? cleanDateOnly(latestVisit.followUpDate) : "As advised / SOS"}
-                          </strong>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div style={{ display: "flex", gap: "8px", width: "100%" }}>
-                      <button
-                        type="button"
-                        style={{
-                          flex: 1,
-                          minHeight: "42px",
-                          display: "inline-flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          gap: "6px",
-                          padding: "8px 14px",
-                          fontSize: "13px",
-                          fontWeight: "700",
-                          borderRadius: "8px",
-                          background: "linear-gradient(135deg, #0284c7, #0369a1)",
-                          color: "#ffffff",
-                          border: "none",
-                          cursor: "pointer",
-                          boxShadow: "0 2px 6px rgba(2, 132, 199, 0.25)"
-                        }}
-                        onClick={() => setPreviewReceipt(makeReceiptObj(latestVisit))}
-                      >
-                        <span>👁️ View PDF</span>
-                      </button>
-                      <button
-                        type="button"
-                        style={{
-                          flex: 1,
-                          minHeight: "42px",
-                          display: "inline-flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          gap: "6px",
-                          padding: "8px 14px",
-                          fontSize: "13px",
-                          fontWeight: "700",
-                          borderRadius: "8px",
-                          background: "linear-gradient(135deg, #059669, #10b981)",
-                          color: "#ffffff",
-                          border: "none",
-                          cursor: "pointer",
-                          boxShadow: "0 2px 6px rgba(16, 185, 129, 0.25)"
-                        }}
-                        onClick={() => downloadReceiptPDF(makeReceiptObj(latestVisit))}
-                      >
-                        <span>📥 Download PDF</span>
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                {/* 1. Quick Select Visit Boxes (Sorted Newest to Oldest) */}
-                <div style={{
-                  display: "flex",
-                  gap: "8px",
-                  overflowX: "auto",
-                  paddingBottom: "10px",
-                  marginBottom: "14px",
-                  WebkitOverflowScrolling: "touch"
-                }}>
-                  {sortedVisits.map((v) => {
-                    const isExp = !!expandedVisitIds[v.visitId];
-                    return (
-                      <button
-                        key={v.visitId}
-                        type="button"
-                        onClick={() => toggleVisitExpand(v.visitId)}
-                        style={{
-                          flex: "0 0 auto",
-                          padding: "8px 14px",
-                          borderRadius: "10px",
-                          border: isExp ? "2px solid #0284c7" : "1.5px solid #38bdf8",
-                          background: isExp ? "linear-gradient(135deg, #0284c7 0%, #0369a1 100%)" : "linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%)",
-                          color: isExp ? "#ffffff" : "#0369a1",
-                          fontWeight: "800",
-                          fontSize: "13px",
-                          cursor: "pointer",
-                          display: "flex",
-                          flexDirection: "column",
-                          alignItems: "flex-start",
-                          boxShadow: isExp ? "0 4px 10px rgba(2, 132, 199, 0.25)" : "0 1px 3px rgba(2, 132, 199, 0.08)",
-                          transition: "all 0.2s ease"
-                        }}
-                      >
-                        <span style={{ color: isExp ? "#ffffff" : "#0284c7" }}>Visit #{v.visitNumber || 1}</span>
-                        <span style={{ fontSize: "11px", fontWeight: "600", color: isExp ? "#e0f2fe" : "#0369a1" }}>
-                          {cleanDateOnly(v.date)}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* 2. Compact Expandable Visit Cards (With Unified Gradient Box Styling) */}
-                <div className="visits-full-list" style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-                  {sortedVisits.map((v) => {
-                    const receiptObj = makeReceiptObj(v);
-                    const isExpanded = !!expandedVisitIds[v.visitId];
-                    return (
-                      <div
-                        className="visit-detailed-card"
-                        key={v.visitId}
-                        style={{
-                          background: "#ffffff",
-                          border: isExpanded ? "2px solid #0284c7" : "2px solid #0284c7",
-                          borderRadius: "18px",
-                          padding: "16px 18px",
-                          boxShadow: isExpanded ? "0 6px 20px rgba(2, 132, 199, 0.12)" : "0 3px 12px rgba(2, 132, 199, 0.06)",
-                          transition: "all 0.2s ease"
-                        }}
-                      >
-                        {/* 1. Header: Visit Num, Date/Time & Right-Aligned View Details Toggle Arrow */}
-                        <div
-                          className="detailed-card-header"
-                          style={{
-                            display: "flex",
-                            justifyContent: "space-between",
-                            alignItems: "center",
-                            gap: "10px",
-                            cursor: "pointer",
-                            marginBottom: "12px"
-                          }}
-                          onClick={() => toggleVisitExpand(v.visitId)}
-                          title="Click to expand/collapse clinical details"
-                        >
-                          <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-                            <span className="visit-num-tag" style={{ background: "#0284c7", color: "#ffffff", padding: "4px 10px", borderRadius: "6px", fontWeight: "800", fontSize: "12.5px" }}>
-                              Visit #{v.visitNumber || 1}
-                            </span>
-                            <span className="visit-date-meta" style={{ fontWeight: "700", color: "#0f172a", fontSize: "13.5px" }}>
-                              📅 {cleanDateOnly(v.date)} {v.time ? `• 🕒 ${cleanTimeOnly(v.time)}` : ""}
-                            </span>
-                            {v.fee && (
-                              <span style={{ fontWeight: "800", color: "#16a34a", background: "#dcfce7", padding: "2px 8px", borderRadius: "6px", fontSize: "12px" }}>
-                                {String(v.fee).startsWith("₹") ? v.fee : `₹${v.fee}`}
-                              </span>
-                            )}
-                          </div>
-
-                          {/* Right-Aligned Details Toggle Arrow Button */}
-                          <div style={{
-                            display: "inline-flex",
-                            alignItems: "center",
-                            gap: "4px",
-                            padding: "4px 10px",
-                            borderRadius: "6px",
-                            background: isExpanded ? "#0284c7" : "#f0f9ff",
-                            color: isExpanded ? "#ffffff" : "#0284c7",
-                            border: "1px solid #bae6fd",
-                            fontSize: "12px",
-                            fontWeight: "700",
-                            flexShrink: 0
-                          }}>
-                            <span>{isExpanded ? "▲ Hide Details" : "▼ View Details"}</span>
-                          </div>
-                        </div>
-
-                        {/* 2. Patient Condition & Problem Heading with Light Background & Border */}
-                        <div style={{
-                          background: "linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%)",
-                          borderRadius: "12px",
-                          padding: "14px 16px",
-                          border: "1.5px solid #38bdf8",
-                          marginBottom: "12px",
-                          boxShadow: "0 1px 4px rgba(2, 132, 199, 0.06)"
-                        }}>
-                          <div style={{ fontSize: "15px", fontWeight: "800", color: "#0f172a", display: "flex", alignItems: "center", gap: "6px" }}>
-                            <span>🩺</span>
-                            <span>{v.diagnosis || v.reason || patientProfile?.firstVisitReason || "Physiotherapy Rehabilitation"}</span>
-                          </div>
-                          <div style={{ fontSize: "12.5px", color: "#475569", marginTop: "4px" }}>
-                            Condition / Focus: <strong style={{ color: "#0f172a" }}>{v.reason || v.diagnosis || "Clinical Session"}</strong>
-                            {patientProfile?.age ? ` • Patient: ${patientProfile.name} (${patientProfile.age}y)` : ""}
-                          </div>
-
-                          <div style={{
-                            background: "#ffffff",
-                            border: "1px solid #bae6fd",
-                            borderRadius: "8px",
-                            padding: "8px 12px",
-                            marginTop: "10px",
-                            display: "flex",
-                            justifyContent: "space-between",
-                            flexWrap: "wrap",
-                            gap: "10px",
-                            fontSize: "12.5px"
-                          }}>
-                            <div>
-                              <span style={{ color: "#64748b" }}>Fee & Payment: </span>
-                              <strong style={{ color: "#16a34a" }}>
-                                {(() => {
-                                  const f = v.fee || patientProfile?.lastFee || "500";
-                                  return String(f).startsWith("₹") ? f : `₹${f}`;
-                                })()} (Paid)
-                              </strong>
-                            </div>
-                            <div>
-                              <span style={{ color: "#64748b" }}>Next Follow-Up: </span>
-                              <strong style={{ color: v.followUpDate ? "#0284c7" : "#64748b" }}>
-                                {v.followUpDate ? cleanDateOnly(v.followUpDate) : "As advised / SOS"}
-                              </strong>
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* 3. Action Buttons in ONE Single Row & Equal Size */}
-                        <div
-                          className="detailed-card-actions-row"
-                          style={{
-                            display: "flex",
-                            gap: "8px",
-                            width: "100%"
-                          }}
-                        >
-                          <button
-                            type="button"
-                            className="patient-secondary-btn"
-                            style={{
-                              flex: 1,
-                              minHeight: "42px",
-                              display: "inline-flex",
-                              alignItems: "center",
-                              justifyContent: "center",
-                              gap: "6px",
-                              padding: "8px 14px",
-                              fontSize: "13px",
-                              fontWeight: "700",
-                              borderRadius: "8px",
-                              background: "linear-gradient(135deg, #0284c7, #0369a1)",
-                              color: "#ffffff",
-                              border: "none",
-                              cursor: "pointer",
-                              boxShadow: "0 2px 6px rgba(2, 132, 199, 0.25)"
-                            }}
-                            onClick={() => setPreviewReceipt(receiptObj)}
-                          >
-                            <span>👁️ View PDF</span>
-                          </button>
-                          <button
-                            type="button"
-                            className="patient-primary-btn"
-                            style={{
-                              flex: 1,
-                              minHeight: "42px",
-                              display: "inline-flex",
-                              alignItems: "center",
-                              justifyContent: "center",
-                              gap: "6px",
-                              padding: "8px 14px",
-                              fontSize: "13px",
-                              fontWeight: "700",
-                              borderRadius: "8px",
-                              background: "linear-gradient(135deg, #059669, #10b981)",
-                              color: "#ffffff",
-                              border: "none",
-                              cursor: "pointer",
-                              boxShadow: "0 2px 6px rgba(16, 185, 129, 0.25)"
-                            }}
-                            onClick={() => downloadReceiptPDF(receiptObj)}
-                            title="Download PDF"
-                          >
-                            <span>📥 Download PDF</span>
-                          </button>
-                        </div>
-
-                        {/* Collapsible Details Content Inside the Box */}
-                        {isExpanded && (
-                          <div
-                            className="detailed-card-body"
-                            style={{
-                              marginTop: "12px",
-                              paddingTop: "12px",
-                              borderTop: "1px dashed #cbd5e1",
-                              display: "flex",
-                              flexDirection: "column",
-                              gap: "8px",
-                              fontSize: "13.5px",
-                              color: "#334155"
-                            }}
-                          >
-                            <div className="info-block">
-                              <strong style={{ color: "#0f172a", display: "block", fontSize: "12px", textTransform: "uppercase", letterSpacing: "0.5px" }}>
-                                🩺 Clinical Diagnosis / Assessment:
-                              </strong>
-                              <div className="diagnosis-highlight" style={{ marginTop: "2px", fontWeight: "700", color: "#0369a1" }}>
-                                {v.diagnosis || "Initial Clinical Evaluation"}
-                              </div>
-                            </div>
-
-                            {v.reason && (
-                              <div className="info-block">
-                                <strong style={{ color: "#0f172a", display: "block", fontSize: "12px" }}>Focus:</strong>
-                                <p style={{ margin: "2px 0 0 0" }}>{v.reason}</p>
-                              </div>
-                            )}
-
-                            {v.complaint && (
-                              <div className="info-block">
-                                <strong style={{ color: "#0f172a", display: "block", fontSize: "12px" }}>Patient Complaint:</strong>
-                                <p style={{ margin: "2px 0 0 0" }}>{v.complaint}</p>
-                              </div>
-                            )}
-
-                            {v.treatmentNotes && (
-                              <div className="info-block">
-                                <strong style={{ color: "#0f172a", display: "block", fontSize: "12px" }}>Therapy Delivered & Protocol:</strong>
-                                <p style={{ margin: "2px 0 0 0", color: "#0284c7" }}>{v.treatmentNotes}</p>
-                              </div>
-                            )}
-
-                            <div className="info-row-split" style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "10px", marginTop: "4px" }}>
-                              <div className="split-item">
-                                <span style={{ fontSize: "11.5px", color: "#64748b" }}>Consulting Doctor: </span>
-                                <strong>{v.doctor || "Dr. Satyam Vishwakarma (D.P.T., B.P.T.)"}</strong>
-                              </div>
-                              <div className="split-item">
-                                <span style={{ fontSize: "11.5px", color: "#64748b" }}>Next Follow-Up: </span>
-                                <strong style={{ color: "#16a34a" }}>{v.followUpDate ? cleanDateOnly(v.followUpDate) : "As needed / SOS"}</strong>
-                              </div>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </>
-            ))}
-          </div>
-        )}
-
-        {/* ================================================================= */}
-        {/* TAB 4: MY RECEIPTS */}
-        {/* ================================================================= */}
-        {activeTab === "receipts" && (
-          <div className="tab-pane receipts-pane">
-            <div className="section-title-box receipts-hero-banner">
-              <h2>Official Consultation &amp; Fee Receipts</h2>
-            </div>
-
-            {/* Official Billing Portfolio Summary Banner */}
-            {sortedVisits.length > 0 && (
-              <div className="patient-billing-summary-banner">
-                <div className="pbs-left">
-                  <span className="pbs-eyebrow">
-                    ⭐ OFFICIAL BILLING &amp; TREATMENT PORTFOLIO
-                  </span>
-                  <div role="heading" aria-level="3" className="pbs-title">
-                    {patientProfile?.name || "Patient"} • {sortedVisits.length} Official Session Receipt(s)
-                  </div>
-                  <div className="pbs-plan">
-                    Active Plan: <strong>{patientProfile?.isDailyCourse ? (patientProfile?.dailyCourseDuration || "Daily Rehabilitation Course") : "Per-Day Pay-As-You-Go"}</strong>
-                  </div>
-                </div>
+                {/* DOCTOR PRESCRIBED NEXT FOLLOW-UP SCHEDULE (ONLY UPCOMING OR TODAY) */}
                 {(() => {
-                  let totalSettledAmount = sortedVisits.reduce((acc, v) => {
-                    const feeStr = v.fee ?? v.amount ?? v.charges;
-                    if (feeStr !== undefined && feeStr !== null && feeStr !== "" && feeStr !== "0" && feeStr !== 0) {
-                      const num = parseInt(cleanFeeAmount(feeStr, "0"), 10);
-                      if (!isNaN(num) && num > 0) return acc + num;
-                    }
-                    if (!v.isPrepaid) {
-                      const num = parseInt(cleanFeeAmount(v.fee ?? "200", "200"), 10);
-                      return acc + (isNaN(num) ? 200 : num);
-                    }
-                    return acc;
-                  }, 0);
+                  const visitWithFollowUp = sortedVisits.find(v => {
+                    const s = v?.followUpDate ? String(v.followUpDate).trim() : "";
+                    return s &&
+                      s.toLowerCase() !== "none" &&
+                      s.toLowerCase() !== "sos" &&
+                      !s.toLowerCase().includes("as advised") &&
+                      !s.toLowerCase().includes("completed") &&
+                      isDateUpcomingOrToday(s);
+                  });
 
-                  if (totalSettledAmount === 0) {
-                    if (patientProfile?.dailyCoursePrice && Number(patientProfile.dailyCoursePrice) > 0) {
-                      totalSettledAmount = Number(patientProfile.dailyCoursePrice);
-                    } else if (sortedVisits.length > 0) {
-                      totalSettledAmount = sortedVisits.length * 200;
-                    }
-                  }
+                  if (!visitWithFollowUp) return null;
+                  const followUpStr = String(visitWithFollowUp.followUpDate).trim();
 
                   return (
-                    <div className="pbs-total-card">
-                      <span className="pbs-total-lbl">TOTAL SETTLED</span>
-                      <strong className="pbs-total-val">
-                        ₹{totalSettledAmount.toLocaleString("en-IN")}
-                      </strong>
+                    <div className="followup-schedule-box" style={{
+                      background: "linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%)",
+                      border: "2px solid #16a34a",
+                      borderRadius: "16px",
+                      padding: "16px 18px",
+                      marginBottom: "16px",
+                      boxShadow: "0 4px 14px rgba(22, 163, 74, 0.12)"
+                    }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "6px", marginBottom: "8px" }}>
+                        <span style={{ background: "#16a34a", color: "#ffffff", padding: "4px 10px", borderRadius: "6px", fontSize: "11.5px", fontWeight: "800", textTransform: "uppercase" }}>
+                          📅 Scheduled Doctor Follow-Up
+                        </span>
+                        <span style={{ fontSize: "12.5px", fontWeight: "700", color: "#15803d" }}>
+                          From Visit #{visitWithFollowUp.visitNumber || 1}
+                        </span>
+                      </div>
+                      <div style={{ fontSize: "16px", fontWeight: "800", color: "#14532d", marginBottom: "4px" }}>
+                        Follow-Up Date: {cleanDateOnly(followUpStr)} {visitWithFollowUp.followUpTime ? `• 🕒 ${visitWithFollowUp.followUpTime}` : ""}
+                      </div>
+                      <div style={{ fontSize: "13px", color: "#166534", marginBottom: "12px" }}>
+                        <strong>Clinical Purpose:</strong> {visitWithFollowUp.diagnosis || visitWithFollowUp.reason || "Rehabilitation Progress & Pain Assessment"} with Dr. Satyam Vishwakarma (D.P.T., B.P.T.)
+                      </div>
+                      <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                        <a
+                          href={`https://wa.me/919793093316?text=Hello%20Dr.%20Satyam,%20I%20am%20confirming%20my%20scheduled%20follow-up%20on%20${encodeURIComponent(cleanDateOnly(followUpStr))}%20for%20${encodeURIComponent(patientProfile?.name || 'Patient')}%20(ID:%20${patientProfile?.patientId || ''}).`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="patient-primary-btn"
+                          style={{ flex: 1, minHeight: "38px", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "6px", padding: "8px 14px", fontSize: "12.5px", fontWeight: "700", borderRadius: "8px", background: "linear-gradient(135deg, #16a34a, #15803d)", color: "#ffffff", textDecoration: "none", border: "none" }}
+                        >
+                          💬 Confirm on WhatsApp
+                        </a>
+                        <a
+                          href="tel:+919793093316"
+                          className="patient-secondary-btn"
+                          style={{ flex: 1, minHeight: "38px", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "6px", padding: "8px 14px", fontSize: "12.5px", fontWeight: "700", borderRadius: "8px", background: "linear-gradient(135deg, #0284c7, #0369a1)", color: "#ffffff", textDecoration: "none", border: "none" }}
+                        >
+                          📞 Call Clinic
+                        </a>
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                {(() => {
+                  const allAppointments = (recordsData?.appointments || []).filter((appt) => {
+                    if (appt.status === "Hidden" || appt.status === "Hidden / Spam") return false;
+                    // If patient treatment is completed, remove pending requests not confirmed by doctor
+                    if (isPatientCompleted && (appt.status === "Pending" || appt.status === "Requested" || !appt.status)) {
+                      return false;
+                    }
+                    return true;
+                  });
+
+                  if (allAppointments.length === 0) return null;
+
+                  return (
+                    <div className="appointments-list-container">
+                      <h3 className="appointments-history-title" style={{ color: "#0f172a" }}>
+                        Appointment History &amp; Booking Enquiries ({allAppointments.length})
+                      </h3>
+                      <div className="appointments-grid">
+                        {allAppointments.map((appt) => {
+                          const isApproved = appt.status === "Approved" || appt.status === "Confirmed" || appt.status === "Booked";
+                          const isRejected = appt.status === "Rejected";
+                          const isCompleted = appt.status === "Completed";
+                          return (
+                            <div className="appointment-card" key={appt.id}>
+                              <div className="appt-head">
+                                <span className="appt-id">{appt.id}</span>
+                                <span
+                                  className="status-pill"
+                                  style={{
+                                    background: isCompleted ? "#f1f5f9" : isApproved ? "#dcfce7" : isRejected ? "#fee2e2" : "#fef3c7",
+                                    color: isCompleted ? "#475569" : isApproved ? "#15803d" : isRejected ? "#b91c1c" : "#b45309",
+                                    fontWeight: "800",
+                                    border: isCompleted ? "1px solid #cbd5e1" : isApproved ? "1px solid #86efac" : "1px solid #cbd5e1"
+                                  }}
+                                >
+                                  {isCompleted ? "✅ Completed" : isApproved ? "✅ Booked & Confirmed" : isRejected ? "❌ Doctor Unavailable" : "⏳ Pending Doctor Confirmation"}
+                                </span>
+                              </div>
+                              <div className="appt-body">
+                                <p><strong>Preferred Date:</strong> {cleanDateOnly(appt.appointmentDate || appt.date)}</p>
+                                <p><strong>Condition:</strong> {appt.painArea || "Physiotherapy Consultation"}</p>
+                                {appt.concern && <p><strong>Notes:</strong> {appt.concern}</p>}
+                                <small>Submitted on {cleanDateOnly(appt.date)} {cleanTimeOnly(appt.time) ? `at ${cleanTimeOnly(appt.time)}` : ""}</small>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
                     </div>
                   );
                 })()}
               </div>
             )}
 
-            {sortedVisits.length === 0 ? (
-              <div className="empty-state-box">
-                <span>🧾</span>
-                <p>No receipts available yet. When a visit is recorded, your official slip will be available here immediately.</p>
-              </div>
-            ) : (
-              <div className="receipts-grid">
-                {sortedVisits.map((v) => {
-                  const receiptObj = makeReceiptObj(v);
-                  const rawFee = (v.fee !== undefined && v.fee !== null && String(v.fee).trim() !== "") ? v.fee : (patientProfile?.lastFee || "200");
-                  const cleanFeeNum = cleanFeeAmount(rawFee, "200");
-                  const isPrepaid = cleanFeeNum === "0" || String(rawFee).toLowerCase().includes("pkg") || String(rawFee).toLowerCase().includes("package");
+            {/* ================================================================= */}
+            {/* TAB 3: MY VISITS */}
+            {/* ================================================================= */}
+            {activeTab === "visits" && (
+              <div className="tab-pane visits-pane">
+                <div className="section-title-box">
+                  <h2 style={{ color: "#ffffff", fontWeight: "800", fontSize: "20px", margin: 0, textShadow: "0 2px 8px rgba(0,0,0,0.5)" }}>Clinical Records &amp; Visit History ({recordsData?.visits?.length || 0})</h2>
+                </div>
 
-                  return (
-                    <div className="receipt-summary-card receipt-card-vibrant" key={v.visitId}>
-                      <div className="receipt-card-top">
-                        <span className={`receipt-badge ${isPrepaid ? "is-package" : "is-official"}`}>
-                          {isPrepaid ? "PACKAGE SESSION SLIP" : "OFFICIAL CLINIC SLIP"}
-                        </span>
-                        <span className="receipt-no">{receiptObj.receiptNumber}</span>
-                      </div>
-
-                      <div className="receipt-card-center receipt-price-box">
-                        <div className="amount-display">
-                          <span className="currency">₹</span>
-                          <strong className="amount">{cleanFeeNum}</strong>
-                        </div>
-                        <span className={`payment-mode ${isPrepaid ? "is-package" : "is-verified"}`}>
-                          {isPrepaid ? "Covered under Active Rehabilitation Package" : `✓ Paid via ${receiptObj.paymentMode || "Cash / UPI"} • Verified`}
-                        </span>
-                      </div>
-
-                      <div className="receipt-card-meta">
-                        <div className="receipt-meta-row">
-                          <span className="meta-label">Treatment:</span>
-                          <span className="meta-val">{v.treatmentGiven || v.reason || "Physical Therapy & Rehabilitation"}</span>
-                        </div>
-                        <div className="receipt-meta-row">
-                          <span className="meta-label">Visit & Date:</span>
-                          <span className="meta-val">Visit #{v.visitNumber || 1} • {cleanDateOnly(v.date)}</span>
-                        </div>
-                        <div className="receipt-meta-row">
-                          <span className="meta-label">Next Follow-Up:</span>
-                          <span className="meta-val" style={{ color: v.followUpDate ? "#16a34a" : "#64748b", fontWeight: "700" }}>
-                            {v.followUpDate ? cleanDateOnly(v.followUpDate) : "None Required / SOS"}
-                          </span>
-                        </div>
-                        <div className="receipt-meta-row">
-                          <span className="meta-label">Doctor:</span>
-                          <span className="meta-val">Dr. Satyam Vishwakarma (D.P.T., B.P.T. - BHU)</span>
-                        </div>
-                        <div className="receipt-meta-row">
-                          <span className="meta-label">Clinic:</span>
-                          <span className="meta-val">Vindhy Physiotherapy & Rehab Center</span>
-                        </div>
-                      </div>
-
-                      <div className="receipt-card-actions" style={{ display: "flex", gap: "8px", width: "100%" }}>
-                        <button
-                          className="patient-primary-btn"
-                          style={{
-                            flex: 1,
-                            minHeight: "42px",
-                            display: "inline-flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            gap: "6px",
-                            padding: "8px 14px",
-                            fontSize: "13px",
-                            fontWeight: "700",
-                            borderRadius: "8px",
-                            background: "linear-gradient(135deg, #059669, #10b981)",
-                            color: "#ffffff",
-                            border: "none",
-                            cursor: "pointer",
-                            boxShadow: "0 2px 6px rgba(16, 185, 129, 0.25)"
-                          }}
-                          onClick={() => downloadReceiptPDF(receiptObj)}
-                        >
-                          📥 Download PDF
-                        </button>
-                        <button
-                          className="patient-secondary-btn"
-                          style={{
-                            flex: 1,
-                            minHeight: "42px",
-                            display: "inline-flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            gap: "6px",
-                            padding: "8px 14px",
-                            fontSize: "13px",
-                            fontWeight: "700",
-                            borderRadius: "8px",
-                            background: "linear-gradient(135deg, #0284c7, #0369a1)",
-                            color: "#ffffff",
-                            border: "none",
-                            cursor: "pointer",
-                            boxShadow: "0 2px 6px rgba(2, 132, 199, 0.25)"
-                          }}
-                          onClick={() => setPreviewReceipt(receiptObj)}
-                        >
-                          👁️ View Slip
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* ================================================================= */}
-        {/* TAB 5: MY TREATMENT */}
-        {/* ================================================================= */}
-        {activeTab === "treatment" && (
-          <div className="tab-pane treatment-pane">
-            <div className="section-title-box">
-              <h2 style={{ color: "#ffffff", fontWeight: "800", fontSize: "20px", margin: 0, textShadow: "0 2px 8px rgba(0,0,0,0.5)" }}>My Treatment &amp; Care Summary</h2>
-            </div>
-
-            <div className="treatment-overview-card">
-              <div className="overview-header">
-                <h3>Current Physical Rehabilitation Profile</h3>
-                <span
-                  className="care-tag"
+                {/* View Mode Switcher: Full Width 2-Column Segmented Bar */}
+                <div
                   style={{
-                    background: isPatientCompleted ? "#dcfce7" : undefined,
-                    color: isPatientCompleted ? "#15803d" : undefined,
-                    border: isPatientCompleted ? "1.5px solid #86efac" : undefined,
-                    fontWeight: "800"
+                    display: "grid",
+                    gridTemplateColumns: "1fr 1fr",
+                    gap: "10px",
+                    margin: "14px 0 16px 0",
+                    width: "100%",
+                    boxSizing: "border-box"
                   }}
                 >
-                  {isPatientCompleted ? "✅ Treatment Course Completed & Recovered" : "Under Active Care"}
-                </span>
+                  <button
+                    type="button"
+                    className={`secondary-btn ${visitViewMode === "calendar" ? "active" : ""}`}
+                    style={{
+                      background:
+                        visitViewMode === "calendar"
+                          ? "linear-gradient(135deg, #1d4ed8 0%, #2563eb 100%)"
+                          : "#ffffff",
+                      color: visitViewMode === "calendar" ? "#ffffff" : "#1e293b",
+                      border: visitViewMode === "calendar" ? "2px solid #60a5fa" : "1.5px solid #cbd5e1",
+                      borderRadius: "12px",
+                      padding: "12px 8px",
+                      fontWeight: "800",
+                      fontSize: "13px",
+                      cursor: "pointer",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      gap: "6px",
+                      textAlign: "center",
+                      width: "100%",
+                      boxShadow:
+                        visitViewMode === "calendar"
+                          ? "0 4px 14px rgba(37, 99, 235, 0.45)"
+                          : "0 2px 6px rgba(0, 0, 0, 0.05)",
+                      transition: "all 0.2s ease"
+                    }}
+                    onClick={() => setVisitViewMode("calendar")}
+                  >
+                    <span>📅</span>
+                    <span>Interactive Calendar</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`secondary-btn ${visitViewMode === "timeline" ? "active" : ""}`}
+                    style={{
+                      background:
+                        visitViewMode === "timeline"
+                          ? "linear-gradient(135deg, #0d9488 0%, #0f766e 100%)"
+                          : "#ffffff",
+                      color: visitViewMode === "timeline" ? "#ffffff" : "#1e293b",
+                      border: visitViewMode === "timeline" ? "2px solid #5eead4" : "1.5px solid #cbd5e1",
+                      borderRadius: "12px",
+                      padding: "12px 8px",
+                      fontWeight: "800",
+                      fontSize: "13px",
+                      cursor: "pointer",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      gap: "6px",
+                      textAlign: "center",
+                      width: "100%",
+                      boxShadow:
+                        visitViewMode === "timeline"
+                          ? "0 4px 14px rgba(13, 148, 136, 0.45)"
+                          : "0 2px 6px rgba(0, 0, 0, 0.05)",
+                      transition: "all 0.2s ease"
+                    }}
+                    onClick={() => setVisitViewMode("timeline")}
+                  >
+                    <span>📋</span>
+                    <span>Timeline List ({recordsData?.visits?.length || 0})</span>
+                  </button>
+                </div>
+
+                {visitViewMode === "calendar" ? (
+                  <PatientVisitCalendar
+                    visits={recordsData?.visits || []}
+                    appointments={recordsData?.appointments || []}
+                    patientName={patientProfile?.name}
+                    patientId={patientProfile?.patientId}
+                    phone={patientProfile?.phone}
+                    condition={patientProfile?.firstVisitReason || patientProfile?.reason || patientProfile?.complaint || "Physiotherapy"}
+                    readOnly={true}
+                    isDailyCourse={!!patientProfile?.isDailyCourse}
+                    dailyCourseDuration={patientProfile?.dailyCourseDuration || ""}
+                    dailyCourseStartDate={patientProfile?.dailyCourseStartDate || patientProfile?.enrollmentDate || ""}
+                    dailyCourseEndDate={patientProfile?.dailyCourseEndDate || ""}
+                    isCompleted={isPatientCompleted}
+                    onSelectVisit={(v) => setPreviewReceipt(makeReceiptObj(v))}
+                    onScheduleAppointment={() => setActiveTab("appointments")}
+                    onSaveAppointment={async (payload) => {
+                      await patientApi.scheduleAppointment(payload);
+                      await loadPatientData();
+                    }}
+                  />
+                ) : (
+                  (recordsData?.visits?.length || 0) === 0 ? (
+                    <div className="empty-state-box">
+                      <span>🩺</span>
+                      <p>No clinic visits logged yet. Records are added in real-time during your consultation with Dr. Satyam Vishwakarma.</p>
+                    </div>
+                  ) : (
+                    <>
+                      {/* RECENT / LATEST VISIT PROMINENT HIGHLIGHT CARD */}
+                      {latestVisit && (
+                        <div
+                          className="recent-visit-highlight-card"
+                          style={{
+                            background: "#ffffff",
+                            border: "2px solid #0284c7",
+                            borderRadius: "18px",
+                            padding: "16px 18px",
+                            marginBottom: "16px",
+                            boxShadow: "0 4px 16px rgba(2, 132, 199, 0.08)"
+                          }}
+                        >
+                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px", marginBottom: "12px" }}>
+                            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                              <span style={{
+                                background: "#0284c7",
+                                color: "#ffffff",
+                                padding: "4px 10px",
+                                borderRadius: "6px",
+                                fontSize: "11.5px",
+                                fontWeight: "800",
+                                letterSpacing: "0.5px",
+                                textTransform: "uppercase"
+                              }}>
+                                ⚡ RECENT VISIT
+                              </span>
+                              <span style={{ fontWeight: "800", color: "#0369a1", fontSize: "14px" }}>
+                                Visit #{latestVisit.visitNumber || 1}
+                              </span>
+                            </div>
+                            <span style={{ fontSize: "13px", fontWeight: "700", color: "#0f172a" }}>
+                              📅 {cleanDateOnly(latestVisit.date)} {latestVisit.time ? `• 🕒 ${cleanTimeOnly(latestVisit.time)}` : ""}
+                            </span>
+                          </div>
+
+                          {/* Inside box: Light background color with clean medical border */}
+                          <div style={{
+                            background: "linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%)",
+                            borderRadius: "12px",
+                            padding: "14px 16px",
+                            border: "1.5px solid #38bdf8",
+                            marginBottom: "12px",
+                            boxShadow: "0 1px 4px rgba(2, 132, 199, 0.06)"
+                          }}>
+                            <div style={{ fontSize: "15px", fontWeight: "800", color: "#0f172a", display: "flex", alignItems: "center", gap: "6px" }}>
+                              <span>🩺</span>
+                              <span>{latestVisit.diagnosis || latestVisit.reason || patientProfile?.firstVisitReason || "Active Physiotherapy Rehabilitation"}</span>
+                            </div>
+                            <div style={{ fontSize: "12.5px", color: "#475569", marginTop: "4px" }}>
+                              Condition / Focus: <strong style={{ color: "#0f172a" }}>{latestVisit.reason || latestVisit.diagnosis || "Clinical Session"}</strong>
+                              {patientProfile?.age ? ` • Patient: ${patientProfile.name} (${patientProfile.age}y)` : ""}
+                            </div>
+
+                            <div style={{
+                              background: "#ffffff",
+                              border: "1px solid #bae6fd",
+                              borderRadius: "8px",
+                              padding: "8px 12px",
+                              marginTop: "10px",
+                              display: "flex",
+                              justifyContent: "space-between",
+                              flexWrap: "wrap",
+                              gap: "10px",
+                              fontSize: "12.5px"
+                            }}>
+                              <div>
+                                <span style={{ color: "#64748b" }}>Fee & Payment: </span>
+                                <strong style={{ color: "#16a34a" }}>
+                                  {(() => {
+                                    const f = latestVisit.fee || patientProfile?.lastFee || "500";
+                                    return String(f).startsWith("₹") ? f : `₹${f}`;
+                                  })()} (Paid)
+                                </strong>
+                              </div>
+                              <div>
+                                <span style={{ color: "#64748b" }}>Next Follow-Up: </span>
+                                <strong style={{ color: latestVisit.followUpDate ? "#0284c7" : "#64748b" }}>
+                                  {latestVisit.followUpDate ? cleanDateOnly(latestVisit.followUpDate) : "As advised / SOS"}
+                                </strong>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div style={{ display: "flex", gap: "8px", width: "100%" }}>
+                            <button
+                              type="button"
+                              style={{
+                                flex: 1,
+                                minHeight: "42px",
+                                display: "inline-flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                gap: "6px",
+                                padding: "8px 14px",
+                                fontSize: "13px",
+                                fontWeight: "700",
+                                borderRadius: "8px",
+                                background: "linear-gradient(135deg, #0284c7, #0369a1)",
+                                color: "#ffffff",
+                                border: "none",
+                                cursor: "pointer",
+                                boxShadow: "0 2px 6px rgba(2, 132, 199, 0.25)"
+                              }}
+                              onClick={() => setPreviewReceipt(makeReceiptObj(latestVisit))}
+                            >
+                              <span>👁️ View PDF</span>
+                            </button>
+                            <button
+                              type="button"
+                              style={{
+                                flex: 1,
+                                minHeight: "42px",
+                                display: "inline-flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                gap: "6px",
+                                padding: "8px 14px",
+                                fontSize: "13px",
+                                fontWeight: "700",
+                                borderRadius: "8px",
+                                background: "linear-gradient(135deg, #059669, #10b981)",
+                                color: "#ffffff",
+                                border: "none",
+                                cursor: "pointer",
+                                boxShadow: "0 2px 6px rgba(16, 185, 129, 0.25)"
+                              }}
+                              onClick={() => downloadReceiptPDF(makeReceiptObj(latestVisit))}
+                            >
+                              <span>📥 Download PDF</span>
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* 1. Quick Select Visit Boxes (Sorted Newest to Oldest) */}
+                      <div style={{
+                        display: "flex",
+                        gap: "8px",
+                        overflowX: "auto",
+                        paddingBottom: "10px",
+                        marginBottom: "14px",
+                        WebkitOverflowScrolling: "touch"
+                      }}>
+                        {sortedVisits.map((v) => {
+                          const isExp = !!expandedVisitIds[v.visitId];
+                          return (
+                            <button
+                              key={v.visitId}
+                              type="button"
+                              onClick={() => toggleVisitExpand(v.visitId)}
+                              style={{
+                                flex: "0 0 auto",
+                                padding: "8px 14px",
+                                borderRadius: "10px",
+                                border: isExp ? "2px solid #0284c7" : "1.5px solid #38bdf8",
+                                background: isExp ? "linear-gradient(135deg, #0284c7 0%, #0369a1 100%)" : "linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%)",
+                                color: isExp ? "#ffffff" : "#0369a1",
+                                fontWeight: "800",
+                                fontSize: "13px",
+                                cursor: "pointer",
+                                display: "flex",
+                                flexDirection: "column",
+                                alignItems: "flex-start",
+                                boxShadow: isExp ? "0 4px 10px rgba(2, 132, 199, 0.25)" : "0 1px 3px rgba(2, 132, 199, 0.08)",
+                                transition: "all 0.2s ease"
+                              }}
+                            >
+                              <span style={{ color: isExp ? "#ffffff" : "#0284c7" }}>Visit #{v.visitNumber || 1}</span>
+                              <span style={{ fontSize: "11px", fontWeight: "600", color: isExp ? "#e0f2fe" : "#0369a1" }}>
+                                {cleanDateOnly(v.date)}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {/* 2. Compact Expandable Visit Cards (With Unified Gradient Box Styling) */}
+                      <div className="visits-full-list" style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+                        {sortedVisits.map((v) => {
+                          const receiptObj = makeReceiptObj(v);
+                          const isExpanded = !!expandedVisitIds[v.visitId];
+                          return (
+                            <div
+                              className="visit-detailed-card"
+                              key={v.visitId}
+                              style={{
+                                background: "#ffffff",
+                                border: isExpanded ? "2px solid #0284c7" : "2px solid #0284c7",
+                                borderRadius: "18px",
+                                padding: "16px 18px",
+                                boxShadow: isExpanded ? "0 6px 20px rgba(2, 132, 199, 0.12)" : "0 3px 12px rgba(2, 132, 199, 0.06)",
+                                transition: "all 0.2s ease"
+                              }}
+                            >
+                              {/* 1. Header: Visit Num, Date/Time & Right-Aligned View Details Toggle Arrow */}
+                              <div
+                                className="detailed-card-header"
+                                style={{
+                                  display: "flex",
+                                  justifyContent: "space-between",
+                                  alignItems: "center",
+                                  gap: "10px",
+                                  cursor: "pointer",
+                                  marginBottom: "12px"
+                                }}
+                                onClick={() => toggleVisitExpand(v.visitId)}
+                                title="Click to expand/collapse clinical details"
+                              >
+                                <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                                  <span className="visit-num-tag" style={{ background: "#0284c7", color: "#ffffff", padding: "4px 10px", borderRadius: "6px", fontWeight: "800", fontSize: "12.5px" }}>
+                                    Visit #{v.visitNumber || 1}
+                                  </span>
+                                  <span className="visit-date-meta" style={{ fontWeight: "700", color: "#0f172a", fontSize: "13.5px" }}>
+                                    📅 {cleanDateOnly(v.date)} {v.time ? `• 🕒 ${cleanTimeOnly(v.time)}` : ""}
+                                  </span>
+                                  {v.fee && (
+                                    <span style={{ fontWeight: "800", color: "#16a34a", background: "#dcfce7", padding: "2px 8px", borderRadius: "6px", fontSize: "12px" }}>
+                                      {String(v.fee).startsWith("₹") ? v.fee : `₹${v.fee}`}
+                                    </span>
+                                  )}
+                                </div>
+
+                                {/* Right-Aligned Details Toggle Arrow Button */}
+                                <div style={{
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  gap: "4px",
+                                  padding: "4px 10px",
+                                  borderRadius: "6px",
+                                  background: isExpanded ? "#0284c7" : "#f0f9ff",
+                                  color: isExpanded ? "#ffffff" : "#0284c7",
+                                  border: "1px solid #bae6fd",
+                                  fontSize: "12px",
+                                  fontWeight: "700",
+                                  flexShrink: 0
+                                }}>
+                                  <span>{isExpanded ? "▲ Hide Details" : "▼ View Details"}</span>
+                                </div>
+                              </div>
+
+                              {/* 2. Patient Condition & Problem Heading with Light Background & Border */}
+                              <div style={{
+                                background: "linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%)",
+                                borderRadius: "12px",
+                                padding: "14px 16px",
+                                border: "1.5px solid #38bdf8",
+                                marginBottom: "12px",
+                                boxShadow: "0 1px 4px rgba(2, 132, 199, 0.06)"
+                              }}>
+                                <div style={{ fontSize: "15px", fontWeight: "800", color: "#0f172a", display: "flex", alignItems: "center", gap: "6px" }}>
+                                  <span>🩺</span>
+                                  <span>{v.diagnosis || v.reason || patientProfile?.firstVisitReason || "Physiotherapy Rehabilitation"}</span>
+                                </div>
+                                <div style={{ fontSize: "12.5px", color: "#475569", marginTop: "4px" }}>
+                                  Condition / Focus: <strong style={{ color: "#0f172a" }}>{v.reason || v.diagnosis || "Clinical Session"}</strong>
+                                  {patientProfile?.age ? ` • Patient: ${patientProfile.name} (${patientProfile.age}y)` : ""}
+                                </div>
+
+                                <div style={{
+                                  background: "#ffffff",
+                                  border: "1px solid #bae6fd",
+                                  borderRadius: "8px",
+                                  padding: "8px 12px",
+                                  marginTop: "10px",
+                                  display: "flex",
+                                  justifyContent: "space-between",
+                                  flexWrap: "wrap",
+                                  gap: "10px",
+                                  fontSize: "12.5px"
+                                }}>
+                                  <div>
+                                    <span style={{ color: "#64748b" }}>Fee & Payment: </span>
+                                    <strong style={{ color: "#16a34a" }}>
+                                      {(() => {
+                                        const f = v.fee || patientProfile?.lastFee || "500";
+                                        return String(f).startsWith("₹") ? f : `₹${f}`;
+                                      })()} (Paid)
+                                    </strong>
+                                  </div>
+                                  <div>
+                                    <span style={{ color: "#64748b" }}>Next Follow-Up: </span>
+                                    <strong style={{ color: v.followUpDate ? "#0284c7" : "#64748b" }}>
+                                      {v.followUpDate ? cleanDateOnly(v.followUpDate) : "As advised / SOS"}
+                                    </strong>
+                                  </div>
+                                </div>
+                              </div>
+
+                              {/* 3. Action Buttons in ONE Single Row & Equal Size */}
+                              <div
+                                className="detailed-card-actions-row"
+                                style={{
+                                  display: "flex",
+                                  gap: "8px",
+                                  width: "100%"
+                                }}
+                              >
+                                <button
+                                  type="button"
+                                  className="patient-secondary-btn"
+                                  style={{
+                                    flex: 1,
+                                    minHeight: "42px",
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    justifyContent: "center",
+                                    gap: "6px",
+                                    padding: "8px 14px",
+                                    fontSize: "13px",
+                                    fontWeight: "700",
+                                    borderRadius: "8px",
+                                    background: "linear-gradient(135deg, #0284c7, #0369a1)",
+                                    color: "#ffffff",
+                                    border: "none",
+                                    cursor: "pointer",
+                                    boxShadow: "0 2px 6px rgba(2, 132, 199, 0.25)"
+                                  }}
+                                  onClick={() => setPreviewReceipt(receiptObj)}
+                                >
+                                  <span>👁️ View PDF</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  className="patient-primary-btn"
+                                  style={{
+                                    flex: 1,
+                                    minHeight: "42px",
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    justifyContent: "center",
+                                    gap: "6px",
+                                    padding: "8px 14px",
+                                    fontSize: "13px",
+                                    fontWeight: "700",
+                                    borderRadius: "8px",
+                                    background: "linear-gradient(135deg, #059669, #10b981)",
+                                    color: "#ffffff",
+                                    border: "none",
+                                    cursor: "pointer",
+                                    boxShadow: "0 2px 6px rgba(16, 185, 129, 0.25)"
+                                  }}
+                                  onClick={() => downloadReceiptPDF(receiptObj)}
+                                  title="Download PDF"
+                                >
+                                  <span>📥 Download PDF</span>
+                                </button>
+                              </div>
+
+                              {/* Collapsible Details Content Inside the Box */}
+                              {isExpanded && (
+                                <div
+                                  className="detailed-card-body"
+                                  style={{
+                                    marginTop: "12px",
+                                    paddingTop: "12px",
+                                    borderTop: "1px dashed #cbd5e1",
+                                    display: "flex",
+                                    flexDirection: "column",
+                                    gap: "8px",
+                                    fontSize: "13.5px",
+                                    color: "#334155"
+                                  }}
+                                >
+                                  <div className="info-block">
+                                    <strong style={{ color: "#0f172a", display: "block", fontSize: "12px", textTransform: "uppercase", letterSpacing: "0.5px" }}>
+                                      🩺 Clinical Diagnosis / Assessment:
+                                    </strong>
+                                    <div className="diagnosis-highlight" style={{ marginTop: "2px", fontWeight: "700", color: "#0369a1" }}>
+                                      {v.diagnosis || "Initial Clinical Evaluation"}
+                                    </div>
+                                  </div>
+
+                                  {v.reason && (
+                                    <div className="info-block">
+                                      <strong style={{ color: "#0f172a", display: "block", fontSize: "12px" }}>Focus:</strong>
+                                      <p style={{ margin: "2px 0 0 0" }}>{v.reason}</p>
+                                    </div>
+                                  )}
+
+                                  {v.complaint && (
+                                    <div className="info-block">
+                                      <strong style={{ color: "#0f172a", display: "block", fontSize: "12px" }}>Patient Complaint:</strong>
+                                      <p style={{ margin: "2px 0 0 0" }}>{v.complaint}</p>
+                                    </div>
+                                  )}
+
+                                  {v.treatmentNotes && (
+                                    <div className="info-block">
+                                      <strong style={{ color: "#0f172a", display: "block", fontSize: "12px" }}>Therapy Delivered & Protocol:</strong>
+                                      <p style={{ margin: "2px 0 0 0", color: "#0284c7" }}>{v.treatmentNotes}</p>
+                                    </div>
+                                  )}
+
+                                  <div className="info-row-split" style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "10px", marginTop: "4px" }}>
+                                    <div className="split-item">
+                                      <span style={{ fontSize: "11.5px", color: "#64748b" }}>Consulting Doctor: </span>
+                                      <strong>{v.doctor || "Dr. Satyam Vishwakarma (D.P.T., B.P.T.)"}</strong>
+                                    </div>
+                                    <div className="split-item">
+                                      <span style={{ fontSize: "11.5px", color: "#64748b" }}>Next Follow-Up: </span>
+                                      <strong style={{ color: "#16a34a" }}>{v.followUpDate ? cleanDateOnly(v.followUpDate) : "As needed / SOS"}</strong>
+                                    </div>
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </>
+                  ))}
+              </div>
+            )}
+
+            {/* ================================================================= */}
+            {/* TAB 4: MY RECEIPTS */}
+            {/* ================================================================= */}
+            {activeTab === "receipts" && (
+              <div className="tab-pane receipts-pane">
+                <div className="section-title-box receipts-hero-banner">
+                  <h2>Official Consultation &amp; Fee Receipts</h2>
+                </div>
+
+                {/* Official Billing Portfolio Summary Banner */}
+                {sortedVisits.length > 0 && (
+                  <div className="patient-billing-summary-banner">
+                    <div className="pbs-left">
+                      <span className="pbs-eyebrow">
+                        ⭐ OFFICIAL BILLING &amp; TREATMENT PORTFOLIO
+                      </span>
+                      <div role="heading" aria-level="3" className="pbs-title">
+                        {patientProfile?.name || "Patient"} • {sortedVisits.length} Official Session Receipt(s)
+                      </div>
+                      <div className="pbs-plan">
+                        Active Plan: <strong>{patientProfile?.isDailyCourse ? (patientProfile?.dailyCourseDuration || "Daily Rehabilitation Course") : "Per-Day Pay-As-You-Go"}</strong>
+                      </div>
+                    </div>
+                    {(() => {
+                      let totalSettledAmount = sortedVisits.reduce((acc, v) => {
+                        const feeStr = v.fee ?? v.amount ?? v.charges;
+                        if (feeStr !== undefined && feeStr !== null && feeStr !== "" && feeStr !== "0" && feeStr !== 0) {
+                          const num = parseInt(cleanFeeAmount(feeStr, "0"), 10);
+                          if (!isNaN(num) && num > 0) return acc + num;
+                        }
+                        if (!v.isPrepaid) {
+                          const num = parseInt(cleanFeeAmount(v.fee ?? "200", "200"), 10);
+                          return acc + (isNaN(num) ? 200 : num);
+                        }
+                        return acc;
+                      }, 0);
+
+                      if (totalSettledAmount === 0) {
+                        if (patientProfile?.dailyCoursePrice && Number(patientProfile.dailyCoursePrice) > 0) {
+                          totalSettledAmount = Number(patientProfile.dailyCoursePrice);
+                        } else if (sortedVisits.length > 0) {
+                          totalSettledAmount = sortedVisits.length * 200;
+                        }
+                      }
+
+                      return (
+                        <div className="pbs-total-card">
+                          <span className="pbs-total-lbl">TOTAL SETTLED</span>
+                          <strong className="pbs-total-val">
+                            ₹{totalSettledAmount.toLocaleString("en-IN")}
+                          </strong>
+                        </div>
+                      );
+                    })()}
+                  </div>
+                )}
+
+                {sortedVisits.length === 0 ? (
+                  <div className="empty-state-box">
+                    <span>🧾</span>
+                    <p>No receipts available yet. When a visit is recorded, your official slip will be available here immediately.</p>
+                  </div>
+                ) : (
+                  <div className="receipts-grid">
+                    {sortedVisits.map((v) => {
+                      const receiptObj = makeReceiptObj(v);
+                      const rawFee = (v.fee !== undefined && v.fee !== null && String(v.fee).trim() !== "") ? v.fee : (patientProfile?.lastFee || "200");
+                      const cleanFeeNum = cleanFeeAmount(rawFee, "200");
+                      const isPrepaid = cleanFeeNum === "0" || String(rawFee).toLowerCase().includes("pkg") || String(rawFee).toLowerCase().includes("package");
+
+                      return (
+                        <div className="receipt-summary-card receipt-card-vibrant" key={v.visitId}>
+                          <div className="receipt-card-top">
+                            <span className={`receipt-badge ${isPrepaid ? "is-package" : "is-official"}`}>
+                              {isPrepaid ? "PACKAGE SESSION SLIP" : "OFFICIAL CLINIC SLIP"}
+                            </span>
+                            <span className="receipt-no">{receiptObj.receiptNumber}</span>
+                          </div>
+
+                          <div className="receipt-card-center receipt-price-box">
+                            <div className="amount-display">
+                              <span className="currency">₹</span>
+                              <strong className="amount">{cleanFeeNum}</strong>
+                            </div>
+                            <span className={`payment-mode ${isPrepaid ? "is-package" : "is-verified"}`}>
+                              {isPrepaid ? "Covered under Active Rehabilitation Package" : `✓ Paid via ${receiptObj.paymentMode || "Cash / UPI"} • Verified`}
+                            </span>
+                          </div>
+
+                          <div className="receipt-card-meta">
+                            <div className="receipt-meta-row">
+                              <span className="meta-label">Treatment:</span>
+                              <span className="meta-val">{v.treatmentGiven || v.reason || "Physical Therapy & Rehabilitation"}</span>
+                            </div>
+                            <div className="receipt-meta-row">
+                              <span className="meta-label">Visit & Date:</span>
+                              <span className="meta-val">Visit #{v.visitNumber || 1} • {cleanDateOnly(v.date)}</span>
+                            </div>
+                            <div className="receipt-meta-row">
+                              <span className="meta-label">Next Follow-Up:</span>
+                              <span className="meta-val" style={{ color: v.followUpDate ? "#16a34a" : "#64748b", fontWeight: "700" }}>
+                                {v.followUpDate ? cleanDateOnly(v.followUpDate) : "None Required / SOS"}
+                              </span>
+                            </div>
+                            <div className="receipt-meta-row">
+                              <span className="meta-label">Doctor:</span>
+                              <span className="meta-val">Dr. Satyam Vishwakarma (D.P.T., B.P.T. - BHU)</span>
+                            </div>
+                            <div className="receipt-meta-row">
+                              <span className="meta-label">Clinic:</span>
+                              <span className="meta-val">Vindhy Physiotherapy & Rehab Center</span>
+                            </div>
+                          </div>
+
+                          <div className="receipt-card-actions" style={{ display: "flex", gap: "8px", width: "100%" }}>
+                            <button
+                              className="patient-primary-btn"
+                              style={{
+                                flex: 1,
+                                minHeight: "42px",
+                                display: "inline-flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                gap: "6px",
+                                padding: "8px 14px",
+                                fontSize: "13px",
+                                fontWeight: "700",
+                                borderRadius: "8px",
+                                background: "linear-gradient(135deg, #059669, #10b981)",
+                                color: "#ffffff",
+                                border: "none",
+                                cursor: "pointer",
+                                boxShadow: "0 2px 6px rgba(16, 185, 129, 0.25)"
+                              }}
+                              onClick={() => downloadReceiptPDF(receiptObj)}
+                            >
+                              📥 Download PDF
+                            </button>
+                            <button
+                              className="patient-secondary-btn"
+                              style={{
+                                flex: 1,
+                                minHeight: "42px",
+                                display: "inline-flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                gap: "6px",
+                                padding: "8px 14px",
+                                fontSize: "13px",
+                                fontWeight: "700",
+                                borderRadius: "8px",
+                                background: "linear-gradient(135deg, #0284c7, #0369a1)",
+                                color: "#ffffff",
+                                border: "none",
+                                cursor: "pointer",
+                                boxShadow: "0 2px 6px rgba(2, 132, 199, 0.25)"
+                              }}
+                              onClick={() => setPreviewReceipt(receiptObj)}
+                            >
+                              👁️ View Slip
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* ================================================================= */}
+            {/* TAB 5: MY TREATMENT */}
+            {/* ================================================================= */}
+            {activeTab === "treatment" && (
+              <div className="tab-pane treatment-pane">
+                <div className="section-title-box">
+                  <h2 style={{ color: "#ffffff", fontWeight: "800", fontSize: "20px", margin: 0, textShadow: "0 2px 8px rgba(0,0,0,0.5)" }}>My Treatment &amp; Care Summary</h2>
+                </div>
+
+                <div className="treatment-overview-card">
+                  <div className="overview-header">
+                    <h3>Current Physical Rehabilitation Profile</h3>
+                    <span
+                      className="care-tag"
+                      style={{
+                        background: isPatientCompleted ? "#dcfce7" : undefined,
+                        color: isPatientCompleted ? "#15803d" : undefined,
+                        border: isPatientCompleted ? "1.5px solid #86efac" : undefined,
+                        fontWeight: "800"
+                      }}
+                    >
+                      {isPatientCompleted ? "✅ Treatment Course Completed & Recovered" : "Under Active Care"}
+                    </span>
+                  </div>
+
+                  <div className="overview-grid">
+                    <div className="grid-box">
+                      <label>Primary Diagnosis</label>
+                      <h4>{latestVisit?.diagnosis || patientProfile.firstVisitReason || "Under Comprehensive Evaluation"}</h4>
+                    </div>
+                    <div className="grid-box">
+                      <label>Consulting Physiotherapist</label>
+                      <h4>Dr. Satyam Vishwakarma (D.P.T., B.P.T.)</h4>
+                    </div>
+                    <div className="grid-box">
+                      <label>Initial Assessment Date</label>
+                      <h4>{cleanDateOnly(recordsData?.stats?.firstVisitDate || patientProfile?.registrationDate)}</h4>
+                    </div>
+                    <div className="grid-box">
+                      <label>Total Sessions Attended</label>
+                      <h4>{totalVisitsCount} Clinical Sessions</h4>
+                    </div>
+                  </div>
+
+                  <div className="care-guidance-box">
+                    <h4>🩺 General Rehabilitation Guidelines &amp; Precautions</h4>
+                    <ul className="guidance-list">
+                      <li>
+                        <strong>Consistency:</strong> Perform prescribed exercises at least 1–2 times daily as instructed by Dr. Satyam.
+                      </li>
+                      <li>
+                        <strong>Pain Rule:</strong> If sharp or sudden shooting pain occurs during any movement, stop immediately and contact the clinic. Mild muscular stretching sensation is normal.
+                      </li>
+                      <li>
+                        <strong>Ergonomics &amp; Posture:</strong> Avoid prolonged sitting or slouching without lumbar support. Take short 2-minute posture breaks every 45 minutes.
+                      </li>
+                      <li>
+                        <strong>Hydration &amp; Recovery:</strong> Keep well-hydrated to aid muscle tissue recovery and reduce post-therapy stiffness.
+                      </li>
+                    </ul>
+                  </div>
+
+                  <div className="treatment-contact-bar">
+                    <span>Questions about your care plan?</span>
+                    <a
+                      href="https://wa.me/919793093316"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="patient-primary-btn"
+                    >
+                      💬 Ask Dr. Satyam on WhatsApp
+                    </a>
+                  </div>
+                </div>
+              </div>
+            )}
+
+        {/* ================================================================= */}
+        {/* TAB 6: MY EXERCISES (AUTO-MATCHED TO ENROLLED PROBLEM) */}
+        {/* ================================================================= */}
+        {activeTab === "exercises" && (() => {
+          const patientProblemText = [
+            patientProfile?.lastDiagnosis,
+            patientProfile?.firstVisitReason,
+            latestVisit?.diagnosis,
+            latestVisit?.reason,
+            latestVisit?.complaint,
+            recordsData?.visits?.[0]?.diagnosis,
+            recordsData?.stats?.activeCondition !== "Under Evaluation" ? recordsData?.stats?.activeCondition : ""
+          ].filter(Boolean).join(" • ");
+          const matchedCat = matchExerciseCategoryForCondition(patientProblemText);
+          const displayedCat = EXERCISE_CATEGORIES.find((c) => c.id === selectedExCatId) || matchedCat;
+          const isShowingMatched = displayedCat.id === matchedCat.id;
+
+          return (
+            <div className="tab-pane exercises-pane">
+              <div className="section-title-box">
+                <h2 style={{ color: "#ffffff", fontWeight: "800", fontSize: "20px", margin: 0, textShadow: "0 2px 8px rgba(0,0,0,0.5)" }}>My Rehabilitation Exercises</h2>
               </div>
 
-              <div className="overview-grid">
-                <div className="grid-box">
-                  <label>Primary Diagnosis</label>
-                  <h4>{latestVisit?.diagnosis || patientProfile.firstVisitReason || "Under Comprehensive Evaluation"}</h4>
+              <div className="patient-ex-match-banner">
+                <div className="pem-left">
+                  <span className="pem-badge">
+                    {isShowingMatched ? "🎯 AUTOMATICALLY MATCHED TO YOUR PROBLEM" : "📖 VIEWING EXERCISE CATEGORY"}
+                  </span>
+                  <h3>{displayedCat.label}</h3>
+                  {patientProblemText && (
+                    <p>Enrolled Problem / Diagnosis: <strong>{patientProblemText}</strong></p>
+                  )}
                 </div>
-                <div className="grid-box">
-                  <label>Consulting Physiotherapist</label>
-                  <h4>Dr. Satyam Vishwakarma (D.P.T., B.P.T.)</h4>
-                </div>
-                <div className="grid-box">
-                  <label>Initial Assessment Date</label>
-                  <h4>{cleanDateOnly(recordsData?.stats?.firstVisitDate || patientProfile?.registrationDate)}</h4>
-                </div>
-                <div className="grid-box">
-                  <label>Total Sessions Attended</label>
-                  <h4>{totalVisitsCount} Clinical Sessions</h4>
-                </div>
-              </div>
-
-              <div className="care-guidance-box">
-                <h4>🩺 General Rehabilitation Guidelines & Precautions</h4>
-                <ul className="guidance-list">
-                  <li>
-                    <strong>Consistency:</strong> Perform prescribed exercises at least 1–2 times daily as instructed by Dr. Satyam.
-                  </li>
-                  <li>
-                    <strong>Pain Rule:</strong> If sharp or sudden shooting pain occurs during any movement, stop immediately and contact the clinic. Mild muscular stretching sensation is normal.
-                  </li>
-                  <li>
-                    <strong>Ergonomics & Posture:</strong> Avoid prolonged sitting or slouching without lumbar support. Take short 2-minute posture breaks every 45 minutes.
-                  </li>
-                  <li>
-                    <strong>Hydration & Recovery:</strong> Keep well-hydrated to aid muscle tissue recovery and reduce post-therapy stiffness.
-                  </li>
-                </ul>
-              </div>
-
-              <div className="treatment-contact-bar">
-                <span>Questions about your care plan?</span>
-                <a
-                  href="https://wa.me/919793093316"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="patient-primary-btn"
+                <button
+                  type="button"
+                  className="ex-overview-btn"
+                  onClick={() => setZoomExerciseImg({ src: displayedCat.overview, alt: `${displayedCat.label} 2x2 exercise overview chart` })}
                 >
-                  💬 Ask Dr. Satyam on WhatsApp
-                </a>
+                  📋 2×2 Overview Sheet
+                </button>
               </div>
-            </div>
-          </div>
-        )}
 
-        {/* ================================================================= */}
-        {/* TAB 6: MY EXERCISES */}
-        {/* ================================================================= */}
-        {activeTab === "exercises" && (
-          <div className="tab-pane exercises-pane">
-            <div className="section-title-box">
-              <h2 style={{ color: "#ffffff", fontWeight: "800", fontSize: "20px", margin: 0, textShadow: "0 2px 8px rgba(0,0,0,0.5)" }}>Home Rehabilitation Exercise Library</h2>
-            </div>
+              <div className="exercise-library-grid">
+                {displayedCat.cards.map((card) => (
+                  <button
+                    key={card.src}
+                    type="button"
+                    className="ex-card-tile"
+                    onClick={() => setZoomExerciseImg(card)}
+                    aria-label={card.alt}
+                  >
+                    <img
+                      src={card.src}
+                      alt={card.alt}
+                      width="1000"
+                      height="1200"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </button>
+                ))}
+              </div>
 
-            <div className="exercises-grid">
-              <div className="exercise-card">
-                <div className="exercise-icon-header">
-                  <span className="badge-ex">SPINE & CORE</span>
-                  <span className="ex-icon">🧘</span>
+              <div className="patient-ex-other-wrap">
+                <span className="patient-ex-other-title">Switch / Browse Other Body Regions (12 Categories):</span>
+                <div className="ex-cat-tabs">
+                  {EXERCISE_CATEGORIES.map((cat) => (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      className={`ex-cat-tab ${cat.id === displayedCat.id ? "active" : ""}`}
+                      onClick={() => setSelectedExCatId(cat.id)}
+                    >
+                      {cat.id === matchedCat.id ? `⭐ ${cat.label}` : cat.label}
+                    </button>
+                  ))}
                 </div>
-                <h3>Pelvic Tilts & Bridging</h3>
-                <p className="ex-desc">
-                  Strengthens the glutes, lower back, and core stabilizers while decompressing the lumbar vertebrae.
+              </div>
+
+              <div className="exercise-notice-box">
+                <strong>⚠️ Important Exercise Safety Notice:</strong>
+                <p>
+                  Perform only the exercises specifically advised for your condition by Dr. Satyam Vishwakarma during your clinic assessment. If you experience pain, dizziness, or numbness, stop immediately and contact the clinic.
                 </p>
-                <div className="ex-protocol">
-                  <span><strong>Sets:</strong> 2–3 Sets</span>
-                  <span><strong>Reps:</strong> 10–12 Repetitions</span>
-                  <span><strong>Hold:</strong> 5 Seconds Hold</span>
-                </div>
-                <div className="ex-tip">
-                  💡 Keep your core engaged and avoid arching your neck while lifting the hips.
-                </div>
               </div>
 
-              <div className="exercise-card">
-                <div className="exercise-icon-header">
-                  <span className="badge-ex">NECK & SHOULDERS</span>
-                  <span className="ex-icon">💆</span>
+              {zoomExerciseImg && (
+                <div
+                  className="ex-zoom-overlay"
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label="Exercise guide full view"
+                  onClick={() => setZoomExerciseImg(null)}
+                >
+                  <div className="ex-zoom-dialog" onClick={(e) => e.stopPropagation()}>
+                    <button
+                      type="button"
+                      className="ex-zoom-close"
+                      onClick={() => setZoomExerciseImg(null)}
+                    >
+                      ✕ Close
+                    </button>
+                    <img src={zoomExerciseImg.src} alt={zoomExerciseImg.alt} loading="lazy" />
+                  </div>
                 </div>
-                <h3>Cervical Retraction (Chin Tucks)</h3>
-                <p className="ex-desc">
-                  Corrects forward-head posture and relieves tension in the suboccipital and upper trapezius muscles.
-                </p>
-                <div className="ex-protocol">
-                  <span><strong>Sets:</strong> 3 Sets</span>
-                  <span><strong>Reps:</strong> 10 Repetitions</span>
-                  <span><strong>Hold:</strong> 3 Seconds Hold</span>
-                </div>
-                <div className="ex-tip">
-                  💡 Move your chin straight back as if making a double chin, keeping eyes level.
-                </div>
-              </div>
-
-              <div className="exercise-card">
-                <div className="exercise-icon-header">
-                  <span className="badge-ex">KNEE & LOWER LIMB</span>
-                  <span className="ex-icon">🦵</span>
-                </div>
-                <h3>Isometric Quadriceps Setting</h3>
-                <p className="ex-desc">
-                  Builds essential vastus medialis strength and knee joint stability without overloading cartilage.
-                </p>
-                <div className="ex-protocol">
-                  <span><strong>Sets:</strong> 3 Sets</span>
-                  <span><strong>Reps:</strong> 15 Repetitions</span>
-                  <span><strong>Hold:</strong> 6 Seconds Hold</span>
-                </div>
-                <div className="ex-tip">
-                  💡 Place a small rolled towel under your knee and press gently downwards into the bed.
-                </div>
-              </div>
-
-              <div className="exercise-card">
-                <div className="exercise-icon-header">
-                  <span className="badge-ex">MOBILITY & FLEXIBILITY</span>
-                  <span className="ex-icon">🤸</span>
-                </div>
-                <h3>Cat-Cow Spinal Mobilization</h3>
-                <p className="ex-desc">
-                  Promotes gentle spinal flexion and extension, lubricating facet joints and soothing muscle spasms.
-                </p>
-                <div className="ex-protocol">
-                  <span><strong>Sets:</strong> 2 Sets</span>
-                  <span><strong>Reps:</strong> 8–10 Cycles</span>
-                  <span><strong>Pace:</strong> Slow & Controlled</span>
-                </div>
-                <div className="ex-tip">
-                  💡 Coordinate with your breath: inhale as belly drops, exhale as spine rounds upward.
-                </div>
-              </div>
+              )}
             </div>
-
-            <div className="exercise-notice-box">
-              <strong>⚠️ Important Exercise Safety Notice:</strong>
-              <p>
-                Perform only the exercises specifically prescribed for your condition by Dr. Satyam Vishwakarma during your clinic assessment. If you experience discomfort or dizziness, discontinue and message the clinic immediately.
-              </p>
-            </div>
-          </div>
-        )}
+          );
+        })()}
 
         {/* ================================================================= */}
         {/* TAB 7: PROFILE & PASSWORD SETTINGS */}
@@ -2655,7 +2672,7 @@ export default function PatientPortal({ onClose, themeProps }) {
               <h2 style={{ color: "#ffffff", fontSize: "20px", fontWeight: "800", margin: 0, textShadow: "0 2px 8px rgba(0,0,0,0.5)" }}>My Profile &amp; Password Settings</h2>
             </div>
 
-            {/* 1. MASTER TOP HEADER BOX (Matching Image 5 Reference) */}
+            {/* 1. MASTER TOP HEADER BOX */}
             <div className="profile-master-header-box" style={{
               background: "linear-gradient(135deg, #071927, #0B2A3D)",
               borderRadius: "16px",
@@ -2696,196 +2713,196 @@ export default function PatientPortal({ onClose, themeProps }) {
                   </span>
                 </div>
 
-                <div
-                  className="patient-profile-name-text"
-                  style={{
-                    margin: "2px 0 6px 0",
-                    fontSize: "24px",
-                    fontWeight: "800",
-                    color: "#ffffff",
-                    letterSpacing: "-0.3px",
-                    wordBreak: "break-word",
-                    textShadow: "0 2px 10px rgba(0, 0, 0, 0.6)"
-                  }}
-                >
-                  {patientProfile?.name || "Patient"}
+                    <div
+                      className="patient-profile-name-text"
+                      style={{
+                        margin: "2px 0 6px 0",
+                        fontSize: "24px",
+                        fontWeight: "800",
+                        color: "#ffffff",
+                        letterSpacing: "-0.3px",
+                        wordBreak: "break-word",
+                        textShadow: "0 2px 10px rgba(0, 0, 0, 0.6)"
+                      }}
+                    >
+                      {patientProfile?.name || "Patient"}
+                    </div>
+
+                    <div style={{ fontSize: "13.5px", color: "#cbd5e1", display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                      <span>{patientProfile?.age || "--"} Yrs • {patientProfile?.gender || "Not specified"}</span>
+                      <span>•</span>
+                      <a
+                        href={`tel:+91${patientProfile?.phone}`}
+                        style={{ color: "#38bdf8", textDecoration: "none", fontWeight: "700", display: "inline-flex", alignItems: "center", gap: "4px" }}
+                      >
+                        📞 +91 {patientProfile?.phone}
+                      </a>
+                    </div>
+                  </div>
                 </div>
 
-                <div style={{ fontSize: "13.5px", color: "#cbd5e1", display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-                  <span>{patientProfile?.age || "--"} Yrs • {patientProfile?.gender || "Not specified"}</span>
-                  <span>•</span>
-                  <a
-                    href={`tel:+91${patientProfile?.phone}`}
-                    style={{ color: "#38bdf8", textDecoration: "none", fontWeight: "700", display: "inline-flex", alignItems: "center", gap: "4px" }}
-                  >
-                    📞 +91 {patientProfile?.phone}
-                  </a>
-                </div>
-              </div>
-            </div>
+                {/* 2. DEMOGRAPHICS DETAILS BOXES (Reordered: Chief Concern 1st, Address 2nd, Alternate Mobile 3rd, Reg Date 4th) */}
+                <div style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))",
+                  gap: "12px",
+                  marginBottom: "16px"
+                }}>
+                  {/* 1st Place: Chief Concern / Problem */}
+                  <div className="profile-detail-card" style={{ background: "var(--bg-card, #ffffff)", border: "1.5px solid #94a3b8", borderRadius: "12px", padding: "14px 16px", boxShadow: "0 2px 8px rgba(0,0,0,0.03)" }}>
+                    <div style={{ fontSize: "11px", fontWeight: "700", color: "#64748b", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: "4px" }}>
+                      🩺 Chief Concern / Problem
+                    </div>
+                    <div style={{ fontSize: "14px", fontWeight: "700", color: "var(--heading, #0f172a)" }}>
+                      {patientProfile?.firstVisitReason || patientProfile?.reasonForVisit || patientProfile?.lastDiagnosis || "Physiotherapy Rehabilitation"}
+                    </div>
+                  </div>
 
-            {/* 2. DEMOGRAPHICS DETAILS BOXES (Reordered: Chief Concern 1st, Address 2nd, Alternate Mobile 3rd, Reg Date 4th) */}
-            <div style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))",
-              gap: "12px",
-              marginBottom: "16px"
-            }}>
-              {/* 1st Place: Chief Concern / Problem */}
-              <div className="profile-detail-card" style={{ background: "var(--bg-card, #ffffff)", border: "1.5px solid #94a3b8", borderRadius: "12px", padding: "14px 16px", boxShadow: "0 2px 8px rgba(0,0,0,0.03)" }}>
-                <div style={{ fontSize: "11px", fontWeight: "700", color: "#64748b", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: "4px" }}>
-                  🩺 Chief Concern / Problem
-                </div>
-                <div style={{ fontSize: "14px", fontWeight: "700", color: "var(--heading, #0f172a)" }}>
-                  {patientProfile?.firstVisitReason || patientProfile?.reasonForVisit || patientProfile?.lastDiagnosis || "Physiotherapy Rehabilitation"}
-                </div>
-              </div>
+                  {/* 2nd Place: Clinic / Home Address */}
+                  <div className="profile-detail-card" style={{ background: "var(--bg-card, #ffffff)", border: "1.5px solid #94a3b8", borderRadius: "12px", padding: "14px 16px", boxShadow: "0 2px 8px rgba(0,0,0,0.03)" }}>
+                    <div style={{ fontSize: "11px", fontWeight: "700", color: "#64748b", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: "4px" }}>
+                      📍 Clinic / Home Address
+                    </div>
+                    <div style={{ fontSize: "14px", fontWeight: "700", color: "var(--heading, #0f172a)", marginBottom: "6px" }}>
+                      {patientProfile?.address || "Vindhyachal, Mirzapur"}
+                    </div>
+                    <a
+                      href={CLINIC_SHARE_URL}
+                      target="_blank"
+                      rel="noreferrer"
+                      style={{
+                        display: "block",
+                        background: "#f0f9ff",
+                        border: "1px solid #38bdf8",
+                        borderRadius: "6px",
+                        padding: "6px 8px",
+                        color: "#0369a1",
+                        fontSize: "11.5px",
+                        fontWeight: "700",
+                        textDecoration: "none",
+                        lineHeight: "1.35"
+                      }}
+                    >
+                      🏥 Vindhy Clinic: Atal Chauraha (Amravati), Vindhyachal, Mirzapur ↗
+                    </a>
+                    <div style={{ fontSize: "10.5px", color: "#047857", fontWeight: "700", marginTop: "4px" }}>
+                      👆 Click address above to open and see exact location on Google Maps
+                    </div>
+                  </div>
 
-              {/* 2nd Place: Clinic / Home Address */}
-              <div className="profile-detail-card" style={{ background: "var(--bg-card, #ffffff)", border: "1.5px solid #94a3b8", borderRadius: "12px", padding: "14px 16px", boxShadow: "0 2px 8px rgba(0,0,0,0.03)" }}>
-                <div style={{ fontSize: "11px", fontWeight: "700", color: "#64748b", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: "4px" }}>
-                  📍 Clinic / Home Address
-                </div>
-                <div style={{ fontSize: "14px", fontWeight: "700", color: "var(--heading, #0f172a)", marginBottom: "6px" }}>
-                  {patientProfile?.address || "Vindhyachal, Mirzapur"}
-                </div>
-                <a
-                  href={CLINIC_SHARE_URL}
-                  target="_blank"
-                  rel="noreferrer"
-                  style={{
-                    display: "block",
-                    background: "#f0f9ff",
-                    border: "1px solid #38bdf8",
-                    borderRadius: "6px",
-                    padding: "6px 8px",
-                    color: "#0369a1",
-                    fontSize: "11.5px",
-                    fontWeight: "700",
-                    textDecoration: "none",
-                    lineHeight: "1.35"
-                  }}
-                >
-                  🏥 Vindhy Clinic: Atal Chauraha (Amravati), Vindhyachal, Mirzapur ↗
-                </a>
-                <div style={{ fontSize: "10.5px", color: "#047857", fontWeight: "700", marginTop: "4px" }}>
-                  👆 Click address above to open and see exact location on Google Maps
-                </div>
-              </div>
+                  {/* 3rd Place: Alternate Mobile */}
+                  <div className="profile-detail-card" style={{ background: "var(--bg-card, #ffffff)", border: "1.5px solid #94a3b8", borderRadius: "12px", padding: "14px 16px", boxShadow: "0 2px 8px rgba(0,0,0,0.03)" }}>
+                    <div style={{ fontSize: "11px", fontWeight: "700", color: "#64748b", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: "4px" }}>
+                      📱 Alternate Mobile
+                    </div>
+                    <div style={{ fontSize: "14px", fontWeight: "700", color: "var(--heading, #0f172a)" }}>
+                      {patientProfile?.altPhone ? `+91 ${patientProfile.altPhone}` : "Not provided"}
+                    </div>
+                  </div>
 
-              {/* 3rd Place: Alternate Mobile */}
-              <div className="profile-detail-card" style={{ background: "var(--bg-card, #ffffff)", border: "1.5px solid #94a3b8", borderRadius: "12px", padding: "14px 16px", boxShadow: "0 2px 8px rgba(0,0,0,0.03)" }}>
-                <div style={{ fontSize: "11px", fontWeight: "700", color: "#64748b", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: "4px" }}>
-                  📱 Alternate Mobile
+                  {/* 4th Place: Registration Date */}
+                  <div className="profile-detail-card" style={{ background: "var(--bg-card, #ffffff)", border: "1.5px solid #94a3b8", borderRadius: "12px", padding: "14px 16px", boxShadow: "0 2px 8px rgba(0,0,0,0.03)" }}>
+                    <div style={{ fontSize: "11px", fontWeight: "700", color: "#64748b", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: "4px" }}>
+                      📅 Registration Date
+                    </div>
+                    <div style={{ fontSize: "14px", fontWeight: "700", color: "var(--heading, #0f172a)" }}>
+                      {cleanDateOnly(patientProfile?.registrationDate)}
+                    </div>
+                  </div>
                 </div>
-                <div style={{ fontSize: "14px", fontWeight: "700", color: "var(--heading, #0f172a)" }}>
-                  {patientProfile?.altPhone ? `+91 ${patientProfile.altPhone}` : "Not provided"}
-                </div>
-              </div>
 
-              {/* 4th Place: Registration Date */}
-              <div className="profile-detail-card" style={{ background: "var(--bg-card, #ffffff)", border: "1.5px solid #94a3b8", borderRadius: "12px", padding: "14px 16px", boxShadow: "0 2px 8px rgba(0,0,0,0.03)" }}>
-                <div style={{ fontSize: "11px", fontWeight: "700", color: "#64748b", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: "4px" }}>
-                  📅 Registration Date
-                </div>
-                <div style={{ fontSize: "14px", fontWeight: "700", color: "var(--heading, #0f172a)" }}>
-                  {cleanDateOnly(patientProfile?.registrationDate)}
-                </div>
-              </div>
-            </div>
+                {/* 3. UNIVERSAL PASSWORD INFORMATION CARD */}
+                <div className="security-card credentials-info-box" style={{ borderRadius: "14px", border: "1.5px solid var(--line, #e2e8f0)", padding: "18px 20px", marginBottom: "16px", background: "var(--bg-card, #ffffff)" }}>
+                  <div className="pin-head">
+                    <div className="pin-title-row">
+                      <span className="pin-icon">🔑</span>
+                      <div>
+                        <h3 style={{ margin: "0 0 4px 0", fontSize: "16px", fontWeight: "800", color: "var(--heading)" }}>Clinic Login Credentials</h3>
+                        <p style={{ margin: 0, fontSize: "13px", color: "var(--text-secondary)" }}>
+                          Your account was enrolled at Vindhy Physiotherapy & Rehab Center by Dr. Satyam Vishwakarma.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
 
-            {/* 3. UNIVERSAL PASSWORD INFORMATION CARD */}
-            <div className="security-card credentials-info-box" style={{ borderRadius: "14px", border: "1.5px solid var(--line, #e2e8f0)", padding: "18px 20px", marginBottom: "16px", background: "var(--bg-card, #ffffff)" }}>
-              <div className="pin-head">
-                <div className="pin-title-row">
-                  <span className="pin-icon">🔑</span>
-                  <div>
-                    <h3 style={{ margin: "0 0 4px 0", fontSize: "16px", fontWeight: "800", color: "var(--heading)" }}>Clinic Login Credentials</h3>
-                    <p style={{ margin: 0, fontSize: "13px", color: "var(--text-secondary)" }}>
-                      Your account was enrolled at Vindhy Physiotherapy & Rehab Center by Dr. Satyam Vishwakarma.
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "10px", marginTop: "14px" }}>
+                    <div style={{ background: "rgba(2, 132, 199, 0.05)", padding: "10px 14px", borderRadius: "10px", border: "1px solid rgba(2, 132, 199, 0.2)" }}>
+                      <label style={{ fontSize: "11px", color: "#64748b", fontWeight: "700", display: "block", marginBottom: "2px" }}>LOGIN ID</label>
+                      <strong style={{ color: "#0284c7", fontSize: "14px" }}>+91 {patientProfile?.phone || ""} <small style={{ color: "var(--text-muted)", fontWeight: "normal" }}>({patientProfile?.patientId || "VPR"})</small></strong>
+                    </div>
+                    <div style={{ background: "rgba(22, 163, 74, 0.05)", padding: "10px 14px", borderRadius: "10px", border: "1px solid rgba(22, 163, 74, 0.2)" }}>
+                      <label style={{ fontSize: "11px", color: "#64748b", fontWeight: "700", display: "block", marginBottom: "2px" }}>INITIAL DEFAULT PASSWORD</label>
+                      <strong style={{ fontFamily: "monospace", letterSpacing: "1px", color: "#16a34a", fontSize: "14px" }}>vindhy</strong>
+                    </div>
+                  </div>
+
+                  <div className="pin-security-tips" style={{ marginTop: "14px" }}>
+                    <span>🛡️ Security Tip:</span>
+                    <p>
+                      The initial default password for all patients is <strong>vindhy</strong>. You can change your password below to your own private password anytime. If you ever forget it, the doctor can reset it back to default for you at the clinic.
                     </p>
                   </div>
                 </div>
+
+                {/* 4. CHANGE PASSWORD FORM */}
+                <div className="security-card" style={{ borderRadius: "14px", border: "1.5px solid var(--line, #e2e8f0)", padding: "18px 20px", background: "var(--bg-card, #ffffff)" }}>
+                  <h3 style={{ margin: "0 0 6px 0", fontSize: "16px", fontWeight: "800", color: "var(--heading)" }}>Change Your Password</h3>
+                  <p className="card-subtext" style={{ fontSize: "13px", color: "var(--text-secondary)", marginBottom: "14px" }}>
+                    Enter your current password (enter <strong>vindhy</strong> if this is your first time) and choose a new password.
+                  </p>
+
+                  {changePassMsg.text && (
+                    <div className={`patient-alert ${changePassMsg.isError ? "error" : "success"}`}>
+                      {changePassMsg.text}
+                    </div>
+                  )}
+
+                  <form onSubmit={handleChangePassword} className="patient-login-form">
+                    <label>
+                      Current Password
+                      <input
+                        type="password"
+                        required
+                        placeholder="Enter current password (default: vindhy)"
+                        value={changePassForm.currentPassword}
+                        onChange={(e) => setChangePassForm({ ...changePassForm, currentPassword: e.target.value })}
+                      />
+                    </label>
+
+                    <div className="form-row-double">
+                      <label>
+                        New Password
+                        <input
+                          type="password"
+                          required
+                          minLength={4}
+                          placeholder="Minimum 4 characters"
+                          value={changePassForm.newPassword}
+                          onChange={(e) => setChangePassForm({ ...changePassForm, newPassword: e.target.value })}
+                        />
+                      </label>
+
+                      <label>
+                        Confirm New Password
+                        <input
+                          type="password"
+                          required
+                          minLength={4}
+                          placeholder="Re-enter new password"
+                          value={changePassForm.confirmPassword}
+                          onChange={(e) => setChangePassForm({ ...changePassForm, confirmPassword: e.target.value })}
+                        />
+                      </label>
+                    </div>
+
+                    <button type="submit" className="patient-primary-btn" disabled={loading} style={{ alignSelf: "flex-start", minWidth: "180px", marginTop: "8px" }}>
+                      {loading ? "Updating..." : "Update Password"}
+                    </button>
+                  </form>
+                </div>
               </div>
-
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "10px", marginTop: "14px" }}>
-                <div style={{ background: "rgba(2, 132, 199, 0.05)", padding: "10px 14px", borderRadius: "10px", border: "1px solid rgba(2, 132, 199, 0.2)" }}>
-                  <label style={{ fontSize: "11px", color: "#64748b", fontWeight: "700", display: "block", marginBottom: "2px" }}>LOGIN ID</label>
-                  <strong style={{ color: "#0284c7", fontSize: "14px" }}>+91 {patientProfile?.phone || ""} <small style={{ color: "var(--text-muted)", fontWeight: "normal" }}>({patientProfile?.patientId || "VPR"})</small></strong>
-                </div>
-                <div style={{ background: "rgba(22, 163, 74, 0.05)", padding: "10px 14px", borderRadius: "10px", border: "1px solid rgba(22, 163, 74, 0.2)" }}>
-                  <label style={{ fontSize: "11px", color: "#64748b", fontWeight: "700", display: "block", marginBottom: "2px" }}>INITIAL DEFAULT PASSWORD</label>
-                  <strong style={{ fontFamily: "monospace", letterSpacing: "1px", color: "#16a34a", fontSize: "14px" }}>vindhy</strong>
-                </div>
-              </div>
-
-              <div className="pin-security-tips" style={{ marginTop: "14px" }}>
-                <span>🛡️ Security Tip:</span>
-                <p>
-                  The initial default password for all patients is <strong>vindhy</strong>. You can change your password below to your own private password anytime. If you ever forget it, the doctor can reset it back to default for you at the clinic.
-                </p>
-              </div>
-            </div>
-
-            {/* 4. CHANGE PASSWORD FORM */}
-            <div className="security-card" style={{ borderRadius: "14px", border: "1.5px solid var(--line, #e2e8f0)", padding: "18px 20px", background: "var(--bg-card, #ffffff)" }}>
-              <h3 style={{ margin: "0 0 6px 0", fontSize: "16px", fontWeight: "800", color: "var(--heading)" }}>Change Your Password</h3>
-              <p className="card-subtext" style={{ fontSize: "13px", color: "var(--text-secondary)", marginBottom: "14px" }}>
-                Enter your current password (enter <strong>vindhy</strong> if this is your first time) and choose a new password.
-              </p>
-
-              {changePassMsg.text && (
-                <div className={`patient-alert ${changePassMsg.isError ? "error" : "success"}`}>
-                  {changePassMsg.text}
-                </div>
-              )}
-
-              <form onSubmit={handleChangePassword} className="patient-login-form">
-                <label>
-                  Current Password
-                  <input
-                    type="password"
-                    required
-                    placeholder="Enter current password (default: vindhy)"
-                    value={changePassForm.currentPassword}
-                    onChange={(e) => setChangePassForm({ ...changePassForm, currentPassword: e.target.value })}
-                  />
-                </label>
-
-                <div className="form-row-double">
-                  <label>
-                    New Password
-                    <input
-                      type="password"
-                      required
-                      minLength={4}
-                      placeholder="Minimum 4 characters"
-                      value={changePassForm.newPassword}
-                      onChange={(e) => setChangePassForm({ ...changePassForm, newPassword: e.target.value })}
-                    />
-                  </label>
-
-                  <label>
-                    Confirm New Password
-                    <input
-                      type="password"
-                      required
-                      minLength={4}
-                      placeholder="Re-enter new password"
-                      value={changePassForm.confirmPassword}
-                      onChange={(e) => setChangePassForm({ ...changePassForm, confirmPassword: e.target.value })}
-                    />
-                  </label>
-                </div>
-
-                <button type="submit" className="patient-primary-btn" disabled={loading} style={{ alignSelf: "flex-start", minWidth: "180px", marginTop: "8px" }}>
-                  {loading ? "Updating..." : "Update Password"}
-                </button>
-              </form>
-            </div>
-          </div>
-        )}
-        </>
+            )}
+          </>
         )}
       </main>
 
@@ -3119,7 +3136,7 @@ export default function PatientPortal({ onClose, themeProps }) {
                     if (window.location.hash === "#patient") {
                       history.replaceState(null, "", window.location.pathname);
                     }
-                  } catch (err) {}
+                  } catch (err) { }
                   if (onClose) onClose();
                 }}
               >
@@ -3237,6 +3254,6 @@ export default function PatientPortal({ onClose, themeProps }) {
           </div>
         </div>
       )}
-      </div>
+    </div>
   );
 }

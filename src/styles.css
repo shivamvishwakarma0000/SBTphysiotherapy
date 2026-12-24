@@ -18488,6 +18488,214 @@ body {
   background: #FFFFFF;
 }
 
+/* Header Exercise Button: Label+Icon on Desktop, Compact Symbol-Only on Phone */
+.header-exercise-pill {
+  background: rgba(255, 255, 255, 0.2) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.65) !important;
+  border-radius: 999px !important;
+  padding: 0 13px !important;
+  height: 36px !important;
+  color: #FFFFFF !important;
+  font-weight: 800 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  cursor: pointer;
+}
+
+.drawer-exercise-btn {
+  background: linear-gradient(135deg, #0F2957 0%, #2563EB 100%) !important;
+  color: #FFFFFF !important;
+  border: none !important;
+  border-radius: 12px !important;
+  padding: 12px 16px !important;
+  font-weight: 800 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+}
+
+@media (max-width: 768px) {
+  .header-exercise-pill {
+    width: 38px !important;
+    min-width: 38px !important;
+    height: 36px !important;
+    padding: 0 !important;
+    border-radius: 12px !important;
+  }
+  .header-exercise-pill .ex-btn-text {
+    display: none !important;
+  }
+}
+
+/* Dedicated Separate Full-Screen Exercise Library Portal */
+.exercise-portal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9980;
+  background: #F4F7FC;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+}
+
+[data-theme="dark"] .exercise-portal-overlay {
+  background: #091326;
+}
+
+.exercise-portal-header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: linear-gradient(180deg, #1E3A5F 0%, #2C4F82 100%);
+  border-bottom: 2px solid #3B82F6;
+  padding: calc(env(safe-area-inset-top, 0px) + 10px) 16px 12px 16px;
+  color: #FFFFFF;
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.25);
+}
+
+.ex-portal-header-inner {
+  max-width: 1240px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ex-portal-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.ex-portal-logo {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  padding: 2px;
+  object-fit: contain;
+  border: 2px solid #93C5FD;
+  flex-shrink: 0;
+}
+
+.ex-portal-brand strong {
+  display: block;
+  font-size: 16px;
+  font-weight: 900;
+  color: #FFFFFF;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ex-portal-brand span {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #DBEAFE;
+}
+
+.ex-portal-close-btn {
+  border: 1.5px solid rgba(255, 255, 255, 0.55);
+  background: rgba(255, 255, 255, 0.16);
+  color: #FFFFFF;
+  font-size: 13px;
+  font-weight: 800;
+  padding: 8px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.exercise-portal-body {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 18px 14px 48px 14px;
+}
+
+/* Patient Portal Smart Auto-Matched Condition Banner */
+.patient-ex-match-banner {
+  background: linear-gradient(155deg, #EFF6FF 0%, #FFFFFF 100%);
+  border: 2px solid #2563EB;
+  border-radius: 18px;
+  padding: 14px 16px;
+  margin-bottom: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  box-shadow: 0 8px 20px rgba(30, 58, 138, 0.1);
+}
+
+[data-theme="dark"] .patient-ex-match-banner {
+  background: linear-gradient(155deg, #0F1E3A 0%, #162B52 100%);
+}
+
+.pem-badge {
+  display: inline-block;
+  background: linear-gradient(135deg, #1E3A8A 0%, #2563EB 100%);
+  color: #FFFFFF;
+  font-size: 11px;
+  font-weight: 900;
+  padding: 4px 10px;
+  border-radius: 999px;
+  letter-spacing: 0.5px;
+  margin-bottom: 6px;
+}
+
+.patient-ex-match-banner h3 {
+  margin: 0 0 3px 0;
+  font-size: 18px;
+  font-weight: 900;
+  color: #0F2957;
+}
+
+[data-theme="dark"] .patient-ex-match-banner h3 {
+  color: #FFFFFF;
+}
+
+.patient-ex-match-banner p {
+  margin: 0;
+  font-size: 13px;
+  color: #334155;
+}
+
+[data-theme="dark"] .patient-ex-match-banner p {
+  color: #CBD5E1;
+}
+
+.patient-ex-other-wrap {
+  margin: 20px 0 14px 0;
+  padding: 14px;
+  background: #FFFFFF;
+  border: 1.5px solid #BFDBFE;
+  border-radius: 16px;
+}
+
+[data-theme="dark"] .patient-ex-other-wrap {
+  background: #0F1E3A;
+  border-color: #1E40AF;
+}
+
+.patient-ex-other-title {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #1E3A8A;
+  margin-bottom: 10px;
+}
+
+[data-theme="dark"] .patient-ex-other-title {
+  color: #93C5FD;
+}
+
 
 
 

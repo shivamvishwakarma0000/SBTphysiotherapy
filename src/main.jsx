@@ -9,6 +9,7 @@ import { useTheme } from "./useTheme";
 import ThemeToggle from "./ThemeToggle";
 import AppUpdateNotifier from "./AppUpdateNotifier";
 import ClinicLeafletMap, { CLINIC_SHARE_URL, CLINIC_EXACT_LOCATION } from "./ClinicLeafletMap";
+import { EXERCISE_CATEGORIES } from "./exerciseLibraryData";
 
 const phonePrimary = "9793093316";
 const phoneWhatsApp = "9793093316";
@@ -18,7 +19,6 @@ const navItems = [
   ["Home", "#home"],
   ["Clinical Services", "#treatments"],
   ["Body Map", "#body-map"],
-  ["Exercises", "#exercises"],
   ["Book Free", "#consultation"],
   ["Reviews", "#reviews"],
   ["Contact & Map", "#contact"]
@@ -49,6 +49,8 @@ function SvgIcon({ name, size = 18, className = "" }) {
       return <svg {...p}><polyline points="20 6 9 17 4 12" /></svg>;
     case "card":
       return <svg {...p}><rect width="20" height="14" x="2" y="5" rx="2" /><line x1="2" y1="10" x2="22" y2="10" /></svg>;
+    case "exercise":
+      return <svg {...p}><circle cx="12" cy="4.5" r="2.2" /><path d="M4.5 9.5l5-1.5 2.5 1.5 2.5-1.5 5 1.5" /><path d="M12 9.5v5.5" /><path d="M9 21l3-6 3 6" /></svg>;
     case "phone":
       return <svg {...p}><rect width="14" height="20" x="5" y="2" rx="2" ry="2" /><line x1="12" y1="18" x2="12.01" y2="18" /></svg>;
     default:
@@ -191,7 +193,7 @@ function FacebookIcon() {
   );
 }
 
-function Header({ onOpenDoctorPortal, onOpenPatientPortal, onOpenDownloadApp, themeProps }) {
+function Header({ onOpenDoctorPortal, onOpenPatientPortal, onOpenExercisePortal, onOpenDownloadApp, themeProps }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const isDark = true;
 
@@ -273,12 +275,14 @@ function Header({ onOpenDoctorPortal, onOpenPatientPortal, onOpenDownloadApp, th
             </button>
 
             <button
-              className="header-rect-btn doctor-portal-rect-btn desktop-only-portal-btn"
-              onClick={() => { setMobileMenuOpen(false); onOpenDoctorPortal(); }}
-              title="Doctor Login & Clinic Management"
+              type="button"
+              className="header-rect-btn header-exercise-pill"
+              onClick={() => { setMobileMenuOpen(false); onOpenExercisePortal(); }}
+              title="Open Dedicated Exercise Library Portal (12 Categories • 48 Exercises)"
+              aria-label="Open Exercise Library Portal"
             >
-              <span className="portal-rect-icon"><SvgIcon name="lock" size={15} /></span>
-              <span className="rect-btn-text">Doctor Portal</span>
+              <span className="portal-rect-icon"><SvgIcon name="exercise" size={18} /></span>
+              <span className="ex-btn-text">Exercise</span>
             </button>
             <a
               className="header-cta desktop-only-cta"
@@ -331,6 +335,15 @@ function Header({ onOpenDoctorPortal, onOpenPatientPortal, onOpenDownloadApp, th
               ))}
             </div>
             <div className="mobile-drawer-actions">
+              <button
+                type="button"
+                className="mobile-drawer-btn drawer-exercise-btn"
+                onClick={() => { setMobileMenuOpen(false); onOpenExercisePortal(); }}
+                title="Open Dedicated Exercise Library Portal"
+              >
+                <SvgIcon name="exercise" size={17} />
+                <span>Exercise Library (12 Categories)</span>
+              </button>
               <a
                 href="https://shivamvishwakarma0000.github.io/vindhy-/"
                 target="_blank"
@@ -1641,120 +1654,97 @@ function BodyMap() {
   );
 }
 
-function ExerciseLibrary() {
-  const categories = [
-    {
-      id: "01-neck-cervical",
-      label: "01. Neck & Cervical",
-      overview: "/exercises/01-neck-cervical/overview-2x2.webp",
-      cards: [
-        {
-          src: "/exercises/01-neck-cervical/01-neck-flexion.webp",
-          alt: "01 Neck Flexion physiotherapy exercise chart with start position, movement arrow, instructions, dosage, benefits, and precautions"
-        },
-        {
-          src: "/exercises/01-neck-cervical/02-neck-extension.webp",
-          alt: "02 Neck Extension physiotherapy exercise chart with start position, movement arrow, instructions, dosage, benefits, and precautions"
-        },
-        {
-          src: "/exercises/01-neck-cervical/03-neck-rotation.webp",
-          alt: "03 Neck Rotation physiotherapy exercise chart with start position, movement arrow, instructions, dosage, benefits, and precautions"
-        },
-        {
-          src: "/exercises/01-neck-cervical/04-neck-side-bend.webp",
-          alt: "04 Neck Side Bend physiotherapy exercise chart with start position, movement arrow, instructions, dosage, benefits, and precautions"
-        }
-      ]
-    },
-    {
-      id: "02-shoulder-rotator-cuff",
-      label: "02. Shoulder & Rotator Cuff",
-      overview: "/exercises/02-shoulder-rotator-cuff/overview-2x2.webp",
-      cards: [
-        {
-          src: "/exercises/02-shoulder-rotator-cuff/01-shoulder-pendulum.webp",
-          alt: "01 Shoulder Pendulum physiotherapy exercise chart with start position, movement arrow, instructions, dosage, benefits, and precautions"
-        },
-        {
-          src: "/exercises/02-shoulder-rotator-cuff/02-wall-climbing-exercise.webp",
-          alt: "02 Wall Climbing Exercise physiotherapy chart with start position, movement arrow, instructions, dosage, benefits, and precautions"
-        },
-        {
-          src: "/exercises/02-shoulder-rotator-cuff/03-shoulder-external-rotation.webp",
-          alt: "03 Shoulder External Rotation physiotherapy exercise chart with start position, movement arrow, instructions, dosage, benefits, and precautions"
-        },
-        {
-          src: "/exercises/02-shoulder-rotator-cuff/04-shoulder-flexion-with-band.webp",
-          alt: "04 Shoulder Flexion with Band physiotherapy exercise chart with start position, movement arrow, instructions, dosage, benefits, and precautions"
-        }
-      ]
-    }
-  ];
-
-  const [activeCatId, setActiveCatId] = useState(categories[0].id);
+function ExercisePortal({ onClose }) {
+  const [activeCatId, setActiveCatId] = useState(EXERCISE_CATEGORIES[0].id);
   const [zoomImg, setZoomImg] = useState(null);
-  const activeCategory = categories.find((c) => c.id === activeCatId) || categories[0];
+  const activeCategory = EXERCISE_CATEGORIES.find((c) => c.id === activeCatId) || EXERCISE_CATEGORIES[0];
 
   useEffect(() => {
-    if (!zoomImg) return;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => { document.body.style.overflow = prev; };
-  }, [zoomImg]);
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") {
+        if (zoomImg) setZoomImg(null);
+        else onClose();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [zoomImg, onClose]);
 
   return (
-    <section id="exercises" className="section exercise-library-section">
-      <div className="section-heading center">
-        <p className="eyebrow">VISUAL REHABILITATION GUIDES</p>
-        <h2>Illustrated Physiotherapy Exercise Library</h2>
-      </div>
+    <div
+      className="exercise-portal-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Dedicated Physiotherapy Exercise Library Portal"
+    >
+      <header className="exercise-portal-header">
+        <div className="ex-portal-brand">
+          <img
+            src="/vindhy-logo.png"
+            alt="Vindhy Physiotherapy Logo"
+            className="ex-portal-logo"
+          />
+          <div>
+            <h2>Exercise Library Portal</h2>
+            <p>12 Problem Categories • 48 Illustrated Clinical Charts</p>
+          </div>
+        </div>
+        <button
+          type="button"
+          className="ex-portal-exit-btn"
+          onClick={onClose}
+          aria-label="Exit Exercise Portal"
+        >
+          ✕ Exit Portal
+        </button>
+      </header>
 
-      <div className="ex-lib-controls">
-        <div className="ex-cat-tabs" role="tablist" aria-label="Exercise Categories">
-          {categories.map((cat) => (
+      <div className="ex-portal-body">
+        <div className="ex-lib-controls">
+          <div className="ex-cat-tabs" role="tablist" aria-label="12 Exercise Categories">
+            {EXERCISE_CATEGORIES.map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                role="tab"
+                aria-selected={cat.id === activeCategory.id}
+                className={`ex-cat-tab ${cat.id === activeCategory.id ? "active" : ""}`}
+                onClick={() => setActiveCatId(cat.id)}
+              >
+                {cat.label}
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            className="ex-overview-btn"
+            onClick={() => setZoomImg({ src: activeCategory.overview, alt: `${activeCategory.label} 2x2 exercise overview chart` })}
+          >
+            📋 2×2 Overview Sheet
+          </button>
+        </div>
+
+        <div className="exercise-library-grid">
+          {activeCategory.cards.map((card) => (
             <button
-              key={cat.id}
+              key={card.src}
               type="button"
-              role="tab"
-              aria-selected={cat.id === activeCategory.id}
-              className={`ex-cat-tab ${cat.id === activeCategory.id ? "active" : ""}`}
-              onClick={() => setActiveCatId(cat.id)}
+              className="ex-card-tile"
+              onClick={() => setZoomImg(card)}
+              aria-label={card.alt}
             >
-              {cat.label}
+              <img
+                src={card.src}
+                alt={card.alt}
+                width="1000"
+                height="1200"
+                loading="lazy"
+                decoding="async"
+              />
             </button>
           ))}
         </div>
-
-        <button
-          type="button"
-          className="ex-overview-btn"
-          onClick={() => setZoomImg({ src: activeCategory.overview, alt: `${activeCategory.label} 2x2 exercise overview chart` })}
-        >
-          📋 2×2 Overview Sheet
-        </button>
-      </div>
-
-      <div className="exercise-library-grid">
-        {activeCategory.cards.map((card, idx) => (
-          <button
-            key={card.src}
-            type="button"
-            className="ex-card-tile scroll-reveal-el"
-            data-reveal="bm-0"
-            style={{ "--reveal-delay": `${idx * 65}ms` }}
-            onClick={() => setZoomImg(card)}
-            aria-label={card.alt}
-          >
-            <img
-              src={card.src}
-              alt={card.alt}
-              width="1000"
-              height="1200"
-              loading="lazy"
-              decoding="async"
-            />
-          </button>
-        ))}
       </div>
 
       {zoomImg && (
@@ -1778,7 +1768,7 @@ function ExerciseLibrary() {
           </div>
         </div>
       )}
-    </section>
+    </div>
   );
 }
 
@@ -3306,6 +3296,10 @@ function App() {
     if (saved === "doctor" || saved === "closed") return false;
     return saved === "patient";
   });
+  const [showExercisePortal, setShowExercisePortal] = useState(() => {
+    if (typeof window === "undefined") return false;
+    return window.location.hash === "#exercises";
+  });
   const [showAutoEnquiry, setShowAutoEnquiry] = useState(false);
 
   // Direct #reviews deep link handler: opens directly on Reviews / Feedback section cleanly
@@ -3314,6 +3308,7 @@ function App() {
       if (!isReviewDeepLinkUrl()) return;
       setShowDoctorPortal(false);
       setShowPatientPortal(false);
+      setShowExercisePortal(false);
       setShowAutoEnquiry(false);
       const scrollToReviews = () => {
         const el = document.getElementById("reviews");
@@ -3350,6 +3345,7 @@ function App() {
     } catch (e) { }
     setShowDoctorPortal(true);
     setShowPatientPortal(false);
+    setShowExercisePortal(false);
   };
 
   const closeDoctorPortal = () => {
@@ -3369,6 +3365,7 @@ function App() {
     } catch (e) { }
     setShowPatientPortal(true);
     setShowDoctorPortal(false);
+    setShowExercisePortal(false);
   };
 
   const closePatientPortal = () => {
@@ -3379,6 +3376,24 @@ function App() {
       }
     } catch (e) { }
     setShowPatientPortal(false);
+  };
+
+  const openExercisePortal = () => {
+    try {
+      window.location.hash = "exercises";
+    } catch (e) { }
+    setShowExercisePortal(true);
+    setShowDoctorPortal(false);
+    setShowPatientPortal(false);
+  };
+
+  const closeExercisePortal = () => {
+    try {
+      if (window.location.hash === "#exercises") {
+        history.replaceState(null, "", window.location.pathname);
+      }
+    } catch (e) { }
+    setShowExercisePortal(false);
   };
 
   // Anti-Inspect & Client Security Protections
@@ -3537,7 +3552,7 @@ function App() {
     /android|iphone|ipad|ipod|mobile|tablet/i.test(navigator.userAgent) ||
     window.innerWidth <= 1024
   );
-  const canShowDownloadBtn = isTabletOrPhone && !isAppInstalled && !showDoctorPortal && !showPatientPortal;
+  const canShowDownloadBtn = isTabletOrPhone && !isAppInstalled && !showDoctorPortal && !showPatientPortal && !showExercisePortal;
 
   // Dismiss splash immediately at 0ms when React paints so opening app feels instant
   useEffect(() => {
@@ -3557,7 +3572,7 @@ function App() {
   }, []);
 
   useEffect(() => {
-    const isPortalActive = showDoctorPortal || showPatientPortal;
+    const isPortalActive = showDoctorPortal || showPatientPortal || showExercisePortal;
     if (isPortalActive) {
       document.body.classList.add("portal-active");
       document.documentElement.classList.add("modal-open");
@@ -3575,11 +3590,11 @@ function App() {
       document.body.style.overflow = "";
       document.documentElement.style.overflow = "";
     };
-  }, [showDoctorPortal, showPatientPortal]);
+  }, [showDoctorPortal, showPatientPortal, showExercisePortal]);
 
   // Smooth Zero-Fluctuation Scroll-Reveal Observer: reveals each box smoothly ONCE as you scroll without flickering
   useEffect(() => {
-    if (showDoctorPortal || showPatientPortal || typeof window === "undefined") return;
+    if (showDoctorPortal || showPatientPortal || showExercisePortal || typeof window === "undefined") return;
     const els = Array.from(document.querySelectorAll(".scroll-reveal-el"));
     if (!els.length) return;
 
@@ -3619,7 +3634,7 @@ function App() {
       if (obs) obs.disconnect();
       window.removeEventListener("scroll", revealInViewport);
     };
-  }, [showDoctorPortal, showPatientPortal]);
+  }, [showDoctorPortal, showPatientPortal, showExercisePortal]);
 
   return (
     <div className={`app-root ${themeProps.resolvedTheme}`}>
@@ -3627,6 +3642,7 @@ function App() {
       <Header
         onOpenDoctorPortal={openDoctorPortal}
         onOpenPatientPortal={openPatientPortal}
+        onOpenExercisePortal={openExercisePortal}
         onOpenDownloadApp={() => setShowDownloadModal(true)}
         themeProps={themeProps}
       />
@@ -3635,7 +3651,6 @@ function App() {
         <CareProcess />
         <Treatments />
         <BodyMap />
-        <ExerciseLibrary />
         <ClinicBookingSection />
         <Testimonials />
         <DoctorVisitingCard />
@@ -3649,9 +3664,16 @@ function App() {
       <WhatsAppFloating />
 
       <AutoEnquiryModal
-        isOpen={showAutoEnquiry && !showDoctorPortal && !showPatientPortal}
+        isOpen={showAutoEnquiry && !showDoctorPortal && !showPatientPortal && !showExercisePortal}
         onClose={handleCloseAutoEnquiry}
       />
+
+      {/* Dedicated Exercise Library Portal */}
+      {showExercisePortal && (
+        <ErrorBoundary fallbackMessage="Exercise Library Portal is ready. Tap to reload.">
+          <ExercisePortal onClose={closeExercisePortal} />
+        </ErrorBoundary>
+      )}
 
       {/* Doctor Portal Modal / View */}
       {showDoctorPortal && (

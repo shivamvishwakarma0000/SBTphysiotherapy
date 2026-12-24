@@ -471,15 +471,19 @@ function DoctorVisitingCard() {
     "Sports Injuries"
   ];
 
-  // Generate a vertical (portrait 900x1400) visiting card image with ALL essential info (no extra text needed)
+  // Generate a vertical HD 2x (1800x2800) visiting card image with ALL essential info & crisp WhatsApp sharpness
   const generateCardPngBlob = () =>
     new Promise((resolve) => {
       const W = 900;
       const H = 1400;
+      const SCALE = 2;
       const canvas = document.createElement("canvas");
-      canvas.width = W;
-      canvas.height = H;
+      canvas.width = W * SCALE;
+      canvas.height = H * SCALE;
       const ctx = canvas.getContext("2d");
+      ctx.scale(SCALE, SCALE);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
 
       // Rich Royal Slate-Indigo outer frame
       const bg = ctx.createLinearGradient(0, 0, W, H);
@@ -661,7 +665,7 @@ function DoctorVisitingCard() {
           im.src = src;
         });
 
-      Promise.all([loadImg("/vindhy-symbol.png"), loadImg("/doctor_stetho_card.png")]).then(([emblem, doc]) => {
+      Promise.all([loadImg("/icon-512.png?v=8"), loadImg("/doctor_cutout_hero.png")]).then(([emblem, doc]) => {
         if (emblem) {
           ctx.save();
           ctx.beginPath();
@@ -670,7 +674,7 @@ function DoctorVisitingCard() {
           ctx.clip();
           ctx.fillStyle = "#FFFFFF";
           ctx.fillRect(60, 76, 88, 88);
-          ctx.drawImage(emblem, 64, 80, 80, 80);
+          ctx.drawImage(emblem, 60, 76, 88, 88);
           ctx.restore();
         }
         if (doc) {
@@ -678,11 +682,15 @@ function DoctorVisitingCard() {
           ctx.beginPath();
           ctx.roundRect(68, 232, W - 136, 360, 28);
           ctx.clip();
-          const drawH = 352;
-          const aspect = (doc.naturalWidth || 942) / (doc.naturalHeight || 1670);
+          // Zoom cleanly onto upper portrait (head to mid-arms) for sharp, high-detail framing
+          const natW = doc.naturalWidth || 1086;
+          const natH = doc.naturalHeight || 1448;
+          const srcH = Math.round(natH * 0.74);
+          const drawH = 368;
+          const aspect = natW / srcH;
           const drawW = drawH * aspect;
           const drawX = (W - drawW) / 2;
-          ctx.drawImage(doc, drawX, 240, drawW, drawH);
+          ctx.drawImage(doc, 0, 0, natW, srcH, drawX, 232, drawW, drawH);
           ctx.restore();
 
           // Experience pill docked cleanly at bottom of doctor studio panel
@@ -795,8 +803,8 @@ function DoctorVisitingCard() {
             <div className="did-vertical-body">
               <div className="did-portrait-stage">
                 <img
-                  src="/doctor_stetho_card.png"
-                  alt="Dr. Satyam Vishwakarma with Stethoscope"
+                  src="/doctor_cutout_hero.png"
+                  alt="Dr. Satyam Vishwakarma - Chief Physiotherapist"
                   className="did-portrait-img"
                   loading="eager"
                 />
@@ -1425,8 +1433,8 @@ function Treatments() {
         {treatments.map(([icon, title, , imgSrc, tag], idx) => (
           <article
             className={`treatment-card treatment-card-compact tc-tone-${idx % 4} scroll-reveal-el`}
-            data-reveal={idx % 2 === 0 ? "slide-up" : "zoom-in"}
-            style={{ "--reveal-delay": `${idx * 80}ms` }}
+            data-reveal={idx % 2 === 0 ? "slide-left" : "slide-right"}
+            style={{ "--reveal-delay": `${idx * 90}ms` }}
             key={title}
             onClick={() => handleBookService(title)}
             role="button"

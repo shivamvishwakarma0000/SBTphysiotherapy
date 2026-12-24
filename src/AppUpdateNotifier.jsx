@@ -198,111 +198,154 @@ export default function AppUpdateNotifier() {
       aria-label="App update available"
       style={{
         position: "fixed",
-        top: "calc(10px + env(safe-area-inset-top, 0px))",
+        top: "calc(12px + env(safe-area-inset-top, 0px))",
         left: "50%",
         transform: "translateX(-50%)",
         width: "calc(100% - 24px)",
-        maxWidth: "480px",
+        maxWidth: "460px",
         zIndex: 99999999,
-        background: "linear-gradient(135deg, #091e3a 0%, #0d2e59 100%)",
-        color: "#ffffff",
-        borderRadius: "14px",
-        border: "1.5px solid #38bdf8",
-        boxShadow: "0 10px 30px rgba(0, 0, 0, 0.45), 0 0 16px rgba(56, 189, 248, 0.35)",
-        padding: "12px 14px",
+        background: "linear-gradient(150deg, #0D1F3C 0%, #173460 100%)",
+        color: "#FFFFFF",
+        borderRadius: "20px",
+        border: "1.5px solid rgba(147, 197, 253, 0.45)",
+        boxShadow: "0 18px 42px rgba(7, 16, 36, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.08) inset",
+        padding: "14px 16px",
         boxSizing: "border-box",
-        fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
-        animation: "slideDownFade 0.3s cubic-bezier(0.16, 1, 0.3, 1)"
+        fontFamily: "-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif",
+        animation: "slideDownFade 0.32s cubic-bezier(0.16, 1, 0.3, 1)"
       }}
     >
-      <div style={{ display: "flex", alignItems: "flex-start", gap: "10px" }}>
-        {/* Pulsing Flash Icon */}
-        <div
+      <style>{`
+        @keyframes vindhyCircleSpin {
+          from { transform: rotate(0deg); }
+          to { transform: rotate(360deg); }
+        }
+      `}</style>
+      <div style={{ display: "flex", alignItems: "flex-start", gap: "12px" }}>
+        {/* Clinic Favicon Logo */}
+        <img
+          src="/icon-192.png?v=8"
+          alt="Vindhy Physio Logo"
           style={{
-            width: "36px",
-            height: "36px",
-            borderRadius: "10px",
-            background: "rgba(56, 189, 248, 0.15)",
-            border: "1.5px solid #38bdf8",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            fontSize: "18px",
-            flexShrink: 0
+            width: "44px",
+            height: "44px",
+            borderRadius: "12px",
+            objectFit: "cover",
+            border: "1.5px solid rgba(147, 197, 253, 0.6)",
+            boxShadow: "0 6px 14px rgba(0, 0, 0, 0.3)",
+            flexShrink: 0,
+            background: "#1E3A5F"
           }}
-        >
-          ⚡
-        </div>
+        />
 
-        {/* Info */}
+        {/* Info + Actions */}
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap", marginBottom: "2px" }}>
-            <strong style={{ fontSize: "14px", color: "#ffffff", fontWeight: "800", letterSpacing: "0.2px" }}>
-              Vindhy Physio Update Available!
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", marginBottom: "4px" }}>
+            <strong style={{ fontSize: "14.5px", color: "#FFFFFF", fontWeight: "800", letterSpacing: "-0.1px" }}>
+              App Update Ready
             </strong>
             <span
               style={{
-                background: "#10b981",
-                color: "#ffffff",
+                background: "rgba(16, 185, 129, 0.2)",
+                border: "1px solid rgba(52, 211, 153, 0.55)",
+                color: "#6EE7B7",
                 fontSize: "10px",
                 fontWeight: "800",
-                padding: "1px 6px",
-                borderRadius: "10px",
+                padding: "2px 8px",
+                borderRadius: "999px",
                 textTransform: "uppercase",
-                letterSpacing: "0.5px"
+                letterSpacing: "0.6px",
+                flexShrink: 0
               }}
             >
-              New
+              New Version
             </span>
           </div>
-          <p style={{ margin: "0 0 10px 0", fontSize: "12px", color: "#cbd5e1", lineHeight: 1.4 }}>
-            Latest update &amp; fixes from GitHub are ready. Tap below to update immediately.
+          <p style={{ margin: "0 0 12px 0", fontSize: "12.5px", color: "#CBD5E1", lineHeight: 1.42 }}>
+            Latest improvements &amp; performance upgrades are ready to install.
           </p>
 
-          {/* Buttons */}
-          <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+          {/* Professional Update & Later Buttons */}
+          <div style={{ display: "flex", gap: "9px", alignItems: "center" }}>
             <button
               type="button"
               onClick={handleUpdateNow}
               disabled={isUpdating}
               style={{
                 flex: 1,
-                minHeight: "36px",
-                background: "linear-gradient(135deg, #10b981, #059669)",
-                color: "#ffffff",
-                border: "none",
-                borderRadius: "8px",
-                fontSize: "12.5px",
+                minHeight: "40px",
+                background: isUpdating
+                  ? "linear-gradient(135deg, #047857 0%, #059669 100%)"
+                  : "linear-gradient(135deg, #10B981 0%, #059669 100%)",
+                color: "#FFFFFF",
+                border: "1px solid rgba(167, 243, 208, 0.45)",
+                borderRadius: "11px",
+                fontSize: "13px",
                 fontWeight: "800",
-                cursor: "pointer",
+                cursor: isUpdating ? "wait" : "pointer",
                 display: "inline-flex",
                 alignItems: "center",
                 justifyContent: "center",
-                gap: "6px",
-                boxShadow: "0 2px 8px rgba(16, 185, 129, 0.35)",
-                padding: "6px 12px"
+                gap: "8px",
+                boxShadow: "0 6px 16px rgba(5, 150, 105, 0.35)",
+                padding: "7px 14px",
+                letterSpacing: "0.1px",
+                transition: "transform 160ms ease, filter 160ms ease"
               }}
             >
-              {isUpdating ? "🔄 Updating..." : "🔄 Update Now"}
+              <span
+                style={{
+                  width: "22px",
+                  height: "22px",
+                  borderRadius: "50%",
+                  background: "rgba(255, 255, 255, 0.2)",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  flexShrink: 0,
+                  animation: isUpdating ? "vindhyCircleSpin 0.85s linear infinite" : "none"
+                }}
+              >
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="#FFFFFF"
+                  strokeWidth="2.6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                  <path d="M3 3v5h5" />
+                  <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+                  <path d="M16 16h5v5" />
+                </svg>
+              </span>
+              <span>{isUpdating ? "Updating App..." : "Update Now"}</span>
             </button>
 
             <button
               type="button"
               onClick={handleLater}
+              disabled={isUpdating}
               style={{
-                minHeight: "36px",
-                background: "rgba(255, 255, 255, 0.12)",
-                color: "#e2e8f0",
-                border: "1px solid rgba(255, 255, 255, 0.25)",
-                borderRadius: "8px",
-                fontSize: "12px",
+                minHeight: "40px",
+                background: "rgba(255, 255, 255, 0.08)",
+                color: "#E2E8F0",
+                border: "1px solid rgba(203, 213, 225, 0.26)",
+                borderRadius: "11px",
+                fontSize: "12.5px",
                 fontWeight: "700",
                 cursor: "pointer",
-                padding: "6px 12px"
+                padding: "7px 14px",
+                flexShrink: 0,
+                transition: "background 150ms ease"
               }}
               title="Postpone update for this session"
             >
-              Later ✕
+              Later
             </button>
           </div>
         </div>

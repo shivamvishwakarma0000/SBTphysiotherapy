@@ -16617,13 +16617,12 @@ body {
 }
 
 .treatment-card.treatment-card-compact {
-  padding: 14px !important;
+  padding: 16px !important;
   border-radius: 18px !important;
   display: flex !important;
   flex-direction: column !important;
   gap: 8px !important;
   cursor: pointer !important;
-  transition: transform 150ms ease, box-shadow 150ms ease !important;
 }
 
 .treatment-card.treatment-card-compact.tc-tone-0 {
@@ -16985,13 +16984,20 @@ body {
 
 .hero-overlay-cta {
   position: relative;
-  margin-top: -32px !important;
-  margin-bottom: 10px !important;
+  margin-top: 14px !important;
+  margin-bottom: 14px !important;
+  padding: 12px 14px 12px 26px !important;
+  min-height: 54px !important;
+  font-size: 16.5px !important;
+  font-weight: 900 !important;
   z-index: 5;
-  box-shadow: 0 12px 28px rgba(30, 58, 138, 0.28) !important;
+  box-shadow: 0 14px 32px rgba(30, 58, 138, 0.3) !important;
 }
 
 .hero-pill-arrow-circle {
+  width: 38px !important;
+  height: 38px !important;
+  font-size: 19px !important;
   background: linear-gradient(135deg, #1E3A8A 0%, #2563EB 100%) !important;
 }
 
@@ -17151,6 +17157,40 @@ body {
   mask-image: linear-gradient(to left, rgba(0, 0, 0, 0.95) 25%, rgba(0, 0, 0, 0) 100%) !important;
   -webkit-mask-image: linear-gradient(to left, rgba(0, 0, 0, 0.95) 25%, rgba(0, 0, 0, 0) 100%) !important;
   z-index: 0 !important;
+  animation: watermarkDrift 7s ease-in-out infinite alternate;
+}
+
+.treatment-card-compact .treatment-icon-wrap {
+  animation: iconFloatGentle 3.2s ease-in-out infinite;
+}
+
+.treatment-card-compact::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.55) 50%, transparent 70%);
+  transform: translateX(-110%);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.treatment-card-compact.is-inview::after {
+  animation: treatmentShine 5.5s ease-in-out infinite;
+}
+
+@keyframes iconFloatGentle {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+@keyframes watermarkDrift {
+  0% { transform: scale(1) translateX(0); }
+  100% { transform: scale(1.07) translateX(-4px); }
+}
+
+@keyframes treatmentShine {
+  0%, 65% { transform: translateX(-110%); }
+  100% { transform: translateX(120%); }
 }
 
 .tc-compact-content {
@@ -17436,11 +17476,13 @@ body {
 }
 
 .did-portrait-img {
-  height: 100%;
+  height: 108%;
   width: auto;
   max-width: 100%;
   object-fit: contain;
   object-position: top center;
+  transform: scale(1.16);
+  transform-origin: top center;
   filter: drop-shadow(0 8px 18px rgba(15, 23, 42, 0.18));
   display: block;
 }

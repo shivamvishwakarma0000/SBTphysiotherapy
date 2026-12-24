@@ -50,7 +50,7 @@ function SvgIcon({ name, size = 18, className = "" }) {
     case "card":
       return <svg {...p}><rect width="20" height="14" x="2" y="5" rx="2" /><line x1="2" y1="10" x2="22" y2="10" /></svg>;
     case "exercise":
-      return <svg {...p}><circle cx="12" cy="4.5" r="2.2" /><path d="M4.5 9.5l5-1.5 2.5 1.5 2.5-1.5 5 1.5" /><path d="M12 9.5v5.5" /><path d="M9 21l3-6 3 6" /></svg>;
+      return <svg {...p} strokeWidth="2.2"><path d="M6 7v10" /><path d="M18 7v10" /><path d="M3 9v6" /><path d="M21 9v6" /><path d="M6 12h12" /></svg>;
     case "phone":
       return <svg {...p}><rect width="14" height="20" x="5" y="2" rx="2" ry="2" /><line x1="12" y1="18" x2="12.01" y2="18" /></svg>;
     default:
@@ -1655,9 +1655,9 @@ function BodyMap() {
 }
 
 function ExercisePortal({ onClose }) {
-  const [activeCatId, setActiveCatId] = useState(EXERCISE_CATEGORIES[0].id);
+  const [selectedCatId, setSelectedCatId] = useState("all");
+  const [searchQuery, setSearchQuery] = useState("");
   const [zoomImg, setZoomImg] = useState(null);
-  const activeCategory = EXERCISE_CATEGORIES.find((c) => c.id === activeCatId) || EXERCISE_CATEGORIES[0];
 
   useEffect(() => {
     const onKeyDown = (e) => {
@@ -1670,6 +1670,24 @@ function ExercisePortal({ onClose }) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [zoomImg, onClose]);
 
+  const visibleCards = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const cats = selectedCatId === "all"
+      ? EXERCISE_CATEGORIES
+      : EXERCISE_CATEGORIES.filter((c) => c.id === selectedCatId);
+
+    const out = [];
+    for (const cat of cats) {
+      const catMatchesQuery = q && (cat.label.toLowerCase().includes(q) || cat.keywords.some((k) => k.includes(q) || q.includes(k)));
+      for (const card of cat.cards) {
+        if (!q || catMatchesQuery || card.title.toLowerCase().includes(q) || card.focus.toLowerCase().includes(q)) {
+          out.push({ ...card, categoryLabel: cat.shortTitle, categoryNum: cat.num });
+        }
+      }
+    }
+    return out;
+  }, [selectedCatId, searchQuery]);
+
   return (
     <div
       className="exercise-portal-overlay"
@@ -1678,73 +1696,111 @@ function ExercisePortal({ onClose }) {
       aria-label="Dedicated Physiotherapy Exercise Library Portal"
     >
       <header className="exercise-portal-header">
-        <div className="ex-portal-brand">
-          <img
-            src="/vindhy-logo.png"
-            alt="Vindhy Physiotherapy Logo"
-            className="ex-portal-logo"
-          />
-          <div>
-            <h2>Exercise Library Portal</h2>
-            <p>12 Problem Categories • 48 Illustrated Clinical Charts</p>
+        <div className="ex-portal-header-inner">
+          <div className="ex-portal-brand">
+            <img
+              src="/vindhy-circle-logo.png"
+              alt="Vindhy Physiotherapy Logo"
+              className="ex-portal-logo"
+            />
+            <div>
+              <h2>Exercise Portal</h2>
+              <p>Vindhy Physiotherapy • Guided Recovery Charts</p>
+            </div>
           </div>
-        </div>
-        <button
-          type="button"
-          className="ex-portal-exit-btn"
-          onClick={onClose}
-          aria-label="Exit Exercise Portal"
-        >
-          ✕ Exit Portal
-        </button>
-      </header>
-
-      <div className="ex-portal-body">
-        <div className="ex-lib-controls">
-          <div className="ex-cat-tabs" role="tablist" aria-label="12 Exercise Categories">
-            {EXERCISE_CATEGORIES.map((cat) => (
-              <button
-                key={cat.id}
-                type="button"
-                role="tab"
-                aria-selected={cat.id === activeCategory.id}
-                className={`ex-cat-tab ${cat.id === activeCategory.id ? "active" : ""}`}
-                onClick={() => setActiveCatId(cat.id)}
-              >
-                {cat.label}
-              </button>
-            ))}
-          </div>
-
           <button
             type="button"
-            className="ex-overview-btn"
-            onClick={() => setZoomImg({ src: activeCategory.overview, alt: `${activeCategory.label} 2x2 exercise overview chart` })}
+            className="ex-portal-exit-btn"
+            onClick={onClose}
+            aria-label="Exit Exercise Portal"
           >
-            📋 2×2 Overview Sheet
+            ✕ Exit
           </button>
         </div>
+      </header>
 
-        <div className="exercise-library-grid">
-          {activeCategory.cards.map((card) => (
-            <button
-              key={card.src}
-              type="button"
-              className="ex-card-tile"
-              onClick={() => setZoomImg(card)}
-              aria-label={card.alt}
+      <div className="exercise-portal-body">
+        <div className="ex-filter-bar">
+          <div className="ex-select-wrap">
+            <label htmlFor="ex-cat-select" className="sr-only">Filter by Body Problem</label>
+            <select
+              id="ex-cat-select"
+              className="ex-cat-select"
+              value={selectedCatId}
+              onChange={(e) => setSelectedCatId(e.target.value)}
             >
-              <img
-                src={card.src}
-                alt={card.alt}
-                width="1000"
-                height="1200"
-                loading="lazy"
-                decoding="async"
-              />
-            </button>
-          ))}
+              <option value="all">All Body Problems (48 Exercises)</option>
+              {EXERCISE_CATEGORIES.map((cat) => (
+                <option key={cat.id} value={cat.id}>
+                  {cat.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="ex-search-wrap">
+            <input
+              type="search"
+              className="ex-search-input"
+              placeholder="Search neck, shoulder, sciatica, knee..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              aria-label="Search exercises"
+            />
+            <span className="ex-count-pill">{visibleCards.length} {visibleCards.length === 1 ? "Exercise" : "Exercises"}</span>
+          </div>
         </div>
+
+        {visibleCards.length === 0 ? (
+          <div className="ex-no-match-box">
+            <img src="/vindhy-circle-logo.png" alt="Vindhy Logo" className="ex-empty-circle-logo" />
+            <h3>No Exercise Found</h3>
+            <p>No exercise matched "{searchQuery}". Clear search or select another problem from the dropdown above.</p>
+            <button type="button" className="ex-reset-filter-btn" onClick={() => { setSelectedCatId("all"); setSearchQuery(""); }}>
+              Show All Exercises
+            </button>
+          </div>
+        ) : (
+          <div className="exercise-library-grid">
+            {visibleCards.map((card) => (
+              <div
+                key={card.src}
+                className="ex-card-tile"
+                onClick={() => setZoomImg(card)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setZoomImg(card); } }}
+                aria-label={`${card.title} exercise chart`}
+              >
+                <div className="ex-card-thumb">
+                  <img
+                    src={card.thumbSrc || card.src}
+                    alt={card.alt}
+                    width="680"
+                    height="384"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                </div>
+                <div className="ex-card-meta">
+                  <h3>{card.title}</h3>
+                  <div className="ex-card-tags">
+                    <span className={`ex-tag ex-tag-focus focus-${card.focus.toLowerCase()}`}>{card.focus}</span>
+                    <span className={`ex-tag ex-tag-level level-${card.level.toLowerCase()}`}>{card.level}</span>
+                  </div>
+                  <p className="ex-card-dosage">{card.dosage}</p>
+                  <button
+                    type="button"
+                    className="ex-start-btn"
+                    onClick={(e) => { e.stopPropagation(); setZoomImg(card); }}
+                  >
+                    Start
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {zoomImg && (

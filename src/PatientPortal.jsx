@@ -6,7 +6,7 @@ import { PatientAvatar } from "./PatientAvatar";
 import ErrorBoundary from "./ErrorBoundary";
 import PatientVisitCalendar from "./PatientVisitCalendar";
 import ClinicLeafletMap, { CLINIC_SHARE_URL, CLINIC_EXACT_LOCATION } from "./ClinicLeafletMap";
-import { EXERCISE_CATEGORIES, matchExerciseCategoryForCondition } from "./exerciseLibraryData";
+import { matchPatientExercises } from "./exerciseLibraryData";
 
 export default function PatientPortal({ onClose, themeProps }) {
   const handleToggleTheme = () => {
@@ -140,7 +140,6 @@ export default function PatientPortal({ onClose, themeProps }) {
   const [showMoreSheet, setShowMoreSheet] = useState(false);
   const [showContactModal, setShowContactModal] = useState(false);
   const [zoomExerciseImg, setZoomExerciseImg] = useState(null);
-  const [selectedExCatId, setSelectedExCatId] = useState("");
 
   // Expanded Visit IDs accordion state
   const [expandedVisitIds, setExpandedVisitIds] = useState({});
@@ -2553,165 +2552,193 @@ export default function PatientPortal({ onClose, themeProps }) {
               </div>
             )}
 
-        {/* ================================================================= */}
-        {/* TAB 6: MY EXERCISES (AUTO-MATCHED TO ENROLLED PROBLEM) */}
-        {/* ================================================================= */}
-        {activeTab === "exercises" && (() => {
-          const patientProblemText = [
-            patientProfile?.lastDiagnosis,
-            patientProfile?.firstVisitReason,
-            latestVisit?.diagnosis,
-            latestVisit?.reason,
-            latestVisit?.complaint,
-            recordsData?.visits?.[0]?.diagnosis,
-            recordsData?.stats?.activeCondition !== "Under Evaluation" ? recordsData?.stats?.activeCondition : ""
-          ].filter(Boolean).join(" • ");
-          const matchedCat = matchExerciseCategoryForCondition(patientProblemText);
-          const displayedCat = EXERCISE_CATEGORIES.find((c) => c.id === selectedExCatId) || matchedCat;
-          const isShowingMatched = displayedCat.id === matchedCat.id;
+            {/* ================================================================= */}
+            {/* TAB 6: MY EXERCISES (EXACT & SIMILAR PROBLEM MATCH ONLY) */}
+            {/* ================================================================= */}
+            {activeTab === "exercises" && (() => {
+              const patientProblemText = [
+                patientProfile?.lastDiagnosis,
+                patientProfile?.firstVisitReason,
+                latestVisit?.diagnosis,
+                latestVisit?.reason,
+                latestVisit?.complaint,
+                recordsData?.visits?.[0]?.diagnosis,
+                recordsData?.stats?.activeCondition !== "Under Evaluation" ? recordsData?.stats?.activeCondition : ""
+              ].filter(Boolean).join(" • ");
 
-          return (
-            <div className="tab-pane exercises-pane">
-              <div className="section-title-box">
-                <h2 style={{ color: "#ffffff", fontWeight: "800", fontSize: "20px", margin: 0, textShadow: "0 2px 8px rgba(0,0,0,0.5)" }}>My Rehabilitation Exercises</h2>
-              </div>
+              const matchResult = matchPatientExercises(patientProblemText);
+              const primaryCat = matchResult?.primaryCat || null;
+              const similarCat = matchResult?.similarCat || null;
 
-              <div className="patient-ex-match-banner">
-                <div className="pem-left">
-                  <span className="pem-badge">
-                    {isShowingMatched ? "🎯 AUTOMATICALLY MATCHED TO YOUR PROBLEM" : "📖 VIEWING EXERCISE CATEGORY"}
-                  </span>
-                  <h3>{displayedCat.label}</h3>
-                  {patientProblemText && (
-                    <p>Enrolled Problem / Diagnosis: <strong>{patientProblemText}</strong></p>
-                  )}
-                </div>
-                <button
-                  type="button"
-                  className="ex-overview-btn"
-                  onClick={() => setZoomExerciseImg({ src: displayedCat.overview, alt: `${displayedCat.label} 2x2 exercise overview chart` })}
+              const renderCardTile = (card) => (
+                <div
+                  key={card.src}
+                  className="ex-card-tile"
+                  onClick={() => setZoomExerciseImg(card)}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setZoomExerciseImg(card); } }}
+                  aria-label={`${card.title} exercise chart`}
                 >
-                  📋 2×2 Overview Sheet
-                </button>
-              </div>
-
-              <div className="exercise-library-grid">
-                {displayedCat.cards.map((card) => (
-                  <button
-                    key={card.src}
-                    type="button"
-                    className="ex-card-tile"
-                    onClick={() => setZoomExerciseImg(card)}
-                    aria-label={card.alt}
-                  >
+                  <div className="ex-card-thumb">
                     <img
-                      src={card.src}
+                      src={card.thumbSrc || card.src}
                       alt={card.alt}
-                      width="1000"
-                      height="1200"
+                      width="680"
+                      height="384"
                       loading="lazy"
                       decoding="async"
                     />
-                  </button>
-                ))}
-              </div>
-
-              <div className="patient-ex-other-wrap">
-                <span className="patient-ex-other-title">Switch / Browse Other Body Regions (12 Categories):</span>
-                <div className="ex-cat-tabs">
-                  {EXERCISE_CATEGORIES.map((cat) => (
-                    <button
-                      key={cat.id}
-                      type="button"
-                      className={`ex-cat-tab ${cat.id === displayedCat.id ? "active" : ""}`}
-                      onClick={() => setSelectedExCatId(cat.id)}
-                    >
-                      {cat.id === matchedCat.id ? `⭐ ${cat.label}` : cat.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="exercise-notice-box">
-                <strong>⚠️ Important Exercise Safety Notice:</strong>
-                <p>
-                  Perform only the exercises specifically advised for your condition by Dr. Satyam Vishwakarma during your clinic assessment. If you experience pain, dizziness, or numbness, stop immediately and contact the clinic.
-                </p>
-              </div>
-
-              {zoomExerciseImg && (
-                <div
-                  className="ex-zoom-overlay"
-                  role="dialog"
-                  aria-modal="true"
-                  aria-label="Exercise guide full view"
-                  onClick={() => setZoomExerciseImg(null)}
-                >
-                  <div className="ex-zoom-dialog" onClick={(e) => e.stopPropagation()}>
+                  </div>
+                  <div className="ex-card-meta">
+                    <h3>{card.title}</h3>
+                    <div className="ex-card-tags">
+                      <span className={`ex-tag ex-tag-focus focus-${card.focus.toLowerCase()}`}>{card.focus}</span>
+                      <span className={`ex-tag ex-tag-level level-${card.level.toLowerCase()}`}>{card.level}</span>
+                    </div>
+                    <p className="ex-card-dosage">{card.dosage}</p>
                     <button
                       type="button"
-                      className="ex-zoom-close"
-                      onClick={() => setZoomExerciseImg(null)}
+                      className="ex-start-btn"
+                      onClick={(e) => { e.stopPropagation(); setZoomExerciseImg(card); }}
                     >
-                      ✕ Close
+                      Start
                     </button>
-                    <img src={zoomExerciseImg.src} alt={zoomExerciseImg.alt} loading="lazy" />
                   </div>
                 </div>
-              )}
-            </div>
-          );
-        })()}
+              );
 
-        {/* ================================================================= */}
-        {/* TAB 7: PROFILE & PASSWORD SETTINGS */}
-        {/* ================================================================= */}
-        {activeTab === "security" && (
-          <div className="tab-pane security-pane">
-            <div className="section-title-box" style={{ marginBottom: "16px" }}>
-              <h2 style={{ color: "#ffffff", fontSize: "20px", fontWeight: "800", margin: 0, textShadow: "0 2px 8px rgba(0,0,0,0.5)" }}>My Profile &amp; Password Settings</h2>
-            </div>
+              return (
+                <div className="tab-pane exercises-pane">
+                  <div className="section-title-box">
+                    <h2 style={{ color: "#ffffff", fontWeight: "800", fontSize: "20px", margin: 0, textShadow: "0 2px 8px rgba(0,0,0,0.5)" }}>My Rehabilitation Exercises</h2>
+                  </div>
 
-            {/* 1. MASTER TOP HEADER BOX */}
-            <div className="profile-master-header-box" style={{
-              background: "linear-gradient(135deg, #071927, #0B2A3D)",
-              borderRadius: "16px",
-              padding: "20px",
-              color: "#ffffff",
-              marginBottom: "16px",
-              boxShadow: "0 6px 20px rgba(7, 25, 39, 0.25)",
-              border: "1px solid rgba(255, 255, 255, 0.1)",
-              display: "flex",
-              alignItems: "center",
-              gap: "18px",
-              flexWrap: "wrap"
-            }}>
-              <PatientAvatar patient={patientProfile} size={76} />
-              <div style={{ flex: "1 1 220px", minWidth: 0 }}>
-                <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", marginBottom: "6px" }}>
-                  <span style={{
-                    background: "rgba(16, 185, 129, 0.2)",
-                    color: "#34d399",
-                    border: "1px solid #059669",
-                    fontWeight: "800",
-                    fontSize: "12.5px",
-                    padding: "3px 10px",
-                    borderRadius: "6px"
-                  }}>
-                    {patientProfile?.patientId || "VPR-2026-1001"}
-                  </span>
-                  <span style={{
-                    fontSize: "12px",
-                    background: isPatientCompleted ? "rgba(16, 185, 129, 0.25)" : "rgba(56, 189, 248, 0.15)",
-                    color: isPatientCompleted ? "#34d399" : "#38bdf8",
-                    padding: "3px 10px",
-                    borderRadius: "6px",
-                    fontWeight: "800",
-                    border: isPatientCompleted ? "1px solid #059669" : "none"
-                  }}>
-                    {isPatientCompleted ? "✅ Completed & Recovered (Discharged)" : (patientProfile?.status || "Active")}
-                  </span>
+                  {!primaryCat ? (
+                    <div className="ex-no-match-box">
+                      <img src="/vindhy-circle-logo.png" alt="Vindhy Physiotherapy Logo" className="ex-empty-circle-logo" />
+                      <h3>No Exercise Found</h3>
+                      <p>
+                        {patientProblemText
+                          ? `No matching exercise program found for "${patientProblemText}". Consult Dr. Satyam Vishwakarma for personalized exercises.`
+                          : "No clinical problem or diagnosis is recorded yet. Consult Dr. Satyam Vishwakarma to unlock your matched recovery plan."}
+                      </p>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="patient-ex-match-banner">
+                        <div className="pem-left-brand">
+                          <img src="/vindhy-circle-logo.png" alt="Vindhy Circle Logo" className="ex-portal-logo" />
+                          <div className="pem-left">
+                            <span className="pem-badge">
+                              {matchResult.matchType === "exact" ? "🎯 EXACT MATCH FOR YOUR PROBLEM" : "✨ SIMILAR RECOVERY EXERCISES"}
+                            </span>
+                            <h3>{primaryCat.label}</h3>
+                            {patientProblemText && (
+                              <p>Problem / Diagnosis: <strong>{patientProblemText}</strong></p>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="exercise-library-grid">
+                        {primaryCat.cards.map(renderCardTile)}
+                      </div>
+
+                      {similarCat && (
+                        <div className="ex-similar-section">
+                          <div className="ex-similar-head">
+                            <span className="ex-similar-pill">SIMILAR SUPPORTING CARE</span>
+                            <h4>{similarCat.label}</h4>
+                          </div>
+                          <div className="exercise-library-grid">
+                            {similarCat.cards.map(renderCardTile)}
+                          </div>
+                        </div>
+                      )}
+                    </>
+                  )}
+
+                  <div className="exercise-notice-box">
+                    <strong>⚠️ Important Exercise Safety Notice:</strong>
+                    <p>
+                      Perform only the exercises specifically advised for your condition by Dr. Satyam Vishwakarma during your clinic assessment. If you experience pain, dizziness, or numbness, stop immediately and contact the clinic.
+                    </p>
+                  </div>
+
+                  {zoomExerciseImg && (
+                    <div
+                      className="ex-zoom-overlay"
+                      role="dialog"
+                      aria-modal="true"
+                      aria-label="Exercise guide full view"
+                      onClick={() => setZoomExerciseImg(null)}
+                    >
+                      <div className="ex-zoom-dialog" onClick={(e) => e.stopPropagation()}>
+                        <button
+                          type="button"
+                          className="ex-zoom-close"
+                          onClick={() => setZoomExerciseImg(null)}
+                        >
+                          ✕ Close
+                        </button>
+                        <img src={zoomExerciseImg.src} alt={zoomExerciseImg.alt} loading="lazy" />
+                      </div>
+                    </div>
+                  )}
                 </div>
+              );
+            })()}
+
+            {/* ================================================================= */}
+            {/* TAB 7: PROFILE & PASSWORD SETTINGS */}
+            {/* ================================================================= */}
+            {activeTab === "security" && (
+              <div className="tab-pane security-pane">
+                <div className="section-title-box" style={{ marginBottom: "16px" }}>
+                  <h2 style={{ color: "#ffffff", fontSize: "20px", fontWeight: "800", margin: 0, textShadow: "0 2px 8px rgba(0,0,0,0.5)" }}>My Profile &amp; Password Settings</h2>
+                </div>
+
+                {/* 1. MASTER TOP HEADER BOX */}
+                <div className="profile-master-header-box" style={{
+                  background: "linear-gradient(135deg, #071927, #0B2A3D)",
+                  borderRadius: "16px",
+                  padding: "20px",
+                  color: "#ffffff",
+                  marginBottom: "16px",
+                  boxShadow: "0 6px 20px rgba(7, 25, 39, 0.25)",
+                  border: "1px solid rgba(255, 255, 255, 0.1)",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "18px",
+                  flexWrap: "wrap"
+                }}>
+                  <PatientAvatar patient={patientProfile} size={76} />
+                  <div style={{ flex: "1 1 220px", minWidth: 0 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", marginBottom: "6px" }}>
+                      <span style={{
+                        background: "rgba(16, 185, 129, 0.2)",
+                        color: "#34d399",
+                        border: "1px solid #059669",
+                        fontWeight: "800",
+                        fontSize: "12.5px",
+                        padding: "3px 10px",
+                        borderRadius: "6px"
+                      }}>
+                        {patientProfile?.patientId || "VPR-2026-1001"}
+                      </span>
+                      <span style={{
+                        fontSize: "12px",
+                        background: isPatientCompleted ? "rgba(16, 185, 129, 0.25)" : "rgba(56, 189, 248, 0.15)",
+                        color: isPatientCompleted ? "#34d399" : "#38bdf8",
+                        padding: "3px 10px",
+                        borderRadius: "6px",
+                        fontWeight: "800",
+                        border: isPatientCompleted ? "1px solid #059669" : "none"
+                      }}>
+                        {isPatientCompleted ? "✅ Completed & Recovered (Discharged)" : (patientProfile?.status || "Active")}
+                      </span>
+                    </div>
 
                     <div
                       className="patient-profile-name-text"
@@ -2741,14 +2768,13 @@ export default function PatientPortal({ onClose, themeProps }) {
                   </div>
                 </div>
 
-                {/* 2. DEMOGRAPHICS DETAILS BOXES (Reordered: Chief Concern 1st, Address 2nd, Alternate Mobile 3rd, Reg Date 4th) */}
+                {/* 2. DEMOGRAPHICS DETAILS BOXES */}
                 <div style={{
                   display: "grid",
                   gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))",
                   gap: "12px",
                   marginBottom: "16px"
                 }}>
-                  {/* 1st Place: Chief Concern / Problem */}
                   <div className="profile-detail-card" style={{ background: "var(--bg-card, #ffffff)", border: "1.5px solid #94a3b8", borderRadius: "12px", padding: "14px 16px", boxShadow: "0 2px 8px rgba(0,0,0,0.03)" }}>
                     <div style={{ fontSize: "11px", fontWeight: "700", color: "#64748b", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: "4px" }}>
                       🩺 Chief Concern / Problem
@@ -2758,7 +2784,6 @@ export default function PatientPortal({ onClose, themeProps }) {
                     </div>
                   </div>
 
-                  {/* 2nd Place: Clinic / Home Address */}
                   <div className="profile-detail-card" style={{ background: "var(--bg-card, #ffffff)", border: "1.5px solid #94a3b8", borderRadius: "12px", padding: "14px 16px", boxShadow: "0 2px 8px rgba(0,0,0,0.03)" }}>
                     <div style={{ fontSize: "11px", fontWeight: "700", color: "#64748b", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: "4px" }}>
                       📍 Clinic / Home Address
@@ -2790,7 +2815,6 @@ export default function PatientPortal({ onClose, themeProps }) {
                     </div>
                   </div>
 
-                  {/* 3rd Place: Alternate Mobile */}
                   <div className="profile-detail-card" style={{ background: "var(--bg-card, #ffffff)", border: "1.5px solid #94a3b8", borderRadius: "12px", padding: "14px 16px", boxShadow: "0 2px 8px rgba(0,0,0,0.03)" }}>
                     <div style={{ fontSize: "11px", fontWeight: "700", color: "#64748b", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: "4px" }}>
                       📱 Alternate Mobile
@@ -2800,7 +2824,6 @@ export default function PatientPortal({ onClose, themeProps }) {
                     </div>
                   </div>
 
-                  {/* 4th Place: Registration Date */}
                   <div className="profile-detail-card" style={{ background: "var(--bg-card, #ffffff)", border: "1.5px solid #94a3b8", borderRadius: "12px", padding: "14px 16px", boxShadow: "0 2px 8px rgba(0,0,0,0.03)" }}>
                     <div style={{ fontSize: "11px", fontWeight: "700", color: "#64748b", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: "4px" }}>
                       📅 Registration Date
@@ -2907,353 +2930,361 @@ export default function PatientPortal({ onClose, themeProps }) {
       </main>
 
       {/* Digital Receipt Preview Modal */}
-      {previewReceipt && (
-        <div className="patient-submodal-overlay" onClick={() => setPreviewReceipt(null)}>
-          <div className="receipt-preview-dialog" onClick={(e) => e.stopPropagation()}>
-            <div className="preview-dialog-head">
-              <h3>Official Clinic Receipt Slip</h3>
-              <button className="submodal-close" onClick={() => setPreviewReceipt(null)}>✕</button>
-            </div>
+      {
+        previewReceipt && (
+          <div className="patient-submodal-overlay" onClick={() => setPreviewReceipt(null)}>
+            <div className="receipt-preview-dialog" onClick={(e) => e.stopPropagation()}>
+              <div className="preview-dialog-head">
+                <h3>Official Clinic Receipt Slip</h3>
+                <button className="submodal-close" onClick={() => setPreviewReceipt(null)}>✕</button>
+              </div>
 
-            <div className="digital-slip-sheet">
-              <div className="slip-top-bar">
-                <div>
-                  <h4>VINDHY PHYSIOTHERAPY &amp; REHAB CENTER</h4>
-                  <p>Atal Chauraha (Amravati), Vindhyachal, Mirzapur (U.P.)</p>
-                  <p>Phone: +91 9793093316 | WhatsApp: +91 9793093316</p>
+              <div className="digital-slip-sheet">
+                <div className="slip-top-bar">
+                  <div>
+                    <h4>VINDHY PHYSIOTHERAPY &amp; REHAB CENTER</h4>
+                    <p>Atal Chauraha (Amravati), Vindhyachal, Mirzapur (U.P.)</p>
+                    <p>Phone: +91 9793093316 | WhatsApp: +91 9793093316</p>
+                  </div>
+                  <div className="slip-doctor-right">
+                    <strong>DR. SATYAM VISHWAKARMA</strong>
+                    <p>Consultant Physiotherapist (D.P.T., B.P.T.)</p>
+                    <small style={{ color: "#0284c7", fontWeight: "700" }}>Reg. No: PHY/11123</small>
+                  </div>
                 </div>
-                <div className="slip-doctor-right">
-                  <strong>DR. SATYAM VISHWAKARMA</strong>
-                  <p>Consultant Physiotherapist (D.P.T., B.P.T.)</p>
-                  <small style={{ color: "#0284c7", fontWeight: "700" }}>Reg. No: PHY/11123</small>
+
+                <div className="slip-meta-grid">
+                  <div>
+                    <span className="lbl">Patient Name:</span>
+                    <strong>{previewReceipt.patient?.name}</strong>
+                  </div>
+                  <div>
+                    <span className="lbl">Patient ID:</span>
+                    <strong>{previewReceipt.patient?.patientId}</strong>
+                  </div>
+                  <div>
+                    <span className="lbl">Receipt No:</span>
+                    <strong>{previewReceipt.receiptNumber}</strong>
+                  </div>
+                  <div>
+                    <span className="lbl">Date:</span>
+                    <strong>{cleanDateOnly(previewReceipt.receiptDate)}</strong>
+                  </div>
+                </div>
+
+                <div className="slip-treatment-details">
+                  <p><strong>Clinical Reason:</strong> {previewReceipt.visit?.reason || "Physiotherapy & Rehabilitation"}</p>
+                  <p><strong>Diagnosis:</strong> {previewReceipt.visit?.diagnosis || "Under Evaluation"}</p>
+                  <p><strong>Complaint:</strong> {previewReceipt.visit?.complaint || "None logged"}</p>
+                  <p><strong>Treatment Done:</strong> {previewReceipt.visit?.treatmentNotes || "Physical assessment & therapy"}</p>
+                  <p><strong>Next Follow-Up:</strong> {previewReceipt.visit?.followUpDate ? cleanDateOnly(previewReceipt.visit.followUpDate) : "As advised / SOS"}</p>
+                </div>
+
+                <div className="slip-fee-box">
+                  <span>Session Fee & Settlement:</span>
+                  {(() => {
+                    const amt = cleanFeeAmount(previewReceipt.fee, "500");
+                    const isPrepaid = amt === "0" || String(previewReceipt.fee || "").toLowerCase().includes("pkg") || String(previewReceipt.fee || "").toLowerCase().includes("package");
+                    return (
+                      <strong style={{ color: isPrepaid ? "#0284c7" : "#059669" }}>
+                        {isPrepaid ? "₹0 (Prepaid in Active Package)" : `₹${amt} (${previewReceipt.paymentMode || "Paid via Cash / UPI"})`}
+                      </strong>
+                    );
+                  })()}
+                </div>
+
+                <div className="slip-footer">
+                  <small>Thank you for choosing Vindhy Physiotherapy &amp; Rehab Center</small>
+                  <div className="slip-doc-sign" style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+                    <img src="/signature.png" alt="Doctor Signature" style={{ height: "32px", width: "auto", objectFit: "contain", marginBottom: "2px" }} />
+                    <div className="sign-line" style={{ width: "140px" }}></div>
+                    <strong>Authorized Signatory</strong>
+                    <span>Dr. Satyam Vishwakarma (D.P.T., B.P.T.)</span>
+                    <span style={{ fontSize: "10.5px", color: "#0284c7", fontWeight: "700" }}>Reg. No: PHY/11123</span>
+                  </div>
                 </div>
               </div>
 
-              <div className="slip-meta-grid">
-                <div>
-                  <span className="lbl">Patient Name:</span>
-                  <strong>{previewReceipt.patient?.name}</strong>
-                </div>
-                <div>
-                  <span className="lbl">Patient ID:</span>
-                  <strong>{previewReceipt.patient?.patientId}</strong>
-                </div>
-                <div>
-                  <span className="lbl">Receipt No:</span>
-                  <strong>{previewReceipt.receiptNumber}</strong>
-                </div>
-                <div>
-                  <span className="lbl">Date:</span>
-                  <strong>{cleanDateOnly(previewReceipt.receiptDate)}</strong>
-                </div>
+              <div className="preview-dialog-actions" style={{ display: "flex", gap: "10px", width: "100%", marginTop: "16px" }}>
+                <button
+                  className="patient-primary-btn"
+                  style={{
+                    flex: 1,
+                    minHeight: "44px",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: "6px",
+                    padding: "10px 16px",
+                    fontSize: "13.5px",
+                    fontWeight: "700",
+                    borderRadius: "8px",
+                    background: "linear-gradient(135deg, #059669, #10b981)",
+                    color: "#ffffff",
+                    border: "none",
+                    cursor: "pointer",
+                    boxShadow: "0 2px 6px rgba(16, 185, 129, 0.25)"
+                  }}
+                  onClick={() => downloadReceiptPDF(previewReceipt)}
+                >
+                  📥 Download Official PDF File
+                </button>
+                <button
+                  className="patient-secondary-btn"
+                  style={{
+                    flex: 1,
+                    minHeight: "44px",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: "6px",
+                    padding: "10px 16px",
+                    fontSize: "13.5px",
+                    fontWeight: "700",
+                    borderRadius: "8px",
+                    background: "linear-gradient(135deg, #0284c7, #0369a1)",
+                    color: "#ffffff",
+                    border: "none",
+                    cursor: "pointer",
+                    boxShadow: "0 2px 6px rgba(2, 132, 199, 0.25)"
+                  }}
+                  onClick={() => setPreviewReceipt(null)}
+                >
+                  ✕ Close Preview
+                </button>
               </div>
-
-              <div className="slip-treatment-details">
-                <p><strong>Clinical Reason:</strong> {previewReceipt.visit?.reason || "Physiotherapy & Rehabilitation"}</p>
-                <p><strong>Diagnosis:</strong> {previewReceipt.visit?.diagnosis || "Under Evaluation"}</p>
-                <p><strong>Complaint:</strong> {previewReceipt.visit?.complaint || "None logged"}</p>
-                <p><strong>Treatment Done:</strong> {previewReceipt.visit?.treatmentNotes || "Physical assessment & therapy"}</p>
-                <p><strong>Next Follow-Up:</strong> {previewReceipt.visit?.followUpDate ? cleanDateOnly(previewReceipt.visit.followUpDate) : "As advised / SOS"}</p>
-              </div>
-
-              <div className="slip-fee-box">
-                <span>Session Fee & Settlement:</span>
-                {(() => {
-                  const amt = cleanFeeAmount(previewReceipt.fee, "500");
-                  const isPrepaid = amt === "0" || String(previewReceipt.fee || "").toLowerCase().includes("pkg") || String(previewReceipt.fee || "").toLowerCase().includes("package");
-                  return (
-                    <strong style={{ color: isPrepaid ? "#0284c7" : "#059669" }}>
-                      {isPrepaid ? "₹0 (Prepaid in Active Package)" : `₹${amt} (${previewReceipt.paymentMode || "Paid via Cash / UPI"})`}
-                    </strong>
-                  );
-                })()}
-              </div>
-
-              <div className="slip-footer">
-                <small>Thank you for choosing Vindhy Physiotherapy &amp; Rehab Center</small>
-                <div className="slip-doc-sign" style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
-                  <img src="/signature.png" alt="Doctor Signature" style={{ height: "32px", width: "auto", objectFit: "contain", marginBottom: "2px" }} />
-                  <div className="sign-line" style={{ width: "140px" }}></div>
-                  <strong>Authorized Signatory</strong>
-                  <span>Dr. Satyam Vishwakarma (D.P.T., B.P.T.)</span>
-                  <span style={{ fontSize: "10.5px", color: "#0284c7", fontWeight: "700" }}>Reg. No: PHY/11123</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="preview-dialog-actions" style={{ display: "flex", gap: "10px", width: "100%", marginTop: "16px" }}>
-              <button
-                className="patient-primary-btn"
-                style={{
-                  flex: 1,
-                  minHeight: "44px",
-                  display: "inline-flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: "6px",
-                  padding: "10px 16px",
-                  fontSize: "13.5px",
-                  fontWeight: "700",
-                  borderRadius: "8px",
-                  background: "linear-gradient(135deg, #059669, #10b981)",
-                  color: "#ffffff",
-                  border: "none",
-                  cursor: "pointer",
-                  boxShadow: "0 2px 6px rgba(16, 185, 129, 0.25)"
-                }}
-                onClick={() => downloadReceiptPDF(previewReceipt)}
-              >
-                📥 Download Official PDF File
-              </button>
-              <button
-                className="patient-secondary-btn"
-                style={{
-                  flex: 1,
-                  minHeight: "44px",
-                  display: "inline-flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: "6px",
-                  padding: "10px 16px",
-                  fontSize: "13.5px",
-                  fontWeight: "700",
-                  borderRadius: "8px",
-                  background: "linear-gradient(135deg, #0284c7, #0369a1)",
-                  color: "#ffffff",
-                  border: "none",
-                  cursor: "pointer",
-                  boxShadow: "0 2px 6px rgba(2, 132, 199, 0.25)"
-                }}
-                onClick={() => setPreviewReceipt(null)}
-              >
-                ✕ Close Preview
-              </button>
             </div>
           </div>
-        </div>
-      )}
+        )
+      }
 
       {/* ================================================================= */}
       {/* FIXED 4-ITEM MOBILE BOTTOM NAVIGATION */}
       {/* ================================================================= */}
-      {!isAwaitingConsultation && (
-        <nav className="mobile-bottom-nav-4" aria-label="Mobile Bottom Navigation">
-          <button
-            className={`nav-item-4 ${activeTab === "dashboard" && !showMoreSheet ? "active" : ""}`}
-            onClick={() => { setActiveTab("dashboard"); setShowMoreSheet(false); }}
-          >
-            <span className="nav-icon-4">🏠</span>
-            <span className="nav-label-4">Home</span>
-          </button>
+      {
+        !isAwaitingConsultation && (
+          <nav className="mobile-bottom-nav-4" aria-label="Mobile Bottom Navigation">
+            <button
+              className={`nav-item-4 ${activeTab === "dashboard" && !showMoreSheet ? "active" : ""}`}
+              onClick={() => { setActiveTab("dashboard"); setShowMoreSheet(false); }}
+            >
+              <span className="nav-icon-4">🏠</span>
+              <span className="nav-label-4">Home</span>
+            </button>
 
-          <button
-            className={`nav-item-4 ${activeTab === "appointments" && !showMoreSheet ? "active" : ""}`}
-            onClick={() => { setActiveTab("appointments"); setShowMoreSheet(false); }}
-          >
-            <span className="nav-icon-4">📅</span>
-            <span className="nav-label-4">Appointments</span>
-            {pendingAppointmentsCount > 0 && (
-              <span className="bottom-nav-badge">{pendingAppointmentsCount}</span>
-            )}
-          </button>
+            <button
+              className={`nav-item-4 ${activeTab === "appointments" && !showMoreSheet ? "active" : ""}`}
+              onClick={() => { setActiveTab("appointments"); setShowMoreSheet(false); }}
+            >
+              <span className="nav-icon-4">📅</span>
+              <span className="nav-label-4">Appointments</span>
+              {pendingAppointmentsCount > 0 && (
+                <span className="bottom-nav-badge">{pendingAppointmentsCount}</span>
+              )}
+            </button>
 
-          <button
-            className={`nav-item-4 ${activeTab === "visits" && !showMoreSheet ? "active" : ""}`}
-            onClick={() => selectTab("visits")}
-          >
-            <span className="nav-icon-4">🗓️</span>
-            <span className="nav-label-4">Calendar</span>
-          </button>
+            <button
+              className={`nav-item-4 ${activeTab === "visits" && !showMoreSheet ? "active" : ""}`}
+              onClick={() => selectTab("visits")}
+            >
+              <span className="nav-icon-4">🗓️</span>
+              <span className="nav-label-4">Calendar</span>
+            </button>
 
-          <button
-            className={`nav-item-4 ${showMoreSheet ? "active" : ""}`}
-            onClick={toggleMoreSheet}
-          >
-            <span className="nav-icon-4">☰</span>
-            <span className="nav-label-4">More</span>
-          </button>
-        </nav>
-      )}
+            <button
+              className={`nav-item-4 ${showMoreSheet ? "active" : ""}`}
+              onClick={toggleMoreSheet}
+            >
+              <span className="nav-icon-4">☰</span>
+              <span className="nav-label-4">More</span>
+            </button>
+          </nav>
+        )
+      }
 
       {/* ================================================================= */}
       {/* "MORE" SECONDARY ESSENTIAL FEATURES SHEET */}
       {/* ================================================================= */}
-      {showMoreSheet && (
-        <div className="app-more-sheet-overlay" onClick={() => setShowMoreSheet(false)}>
-          <div className="app-more-sheet app-more-sheet-clean" onClick={(e) => e.stopPropagation()}>
-            <div className="more-sheet-handle"></div>
-            <div className="more-sheet-head more-sheet-head-clean">
-              <div>
-                <h3>Clinic Tools &amp; Account</h3>
-                <p className="more-sheet-sub">Vindhy Physiotherapy &amp; Rehab Center</p>
+      {
+        showMoreSheet && (
+          <div className="app-more-sheet-overlay" onClick={() => setShowMoreSheet(false)}>
+            <div className="app-more-sheet app-more-sheet-clean" onClick={(e) => e.stopPropagation()}>
+              <div className="more-sheet-handle"></div>
+              <div className="more-sheet-head more-sheet-head-clean">
+                <div>
+                  <h3>Clinic Tools &amp; Account</h3>
+                  <p className="more-sheet-sub">Vindhy Physiotherapy &amp; Rehab Center</p>
+                </div>
+                <button className="more-sheet-close" onClick={() => setShowMoreSheet(false)}>✕</button>
               </div>
-              <button className="more-sheet-close" onClick={() => setShowMoreSheet(false)}>✕</button>
-            </div>
 
-            <div className="more-sheet-list">
-              <button
-                className="more-sheet-item"
-                onClick={() => selectTab("treatment")}
-              >
-                <span className="more-item-icon blue">📋</span>
-                <div className="more-item-text">
-                  <strong>Treatment Plan &amp; Clinical Diagnosis</strong>
-                </div>
-                <span className="more-arrow">›</span>
-              </button>
+              <div className="more-sheet-list">
+                <button
+                  className="more-sheet-item"
+                  onClick={() => selectTab("treatment")}
+                >
+                  <span className="more-item-icon blue">📋</span>
+                  <div className="more-item-text">
+                    <strong>Treatment Plan &amp; Clinical Diagnosis</strong>
+                  </div>
+                  <span className="more-arrow">›</span>
+                </button>
 
-              <button
-                className="more-sheet-item"
-                onClick={() => selectTab("security")}
-              >
-                <span className="more-item-icon purple">🔐</span>
-                <div className="more-item-text">
-                  <strong>Recovery PIN &amp; Password Settings</strong>
-                </div>
-                <span className="more-arrow">›</span>
-              </button>
+                <button
+                  className="more-sheet-item"
+                  onClick={() => selectTab("security")}
+                >
+                  <span className="more-item-icon purple">🔐</span>
+                  <div className="more-item-text">
+                    <strong>Recovery PIN &amp; Password Settings</strong>
+                  </div>
+                  <span className="more-arrow">›</span>
+                </button>
 
-              <button
-                className="more-sheet-item"
-                onClick={() => { setShowMoreSheet(false); openContact(); }}
-              >
-                <span className="more-item-icon green-phone">📞</span>
-                <div className="more-item-text">
-                  <strong>Contact Clinic &amp; Doctor</strong>
-                </div>
-                <span className="more-arrow">›</span>
-              </button>
+                <button
+                  className="more-sheet-item"
+                  onClick={() => { setShowMoreSheet(false); openContact(); }}
+                >
+                  <span className="more-item-icon green-phone">📞</span>
+                  <div className="more-item-text">
+                    <strong>Contact Clinic &amp; Doctor</strong>
+                  </div>
+                  <span className="more-arrow">›</span>
+                </button>
 
-              <button
-                type="button"
-                className="more-sheet-item exit-clinic-highlight-btn"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setShowMoreSheet(false);
-                  try {
-                    localStorage.setItem("active_portal", "closed");
-                    sessionStorage.removeItem("vindhy_patient_active_tab");
-                    if (window.location.hash === "#patient") {
-                      history.replaceState(null, "", window.location.pathname);
-                    }
-                  } catch (err) { }
-                  if (onClose) onClose();
-                }}
-              >
-                <span className="more-item-icon indigo">🌐</span>
-                <div className="more-item-text">
-                  <strong>Exit to Clinic Website</strong>
-                </div>
-                <span className="more-arrow">›</span>
-              </button>
+                <button
+                  type="button"
+                  className="more-sheet-item exit-clinic-highlight-btn"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setShowMoreSheet(false);
+                    try {
+                      localStorage.setItem("active_portal", "closed");
+                      sessionStorage.removeItem("vindhy_patient_active_tab");
+                      if (window.location.hash === "#patient") {
+                        history.replaceState(null, "", window.location.pathname);
+                      }
+                    } catch (err) { }
+                    if (onClose) onClose();
+                  }}
+                >
+                  <span className="more-item-icon indigo">🌐</span>
+                  <div className="more-item-text">
+                    <strong>Exit to Clinic Website</strong>
+                  </div>
+                  <span className="more-arrow">›</span>
+                </button>
 
-              {/* Styled Dedicated Logout Button */}
-              <button
-                type="button"
-                className="more-sheet-logout-btn"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setShowMoreSheet(false);
-                  handleLogout();
-                }}
-              >
-                <span className="logout-icon">🔒</span>
-                <span>Logout Patient Session</span>
-              </button>
+                {/* Styled Dedicated Logout Button */}
+                <button
+                  type="button"
+                  className="more-sheet-logout-btn"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setShowMoreSheet(false);
+                    handleLogout();
+                  }}
+                >
+                  <span className="logout-icon">🔒</span>
+                  <span>Logout Patient Session</span>
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        )
+      }
 
       {/* ================================================================= */}
       {/* QUICK CONTACT CLINIC & LOCATION MODAL */}
       {/* ================================================================= */}
-      {showContactModal && (
-        <div className="patient-submodal-overlay" onClick={() => setShowContactModal(false)}>
-          <div className="patient-submodal-card" onClick={(e) => e.stopPropagation()} style={{ maxWidth: "520px", width: "100%", maxHeight: "90vh", overflowY: "auto" }}>
-            <div className="submodal-head">
-              <h3>📍 Clinic Location &amp; Contact</h3>
-              <button className="submodal-close" onClick={() => setShowContactModal(false)}>✕</button>
-            </div>
+      {
+        showContactModal && (
+          <div className="patient-submodal-overlay" onClick={() => setShowContactModal(false)}>
+            <div className="patient-submodal-card" onClick={(e) => e.stopPropagation()} style={{ maxWidth: "520px", width: "100%", maxHeight: "90vh", overflowY: "auto" }}>
+              <div className="submodal-head">
+                <h3>📍 Clinic Location &amp; Contact</h3>
+                <button className="submodal-close" onClick={() => setShowContactModal(false)}>✕</button>
+              </div>
 
-            <div style={{ margin: "10px 0 14px 0", background: "linear-gradient(135deg, rgba(2, 132, 199, 0.08), rgba(16, 185, 129, 0.08))", border: "1.5px solid #0284c7", borderRadius: "12px", padding: "14px" }}>
-              <div style={{ display: "flex", alignItems: "flex-start", gap: "10px", marginBottom: "10px" }}>
-                <span style={{ fontSize: "24px" }}>🏥</span>
-                <div>
-                  <strong style={{ fontSize: "15px", color: "var(--text, #0f172a)", display: "block" }}>
-                    Vindhy Physiotherapy &amp; Rehab Center
-                  </strong>
-                  <span style={{ fontSize: "12.5px", color: "#0284c7", fontWeight: "700", display: "block", marginTop: "2px" }}>
-                    Dr. Satyam Vishwakarma (D.P.T., B.P.T.)
-                  </span>
+              <div style={{ margin: "10px 0 14px 0", background: "linear-gradient(135deg, rgba(2, 132, 199, 0.08), rgba(16, 185, 129, 0.08))", border: "1.5px solid #0284c7", borderRadius: "12px", padding: "14px" }}>
+                <div style={{ display: "flex", alignItems: "flex-start", gap: "10px", marginBottom: "10px" }}>
+                  <span style={{ fontSize: "24px" }}>🏥</span>
+                  <div>
+                    <strong style={{ fontSize: "15px", color: "var(--text, #0f172a)", display: "block" }}>
+                      Vindhy Physiotherapy &amp; Rehab Center
+                    </strong>
+                    <span style={{ fontSize: "12.5px", color: "#0284c7", fontWeight: "700", display: "block", marginTop: "2px" }}>
+                      Dr. Satyam Vishwakarma (D.P.T., B.P.T.)
+                    </span>
+                  </div>
+                </div>
+
+                {/* Clickable Google Maps Address Link */}
+                <a
+                  href={CLINIC_SHARE_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  style={{
+                    display: "block",
+                    background: "#ffffff",
+                    border: "2px solid #0284c7",
+                    borderRadius: "10px",
+                    padding: "10px 14px",
+                    color: "#0369a1",
+                    textDecoration: "none",
+                    fontWeight: "700",
+                    fontSize: "13px",
+                    lineHeight: "1.45",
+                    boxShadow: "0 2px 8px rgba(2, 132, 199, 0.15)",
+                    transition: "all 0.2s ease"
+                  }}
+                >
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "6px" }}>
+                    <span>📍 Atal Chauraha (Amravati), Vindhyachal, Mirzapur, Uttar Pradesh 231001</span>
+                    <span style={{ fontSize: "16px", color: "#0284c7" }}>↗</span>
+                  </div>
+                </a>
+
+                {/* Explicit Text Instruction */}
+                <div style={{ marginTop: "6px", fontSize: "12px", color: "#047857", fontWeight: "700", textAlign: "center", display: "flex", alignItems: "center", justifyContent: "center", gap: "5px" }}>
+                  <span>👆</span>
+                  <span>Click address above to open and see exact location on Google Maps</span>
+                </div>
+
+                {/* Another Interactive Road Map (OpenStreetMap Leaflet Map) */}
+                <div style={{ marginTop: "12px", borderRadius: "10px", overflow: "hidden", border: "1.5px solid #cbd5e1" }}>
+                  <div style={{ padding: "6px 10px", background: "#f1f5f9", fontSize: "11.5px", fontWeight: "700", color: "#334155", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                    <span>🗺️ Interactive Clinic Navigation Map</span>
+                    <span style={{ color: "#0284c7", fontSize: "10.5px" }}>Vindhyachal - Mirzapur</span>
+                  </div>
+                  <ClinicLeafletMap height="180px" autoOpenPopup={true} />
                 </div>
               </div>
 
-              {/* Clickable Google Maps Address Link */}
-              <a
-                href={CLINIC_SHARE_URL}
-                target="_blank"
-                rel="noreferrer"
-                style={{
-                  display: "block",
-                  background: "#ffffff",
-                  border: "2px solid #0284c7",
-                  borderRadius: "10px",
-                  padding: "10px 14px",
-                  color: "#0369a1",
-                  textDecoration: "none",
-                  fontWeight: "700",
-                  fontSize: "13px",
-                  lineHeight: "1.45",
-                  boxShadow: "0 2px 8px rgba(2, 132, 199, 0.15)",
-                  transition: "all 0.2s ease"
-                }}
-              >
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "6px" }}>
-                  <span>📍 Atal Chauraha (Amravati), Vindhyachal, Mirzapur, Uttar Pradesh 231001</span>
-                  <span style={{ fontSize: "16px", color: "#0284c7" }}>↗</span>
-                </div>
-              </a>
-
-              {/* Explicit Text Instruction */}
-              <div style={{ marginTop: "6px", fontSize: "12px", color: "#047857", fontWeight: "700", textAlign: "center", display: "flex", alignItems: "center", justifyContent: "center", gap: "5px" }}>
-                <span>👆</span>
-                <span>Click address above to open and see exact location on Google Maps</span>
+              <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+                <a
+                  href={`https://wa.me/919793093316?text=Hello%20Dr.%20Satyam,%20I%20am%20${encodeURIComponent(patientProfile?.name || "Patient")}%20(ID:%20${patientProfile?.patientId || "VPR"}).%20I%20have%20an%20inquiry%20regarding%20my%20physiotherapy.`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="patient-primary-btn"
+                  style={{ background: "#25D366", color: "#fff", textDecoration: "none", textAlign: "center", display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", padding: "10px" }}
+                >
+                  <span>💬</span>
+                  <span>Message Doctor on WhatsApp (+91 9793093316)</span>
+                </a>
+                <a
+                  href="tel:+919793093316"
+                  className="patient-secondary-btn"
+                  style={{ textDecoration: "none", textAlign: "center", display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", padding: "10px" }}
+                >
+                  <span>📞</span>
+                  <span>Call Clinic Reception (+91 9793093316)</span>
+                </a>
               </div>
-
-              {/* Another Interactive Road Map (OpenStreetMap Leaflet Map) */}
-              <div style={{ marginTop: "12px", borderRadius: "10px", overflow: "hidden", border: "1.5px solid #cbd5e1" }}>
-                <div style={{ padding: "6px 10px", background: "#f1f5f9", fontSize: "11.5px", fontWeight: "700", color: "#334155", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                  <span>🗺️ Interactive Clinic Navigation Map</span>
-                  <span style={{ color: "#0284c7", fontSize: "10.5px" }}>Vindhyachal - Mirzapur</span>
-                </div>
-                <ClinicLeafletMap height="180px" autoOpenPopup={true} />
-              </div>
-            </div>
-
-            <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-              <a
-                href={`https://wa.me/919793093316?text=Hello%20Dr.%20Satyam,%20I%20am%20${encodeURIComponent(patientProfile?.name || "Patient")}%20(ID:%20${patientProfile?.patientId || "VPR"}).%20I%20have%20an%20inquiry%20regarding%20my%20physiotherapy.`}
-                target="_blank"
-                rel="noreferrer"
-                className="patient-primary-btn"
-                style={{ background: "#25D366", color: "#fff", textDecoration: "none", textAlign: "center", display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", padding: "10px" }}
-              >
-                <span>💬</span>
-                <span>Message Doctor on WhatsApp (+91 9793093316)</span>
-              </a>
-              <a
-                href="tel:+919793093316"
-                className="patient-secondary-btn"
-                style={{ textDecoration: "none", textAlign: "center", display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", padding: "10px" }}
-              >
-                <span>📞</span>
-                <span>Call Clinic Reception (+91 9793093316)</span>
-              </a>
             </div>
           </div>
-        </div>
-      )}
-    </div>
+        )
+      }
+    </div >
   );
 }

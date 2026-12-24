@@ -1081,13 +1081,16 @@ export async function restoreFromGoogleSheets() {
           if (ph.length === 10) sheetVisitPhones.add(ph);
         });
 
-        // 1. Authoritative Google Sheets Patients
+        // 1. Authoritative Google Sheets Patients (only 45s in-flight delete guard hides Sheet rows; permanent stale tombstones never hide live Sheet patients across devices)
         sheetReturnedPatients.forEach(rp => {
           if (rp && (rp.patientId || rp.phone)) {
             const cleanId = String(rp.patientId || "").trim();
-            // Skip if deleted locally AND not freshly upserted in this browser
             const isFreshUpsert = Boolean(cleanId && recentOps.upserts[cleanId]);
-            if (cleanId && !isFreshUpsert && (recentOps.deletes[cleanId] || deletedPatientIds.has(cleanId))) return;
+            if (cleanId && !isFreshUpsert && recentOps.deletes[cleanId]) return;
+            // If patient genuinely exists in Google Sheet past the 45s delete window, clear any stale local tombstone so all devices stay 1:1
+            if (cleanId && deletedPatientIds.has(cleanId) && !recentOps.deletes[cleanId]) {
+              deletedPatientIds.delete(cleanId);
+            }
             const cleanPhone = rp.phone ? String(rp.phone).trim() : "";
             const cleanPhone10 = cleanPhone.replace(/\D/g, "").slice(-10);
             const hasSheetVisit = (cleanId && sheetVisitPids.has(cleanId.toUpperCase())) || (cleanPhone10.length === 10 && sheetVisitPhones.has(cleanPhone10));
@@ -1162,8 +1165,11 @@ export async function restoreFromGoogleSheets() {
           if (rv && (rv.visitId || rv.patientId)) {
             const pSuffix = getCleanPatientIdSuffix(rv.patientId) || rv.patientId || "PT";
             const cleanVId = String(rv.visitId || `VST-${pSuffix}-${rv.visitNumber || 1}`).trim();
-            if (deletedVisitIds.has(cleanVId) || recentOps.deletes[cleanVId]) return;
-            if (rv.patientId && deletedPatientIds.has(String(rv.patientId).trim())) return;
+            const vPid = rv.patientId ? String(rv.patientId).trim() : "";
+            if (recentOps.deletes[cleanVId] || (vPid && recentOps.deletes[vPid])) return;
+            if (deletedVisitIds.has(cleanVId) && !recentOps.deletes[cleanVId]) {
+              deletedVisitIds.delete(cleanVId);
+            }
             vMap.set(cleanVId, {
               ...rv,
               visitId: cleanVId,
@@ -1201,17 +1207,23 @@ export async function restoreFromGoogleSheets() {
           return !pid || pMap.has(pid) || (vPh.length === 10 && activePatientPhones.has(vPh)) || Boolean(recentOps.upserts[pid]);
         });
 
-        // 3. Authoritative Google Sheets Enquiries (strictly honoring tombstones)
+        // 3. Authoritative Google Sheets Enquiries (reconcile active <45s delete window cleanly)
         const eMap = new Map();
         const nextConfirmedEnquiries = new Set();
         (data.enquiries || []).forEach(re => {
           const eid = re ? String(re.id || re.enquiryId || "").trim() : "";
           const altId = re ? String(re.enquiryId || re.id || "").trim() : "";
-          if (eid && !deletedEnquiryIds.has(eid) && (!altId || !deletedEnquiryIds.has(altId))) {
+          const isActivelyDeleting = Boolean((eid && recentOps.deletes[eid]) || (altId && recentOps.deletes[altId]));
+          if (eid && !isActivelyDeleting) {
+            if (deletedEnquiryIds.has(eid)) deletedEnquiryIds.delete(eid);
+            if (altId && deletedEnquiryIds.has(altId)) deletedEnquiryIds.delete(altId);
             eMap.set(eid, { ...re, id: eid });
             nextConfirmedEnquiries.add(eid);
           }
         });
+        setLocal(KEYS.DELETED_PATIENT_IDS, Array.from(deletedPatientIds));
+        setLocal(KEYS.DELETED_VISIT_IDS, Array.from(deletedVisitIds));
+        setLocal(KEYS.DELETED_ENQUIRY_IDS, Array.from(deletedEnquiryIds));
         getLocal(KEYS.ENQUIRIES, []).forEach(le => {
           const eid = le ? String(le.id || le.enquiryId || "").trim() : "";
           const altId = le ? String(le.enquiryId || le.id || "").trim() : "";
@@ -1248,10 +1260,10 @@ export async function restoreFromGoogleSheets() {
           purgeRemovedDuplicatePatientsFromCloud(deduped.removedDuplicateIds, deduped.patients, deduped.visits, deduped.renamedPatients, deduped.renamedVisits);
         }
 
-        // Clean any tombstone-deleted enquiries still lurking in Sheet
+        // Re-attempt delete only for enquiries deleted locally within active <45s window
         (data.enquiries || []).forEach(re => {
           const eid = re ? String(re.id || re.enquiryId || "").trim() : "";
-          if (eid && deletedEnquiryIds.has(eid)) {
+          if (eid && recentOps.deletes[eid]) {
             syncToGoogleSheets("delete_enquiry", { enquiryId: eid, id: eid });
           }
         });
@@ -3590,9 +3602,19 @@ export async function fetchGoogleDriveBackupStatus() {
 }
 
 export async function toggleNightlyDriveBackupIST(enabled) {
-  saveDriveBackupConfig({ enabled: Boolean(enabled) });
   const action = enabled ? "enable_nightly_drive_backup" : "disable_nightly_drive_backup";
   const res = await syncToGoogleSheets(action, { enabled: Boolean(enabled), timeIST: "23:40" });
+  const failed = res && (res.ok === false || res.success === false || res.error || res.errorCode);
+  if (failed) {
+    const errMsg = res.message || res.error || "Apps Script permission error enabling Drive backup.";
+    saveDriveBackupConfig({
+      enabled: false,
+      lastBackupStatus: `ERROR: ${errMsg}`
+    });
+    await fetchGoogleDriveBackupStatus().catch(() => {});
+    return { ok: false, error: errMsg, config: getDriveBackupConfig(), cloudResponse: res };
+  }
+  saveDriveBackupConfig({ enabled: Boolean(enabled) });
   if (res && res.folderUrl) {
     saveDriveBackupConfig({ folderUrl: res.folderUrl });
   }
@@ -3605,6 +3627,15 @@ export async function triggerGoogleDriveBackupNow(source = "MANUAL_SETTINGS") {
   const currentFingerprint = computeLocalDataFingerprint();
   const prevCfg = getDriveBackupConfig();
   const res = await syncToGoogleSheets("backup_to_drive_now", { source, dateIST });
+  if (res && (res.ok === false || res.success === false || res.error || res.errorCode)) {
+    const errMsg = res.message || res.error || "Google Drive backup permission/execution failed.";
+    const updated = saveDriveBackupConfig({
+      lastBackupStatus: `ERROR: ${errMsg}`,
+      lastBackupAt: prevCfg.lastBackupAt || "",
+      lastBackupDateIST: prevCfg.lastBackupDateIST || ""
+    });
+    return { ok: false, skipped: false, error: errMsg, config: updated, result: res };
+  }
   if (res && res.skipped) {
     const updated = saveDriveBackupConfig({
       lastBackupStatus: res.message || `Skipped on ${dateIST} (no new changes)`,
@@ -3623,7 +3654,7 @@ export async function triggerGoogleDriveBackupNow(source = "MANUAL_SETTINGS") {
   const updated = saveDriveBackupConfig({
     lastBackupAt: (res && res.timestampIST) || istNowLabel,
     lastBackupDateIST: (res && res.backupDateIST) || dateIST,
-    lastBackupStatus: (res && res.message) || "Google Drive Backup Requested",
+    lastBackupStatus: (res && res.message) || "Google Drive Backup Completed",
     lastBackupDataHash: currentFingerprint,
     lastCheckedNoChangeDateIST: "",
     lastCheckedNoChangeHash: "",
@@ -3631,7 +3662,7 @@ export async function triggerGoogleDriveBackupNow(source = "MANUAL_SETTINGS") {
     lastSheetSnapshotUrl: (res && res.sheetSnapshotUrl) || prevCfg.lastSheetSnapshotUrl,
     folderUrl: (res && res.folderUrl) || prevCfg.folderUrl
   });
-  return { ok: res?.ok !== false, skipped: false, config: updated, result: res };
+  return { ok: true, skipped: false, config: updated, result: res };
 }
 
 export async function maybeRunScheduled1140PMBackup() {
@@ -3834,21 +3865,26 @@ export async function syncPublicReviewsFromCloud() {
         cloudKeys.add(k);
       });
 
-      // Retry any genuinely unsynced local review up to Google Sheets once so it appears on every other device too
+      // Retry ONLY fresh (<15m) genuinely unsynced local reviews so stale browser cache NEVER overrides Google Sheets across devices
       const pendingUnsynced = local.filter((r) => {
         if (!r || !r._pendingCloudSync || !r.name) return false;
         const k = String(r.contactKey || r.deviceKey || r.id || `${r.name}-${r.rating}`).toLowerCase();
-        return !cloudKeys.has(k);
+        const ageMs = Date.now() - new Date(r.createdAt || 0).getTime();
+        return !cloudKeys.has(k) && Number.isFinite(ageMs) && ageMs >= 0 && ageMs < 15 * 60 * 1000;
       });
+      const confirmedRetryKeys = new Set();
       for (const pend of pendingUnsynced) {
-        const ageMs = Date.now() - new Date(pend.createdAt || 0).getTime();
-        if (Number.isFinite(ageMs) && ageMs < 24 * 60 * 60 * 1000) {
-          syncToGoogleSheets("submit_review", pend).catch(() => {});
-        }
+        try {
+          const pushRes = await syncToGoogleSheets("submit_review", pend);
+          if (pushRes && (pushRes.ok || pushRes.success) && !pushRes.noCorsFallback) {
+            const pk = String(pend.contactKey || pend.deviceKey || pend.id || `${pend.name}-${pend.rating}`).toLowerCase();
+            confirmedRetryKeys.add(pk);
+          }
+        } catch (_) {}
       }
 
       const mergedMap = new Map();
-      // Authoritative Google Sheet list first so every device reflects identical Sheet reviews
+      // Authoritative Google Sheet list so Phone & Mac show identical reviews
       cloudList.forEach((rev) => {
         if (!rev || !rev.name) return;
         const k = String(rev.contactKey || rev.deviceKey || rev.id || `${rev.name}-${rev.rating}`).toLowerCase();
@@ -3860,7 +3896,9 @@ export async function syncPublicReviewsFromCloud() {
       });
       pendingUnsynced.forEach((rev) => {
         const k = String(rev.contactKey || rev.deviceKey || rev.id || `${rev.name}-${rev.rating}`).toLowerCase();
-        if (!mergedMap.has(k)) mergedMap.set(k, rev);
+        if (!mergedMap.has(k)) {
+          mergedMap.set(k, confirmedRetryKeys.has(k) ? (() => { const c = { ...rev }; delete c._pendingCloudSync; return c; })() : rev);
+        }
       });
 
       const merged = Array.from(mergedMap.values()).sort(
@@ -3868,7 +3906,7 @@ export async function syncPublicReviewsFromCloud() {
       );
       setLocal(KEYS.PUBLIC_REVIEWS, merged);
 
-      // Reconcile device lock from cloud so same Chrome/browser stays locked to 1 review across reloads
+      // Reconcile device lock from authoritative list
       try {
         const myDev = getReviewDeviceKey().toLowerCase();
         const myMatch = merged.find(
@@ -3887,8 +3925,7 @@ export async function syncPublicReviewsFromCloud() {
               submittedAt: myMatch.createdAt || new Date().toISOString()
             })
           );
-        } else if (merged.length === 0) {
-          // If doctor cleared Sheet reviews, allow re-review cleanly
+        } else {
           localStorage.removeItem(KEYS.REVIEW_DEVICE_LOCK);
         }
       } catch (_) {}

@@ -1673,9 +1673,12 @@ export default function DoctorPortal({ onClose, themeProps }) {
         }
       } catch (_) {}
 
-      // 2. Fast single-round-trip authoritative Google Sheet sync (or Supabase fallback if webhook cleared)
+      // 2. Fast single-round-trip authoritative Google Sheet sync (syncing reviews too so all devices stay identical)
       if (isGoogleSheetsPrimaryMode() && getWebhookUrl()) {
-        await restoreFromGoogleSheets().catch(() => {});
+        await Promise.all([
+          restoreFromGoogleSheets().catch(() => {}),
+          syncPublicReviewsFromCloud().catch(() => [])
+        ]);
       } else {
         await fastCloudSync().catch(() => {});
       }
@@ -6582,14 +6585,33 @@ _(Saved in patient clinic records)_`;
                     Smart one-way safety snapshot at <strong>11:40 PM IST</strong> into Google Drive folder (<strong>{driveBackupConfig.folderName}</strong>). Runs automatically <strong>only if any new patient, visit, edit, or delete happened</strong> since the previous backup — skips on no-change days.
                   </p>
 
-                  {driveBackupConfig.lastBackupAt && (
-                    <div style={{ fontSize: "11.5px", color: "#059669", fontWeight: "700", marginBottom: "8px" }}>
-                      ✅ Last Backup: {driveBackupConfig.lastBackupAt} {driveBackupConfig.lastBackupStatus ? `• ${driveBackupConfig.lastBackupStatus}` : ""}
-                    </div>
-                  )}
+                  {(() => {
+                    const st = String(driveBackupConfig.lastBackupStatus || "");
+                    const isErr = /error|permission|failed/i.test(st);
+                    if (isErr) {
+                      return (
+                        <div style={{ background: "#fef2f2", border: "1.5px solid #fca5a5", borderRadius: "10px", padding: "9px 11px", fontSize: "11.5px", color: "#991b1b", fontWeight: "700", marginBottom: "8px", lineHeight: "1.4" }}>
+                          <div>⚠️ Drive Backup Blocked: {st.replace(/^ERROR:\s*/i, "")}</div>
+                          {/permission|driveapp/i.test(st) && (
+                            <div style={{ marginTop: "4px", fontWeight: "600", color: "#7f1d1d" }}>
+                              1-Time Fix: Open Apps Script → Select <strong>enableNightlyDriveBackupTrigger</strong> → Click <strong>Run</strong> → <strong>Allow Drive</strong> → <strong>Deploy (New version)</strong>.
+                            </div>
+                          )}
+                        </div>
+                      );
+                    }
+                    if (driveBackupConfig.lastBackupAt) {
+                      return (
+                        <div style={{ fontSize: "11.5px", color: "#059669", fontWeight: "700", marginBottom: "8px" }}>
+                          ✅ Last Backup: {driveBackupConfig.lastBackupAt} {st ? `• ${st}` : ""}
+                        </div>
+                      );
+                    }
+                    return null;
+                  })()}
 
                   {driveBackupMsg && (
-                    <div style={{ fontSize: "12px", color: "#0284c7", fontWeight: "700", marginBottom: "8px" }}>
+                    <div style={{ fontSize: "12px", color: driveBackupMsg.startsWith("❌") || driveBackupMsg.startsWith("⚠️") ? "#dc2626" : "#0284c7", fontWeight: "700", marginBottom: "8px" }}>
                       {driveBackupMsg}
                     </div>
                   )}
@@ -6605,9 +6627,13 @@ _(Saved in patient clinic records)_`;
                         const nextEnabled = !driveBackupConfig.enabled;
                         const res = await toggleNightlyDriveBackupIST(nextEnabled);
                         setDriveBackupConfig(res.config);
-                        setDriveBackupMsg(nextEnabled ? "✅ Nightly 11:40 PM IST Google Drive backup enabled!" : "⏸ Auto nightly Drive backup paused.");
+                        setDriveBackupMsg(
+                          res.ok
+                            ? (nextEnabled ? "✅ Nightly 11:40 PM IST Google Drive backup enabled!" : "⏸ Auto nightly Drive backup paused.")
+                            : `❌ ${res.error || "Apps Script permission error"}`
+                        );
                         setDriveBackupLoading(false);
-                        setTimeout(() => setDriveBackupMsg(""), 5000);
+                        setTimeout(() => setDriveBackupMsg(""), 7000);
                       }}
                     >
                       {driveBackupConfig.enabled ? "⏸ Pause 11:40 PM Auto" : "⏰ Enable 11:40 PM Auto"}
@@ -6616,15 +6642,19 @@ _(Saved in patient clinic records)_`;
                       type="button"
                       className="primary-btn"
                       disabled={driveBackupLoading}
-                      style={{ flex: "1 1 170px", minHeight: "38px", fontSize: "12px", fontWeight: "800", background: "linear-gradient(135deg, #0284c7, #0369a1)" }}
+                      style={{ flex: "1 1 170px", minHeight: "38px", fontSize: "12px", fontWeight: "800", background: "linear-gradient(135deg, #2E6CF6, #1D56E0)" }}
                       onClick={async () => {
                         setDriveBackupLoading(true);
                         setDriveBackupMsg("⏳ Creating Google Drive backup snapshot...");
                         const res = await triggerGoogleDriveBackupNow("MANUAL_BUTTON");
                         setDriveBackupConfig(res.config);
-                        setDriveBackupMsg(res.ok ? "✅ Backed up cleanly to Google Drive!" : "⚠️ Backup request sent to Apps Script.");
+                        setDriveBackupMsg(
+                          res.ok
+                            ? (res.skipped ? "ℹ️ Skipped backup — no new changes since last snapshot." : "✅ Backed up cleanly to Google Drive!")
+                            : `❌ ${res.error || "Backup failed in Apps Script"}`
+                        );
                         setDriveBackupLoading(false);
-                        setTimeout(() => setDriveBackupMsg(""), 6000);
+                        setTimeout(() => setDriveBackupMsg(""), 7000);
                       }}
                     >
                       {driveBackupLoading ? "⏳ Backing Up..." : "💾 Backup to Drive Now"}

@@ -38,7 +38,7 @@ import {
   maybeRunScheduled1140PMBackup
 } from "./apiService";
 
-import { buildReceiptPDF, downloadReceiptPDF, cleanDateOnly, cleanTimeOnly, formatVisitDateTimeDisplay, cleanFeeAmount, getTodayISTString, getTodayISTIso, isSameDayIST, parseDateToTimestampIST } from "./receiptUtils";
+import { buildReceiptPDF, downloadReceiptPDF, cleanDateOnly, cleanTimeOnly, formatVisitDateTimeDisplay, cleanFeeAmount, getTodayISTString, getTodayISTIso, getNowISTTimeStr, isSameDayIST, parseDateToTimestampIST } from "./receiptUtils";
 import ThemeToggle from "./ThemeToggle";
 import { useTheme } from "./useTheme";
 import { PatientAvatar } from "./PatientAvatar";
@@ -749,7 +749,7 @@ export default function DoctorPortal({ onClose, themeProps }) {
     setTimeout(() => setLocationSavedMsg(""), 5000);
   };
 
-  const getNowTimeStr = () => new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
+  const getNowTimeStr = () => getNowISTTimeStr();
 
   const isExistingPatientBooking = (e) => {
     if (!e) return false;
@@ -973,7 +973,7 @@ export default function DoctorPortal({ onClose, themeProps }) {
   const [activeConsultPatient, setActiveConsultPatient] = useState(null);
   const [sendReceiptPickerPatient, setSendReceiptPickerPatient] = useState(null);
   const [consultForm, setConsultForm] = useState({
-    visitDate: new Date().toISOString().slice(0, 10),
+    visitDate: getTodayISTIso(),
     visitTime: getNowTimeStr(),
     visitTimeSelect: "Custom",
     reason: "Spine & Back Pain",
@@ -989,9 +989,9 @@ export default function DoctorPortal({ onClose, themeProps }) {
 
   // Add Subsequent Visit State
   const [newVisitForm, setNewVisitForm] = useState({
-    date: new Date().toISOString().slice(0, 10),
-    time: "10:30 AM",
-    timeSelect: "10:30 AM",
+    date: getTodayISTIso(),
+    time: getNowTimeStr(),
+    timeSelect: "Custom",
     reason: "Physiotherapy Follow-up Treatment",
     complaint: "",
     diagnosis: "",
@@ -2265,7 +2265,7 @@ export default function DoctorPortal({ onClose, themeProps }) {
       phone: p.phone,
       visitNumber: p.totalVisits || 1,
       date: cleanDateOnly(p.lastVisitDate || p.registrationDate),
-      time: "10:00 AM",
+      time: cleanTimeOnly(p.intakeTime) || getNowISTTimeStr(),
       reason: p.firstVisitReason || "Physiotherapy Rehabilitation",
       complaint: p.complaint || p.firstVisitReason || "Consultation",
       diagnosis: p.lastDiagnosis || p.firstVisitReason || "Under Active Physiotherapy Management",
@@ -2633,7 +2633,8 @@ export default function DoctorPortal({ onClose, themeProps }) {
     const cleanFee = String(convertingLeadForm.fee ?? "200").replace(/[^\d]/g, "") || "200";
     setConvertLoading(true);
     try {
-      // 1. Create or enqueue Patient Record directly into Waiting Queue (matching manual Step 1 Intake)
+      const intakeClock = getNowISTTimeStr();
+      // 1. Create Patient Record directly into Waiting Queue ONLY (no Visit #1 or Receipt until Doctor consults!)
       const pRes = await api.createPatient({
         name: convertingLeadForm.name.trim(),
         age: convertingLeadForm.age ? Number(convertingLeadForm.age) : 30,
@@ -2643,14 +2644,19 @@ export default function DoctorPortal({ onClose, themeProps }) {
         reasonForVisit: convertingLeadForm.reasonForVisit || "Physiotherapy Consultation",
         complaint: convertingLeadForm.complaint || "",
         fee: cleanFee,
+        visitTime: intakeClock,
+        intakeTime: intakeClock,
         status: "Waiting for Doctor",
-        allowExistingOnConvert: true
+        allowExistingOnConvert: true,
+        skipEnquirySync: true
       });
 
       const createdPatient = pRes.patient || {
         ...convertingLeadForm,
         patientId: pRes.patientId || `VPR-${Date.now().toString().slice(-4)}`,
         fee: cleanFee,
+        lastFee: `₹${cleanFee}`,
+        intakeTime: intakeClock,
         status: "Waiting for Doctor",
         totalVisits: 0
       };
@@ -2658,7 +2664,10 @@ export default function DoctorPortal({ onClose, themeProps }) {
       const queuedPatient = {
         ...createdPatient,
         fee: createdPatient.fee || cleanFee,
-        status: "Waiting for Doctor"
+        lastFee: createdPatient.lastFee || `₹${cleanFee}`,
+        intakeTime: createdPatient.intakeTime || intakeClock,
+        status: "Waiting for Doctor",
+        totalVisits: 0
       };
 
       setPatients((prev) => [
@@ -2666,12 +2675,11 @@ export default function DoctorPortal({ onClose, themeProps }) {
         ...prev.filter((p) => String(p.patientId || "").trim() !== String(queuedPatient.patientId || "").trim())
       ]);
 
-      // 2. Mark Enquiry Converted and immediately remove/delete from Website Leads & Google Sheet
+      // 2. Permanently remove converted enquiry from Website Leads & Google Sheet AFTER createPatient synced
       if (convertingLead && (convertingLead.id || convertingLead.enquiryId)) {
         const leadId = convertingLead.id || convertingLead.enquiryId;
-        await api.updateEnquiryStatus(leadId, "Converted", queuedPatient.patientId).catch(() => {});
-        await api.deleteEnquiry(leadId, { phone: convertingLead.phone, altId: convertingLead.enquiryId }).catch(() => {});
         setEnquiries(prev => prev.filter(item => String(item.id || item.enquiryId) !== String(leadId)));
+        await api.deleteEnquiry(leadId, { phone: convertingLead.phone, altId: convertingLead.enquiryId }).catch(() => {});
       }
 
       setConvertingLead(null);
@@ -2680,11 +2688,13 @@ export default function DoctorPortal({ onClose, themeProps }) {
       setLeadActionToast(`✅ ${queuedPatient.name} (${queuedPatient.patientId}) added to Waiting Queue (₹${cleanFee})!`);
       setTimeout(() => setLeadActionToast(""), 5000);
 
-      // Sync records cleanly in background
-      fetchStats();
-      fetchPatients();
-      fetchEnquiries();
-      fetchReviewQueue();
+      // Sync records cleanly after both operations completed
+      await Promise.all([
+        fetchStats(),
+        fetchPatients(),
+        fetchEnquiries(),
+        fetchReviewQueue()
+      ]).catch(() => {});
     } catch (err) {
       alert("Failed to add patient to Waiting Queue: " + err.message);
     } finally {
@@ -2891,8 +2901,8 @@ export default function DoctorPortal({ onClose, themeProps }) {
 
     setEditReceiptForm({
       visitNumber: parseInt(String(visit.visitNumber || 1).replace(/\D/g, ""), 10) || 1,
-      date: visit.date || new Date().toISOString().slice(0, 10),
-      time: visit.time || "10:30 AM",
+      date: visit.date || getTodayISTIso(),
+      time: cleanTimeOnly(visit.time) || getNowISTTimeStr(),
       fee: initialFee,
       reason: visit.reason || visit.treatmentGiven || "",
       diagnosis: visit.diagnosis || selectedPatient?.lastDiagnosis || selectedPatient?.firstVisitReason || "",
@@ -3151,7 +3161,7 @@ export default function DoctorPortal({ onClose, themeProps }) {
 --------------------------------------------
 👤 *Patient Name:* ${patient.name}
 🆔 *Patient ID:* ${patient.patientId}
-📅 *Visit Date & Time:* ${visit.date} ${visit.time ? `(${visit.time})` : ""}
+📅 *Visit Date & Time:* ${cleanDateOnly(visit.date)}${cleanTimeOnly(visit.time) ? ` (${cleanTimeOnly(visit.time)})` : ""}
 🩺 *Reason / Diagnosis:* ${visit.diagnosis || visit.reason || "Physiotherapy Rehabilitation"}
 💊 *Treatment Done:* ${visit.treatmentNotes || "Comprehensive physical evaluation & exercise guidance"}
 💰 *Consultation Fee:* ${cleanFeeDisplay} (Paid & Settled)
@@ -9650,7 +9660,7 @@ _(Saved in patient clinic records)_`;
               <div className="receipt-id-bar">
                 <div><span>Patient ID:</span> <strong>{activeReceipt.patient.patientId}</strong></div>
                 <div><span>Visit Number:</span> <strong>#{activeReceipt.visit.visitNumber || 1}</strong></div>
-                <div><span>Date & Time:</span> <strong>{activeReceipt.visit.date} {activeReceipt.visit.time ? `(${activeReceipt.visit.time})` : ""}</strong></div>
+                <div><span>Date & Time:</span> <strong>{cleanDateOnly(activeReceipt.visit.date)} ({cleanTimeOnly(activeReceipt.visit.time) || getNowISTTimeStr()})</strong></div>
               </div>
 
               {/* Patient Demographics Box */}

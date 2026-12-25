@@ -1137,14 +1137,17 @@ function handleDoctorSyncVisit(ss, data) {
     ? String(data.fee).replace(/[^0-9]/g, "")
     : (data.amount !== undefined && data.amount !== null && String(data.amount).trim() !== "" ? String(data.amount).replace(/[^0-9]/g, "") : "200");
 
+  var visitDateStr = String(data.date || Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd"));
+  var visitTimeStr = String(data.time || Utilities.formatDate(new Date(), "Asia/Kolkata", "hh:mm a"));
+
   var rowVals = [
     data.visitId || "",
     data.patientId || "",
     data.patientName || "",
     data.phone || "",
     data.visitNumber || 1,
-    data.date || new Date().toISOString().slice(0, 10),
-    data.time || "10:00 AM",
+    visitDateStr,
+    visitTimeStr,
     data.reason || "Physiotherapy Rehabilitation",
     data.complaint || "",
     data.diagnosis || "Under Evaluation",
@@ -1161,10 +1164,14 @@ function handleDoctorSyncVisit(ss, data) {
     data.paymentMode || "Cash"
   ];
 
+  // Store date (col 6) and time (col 7) as plain text "@" so Google Sheets never converts them into 1899 LMT Date serials
   if (existingRow > 0) {
+    sheet.getRange(existingRow, 6, 1, 2).setNumberFormat("@");
     sheet.getRange(existingRow, 1, 1, rowVals.length).setValues([rowVals]);
   } else {
-    sheet.appendRow(rowVals);
+    var targetNewRow = sheet.getLastRow() + 1;
+    sheet.getRange(targetNewRow, 6, 1, 2).setNumberFormat("@");
+    sheet.getRange(targetNewRow, 1, 1, rowVals.length).setValues([rowVals]);
   }
 
   logAudit("DOCTOR", AUTHORIZED_DOCTOR_EMAIL, "SYNC_VISIT", data.patientId, "OK");
@@ -1580,6 +1587,7 @@ function collectSheetSnapshotData_(ss) {
   var activePatientPids = {};
   var activePatientPhones = {};
   var waitingPatientPids = {};
+  var waitingPatientPhones = {};
   var patients = [];
   var visits = [];
   var enquiries = [];
@@ -1598,6 +1606,7 @@ function collectSheetSnapshotData_(ss) {
         if (phKey.length === 10) activePatientPhones[phKey] = true;
         if (rawStatus.toLowerCase().indexOf("wait") !== -1) {
           waitingPatientPids[pidKey] = true;
+          if (phKey.length === 10) waitingPatientPhones[phKey] = true;
         }
         rawPatients.push({ r: r, pCols: pCols, pidKey: pidKey, phKey: phKey, rawStatus: rawStatus });
       }
@@ -1610,15 +1619,20 @@ function collectSheetSnapshotData_(ss) {
   var vSheet = ss.getSheetByName("VISITS");
   if (vSheet && vSheet.getLastRow() > 1) {
     var vCols = Math.min(Math.max(vSheet.getLastColumn(), 14), 21);
-    var vData = vSheet.getRange(2, 1, vSheet.getLastRow() - 1, vCols).getValues();
-    vData.forEach(function(r) {
+    var vRange = vSheet.getRange(2, 1, vSheet.getLastRow() - 1, vCols);
+    var vData = vRange.getValues();
+    var vDisplay = vRange.getDisplayValues();
+    vData.forEach(function(r, idx) {
+      var dRow = vDisplay[idx] || [];
       if (r[0] && r[1]) {
         var vPid = String(r[1]).trim().toUpperCase();
         var vPh = normalizePhone(r[3]);
-        var belongsToExisting = Boolean(activePatientPids[vPid] || (vPh.length === 10 && activePatientPhones[vPh]));
+        var exactPidActive = Boolean(activePatientPids[vPid]);
+        var phoneMatchedNonWaiting = Boolean(vPh.length === 10 && activePatientPhones[vPh] && !waitingPatientPhones[vPh]);
+        var belongsToExisting = exactPidActive || phoneMatchedNonWaiting;
         if (!belongsToExisting) return;
-        // Skip visits against a patient explicitly marked Waiting for Doctor unless visit ID matches their exact PID
-        if (waitingPatientPids[vPid]) return;
+        // Never attach any visit row to a Waiting for Doctor patient
+        if (waitingPatientPids[vPid] || (vPh.length === 10 && waitingPatientPhones[vPh] && !exactPidActive)) return;
 
         var rawAmt = vCols >= 16 ? r[15] : "";
         var cleanAmtStr = (rawAmt !== undefined && rawAmt !== null && String(rawAmt).trim() !== "")
@@ -1627,9 +1641,13 @@ function collectSheetSnapshotData_(ss) {
         var formattedDate = (r[5] instanceof Date)
           ? Utilities.formatDate(r[5], "Asia/Kolkata", "yyyy-MM-dd")
           : String(r[5] || "");
-        var formattedTime = (r[6] instanceof Date)
-          ? Utilities.formatDate(r[6], "Asia/Kolkata", "hh:mm a")
-          : String(r[6] || "");
+        // Prefer exact display text from Sheet cell so 1899 LMT Date offsets never shift clock time
+        var rawDispTime = String(dRow[6] || "").trim();
+        var formattedTime = rawDispTime && !/1899|GMT/i.test(rawDispTime)
+          ? rawDispTime
+          : ((r[6] instanceof Date)
+              ? Utilities.formatDate(r[6], ss.getSpreadsheetTimeZone() || "Asia/Kolkata", "hh:mm a")
+              : String(r[6] || ""));
         if (vPid) visitCountByPid[vPid] = (visitCountByPid[vPid] || 0) + 1;
         if (vPh.length === 10) visitCountByPhone[vPh] = (visitCountByPhone[vPh] || 0) + 1;
 

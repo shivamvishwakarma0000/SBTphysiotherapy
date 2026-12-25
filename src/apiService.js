@@ -25,7 +25,7 @@ import {
 } from "./supabaseClient";
 import defaultSeedPatients from "../data/patients.json";
 import defaultSeedVisits from "../data/visits.json";
-import { cleanDateOnly, cleanTimeOnly, getTodayISTString, getTodayISTIso, parseDateToTimestampIST, isSameDayIST } from "./receiptUtils";
+import { cleanDateOnly, cleanTimeOnly, getTodayISTString, getTodayISTIso, getNowISTTimeStr, parseDateToTimestampIST, isSameDayIST } from "./receiptUtils";
 
 export {
   getSupabaseConfig,
@@ -34,7 +34,10 @@ export {
   testSupabaseConnection,
   getSupabaseSchemaSql,
   supabasePushAllData,
-  supabasePullAllData
+  supabasePullAllData,
+  cleanDateOnly,
+  cleanTimeOnly,
+  getNowISTTimeStr
 };
 
 const DEFAULT_DOCTOR_EMAIL = "shivamupsc8@gmail.com";
@@ -711,7 +714,16 @@ export function deduplicatePatientsAndMergeVisits(rawPatients = [], rawVisits = 
     canonicalPatients.push(canonical);
   });
 
-  // Re-point visits onto their canonical patient (matching phone first if visit has mismatched legacy ID)
+  // Re-point visits onto their canonical patient (NEVER attach orphan visits from deleted patient IDs onto Waiting Queue patients!)
+  const activeIdUpperSet = new Set();
+  const activeIdNormSet = new Set();
+  safePatients.forEach(pt => {
+    const u = String(pt.patientId || "").trim().toUpperCase();
+    const n = normalizePatientIdKey(u);
+    if (u) activeIdUpperSet.add(u);
+    if (n) activeIdNormSet.add(n);
+  });
+
   const repointedVisits = [];
   const visitKeySet = new Set();
   safeVisits.forEach(v => {
@@ -720,6 +732,14 @@ export function deduplicatePatientsAndMergeVisits(rawPatients = [], rawVisits = 
     const normPid = normalizePatientIdKey(rawPid);
     const idTarget = redirectById.get(rawPid) || redirectById.get(normPid);
     const phoneTarget = vPh.length === 10 ? canonicalByPhone.get(vPh) : null;
+
+    // If visit explicitly carries a different patientId that does NOT exist in safePatients (deleted patient's leftover row),
+    // never attach it to a newly intaked "Waiting for Doctor" patient!
+    const isOrphanDeletedPid = Boolean(rawPid && !activeIdUpperSet.has(rawPid) && !activeIdNormSet.has(normPid));
+    if (isOrphanDeletedPid && phoneTarget && String(phoneTarget.status || "").toLowerCase().includes("wait") && (Number(phoneTarget.totalVisits) || 0) === 0) {
+      return;
+    }
+
     const targetCanonical =
       (idTarget && (!phoneTarget || idTarget.patientId === phoneTarget.patientId) ? idTarget : phoneTarget) ||
       canonicalPatients.find(cp => doesVisitBelongToPatient(v, cp));
@@ -745,7 +765,22 @@ export function deduplicatePatientsAndMergeVisits(rawPatients = [], rawVisits = 
 
   // Keep each canonical patient's totals consistent with re-pointed visits
   canonicalPatients.forEach(cp => {
+    const cpPidUpper = String(cp.patientId || "").trim().toUpperCase();
+    const cpPidNorm = normalizePatientIdKey(cpPidUpper);
     const pVisits = repointedVisits.filter(v => doesVisitBelongToPatient(v, cp));
+    const isExplicitWaitingZeroVisits =
+      String(cp.status || "").toLowerCase().includes("wait") &&
+      !pVisits.some(v => {
+        const vp = String(v.patientId || "").trim().toUpperCase();
+        return vp === cpPidUpper || normalizePatientIdKey(vp) === cpPidNorm;
+      });
+
+    if (isExplicitWaitingZeroVisits) {
+      cp.status = "Waiting for Doctor";
+      cp.totalVisits = 0;
+      return;
+    }
+
     if (pVisits.length > 0) {
       cp.totalVisits = pVisits.length;
       const sortedDates = pVisits
@@ -1075,13 +1110,29 @@ export async function restoreFromGoogleSheets() {
         const sheetReturnedPatients = Array.isArray(data.patients) ? data.patients : [];
 
         const sheetReturnedVisits = Array.isArray(data.visits) ? data.visits : [];
+        const sheetWaitingPids = new Set();
+        const sheetActivePids = new Set();
+        sheetReturnedPatients.forEach(sp => {
+          if (!sp || !sp.patientId) return;
+          const spId = String(sp.patientId).trim().toUpperCase();
+          sheetActivePids.add(spId);
+          sheetActivePids.add(normalizePatientIdKey(spId));
+          if (String(sp.status || "").toLowerCase().includes("wait")) {
+            sheetWaitingPids.add(spId);
+          }
+        });
+
         const sheetVisitPids = new Set();
         const sheetVisitPhones = new Set();
         sheetReturnedVisits.forEach(sv => {
           if (!sv) return;
-          if (sv.patientId) sheetVisitPids.add(String(sv.patientId).trim().toUpperCase());
+          const svPid = String(sv.patientId || "").trim().toUpperCase();
+          if (svPid && sheetWaitingPids.has(svPid)) return;
+          if (svPid) sheetVisitPids.add(svPid);
           const ph = String(sv.phone || "").replace(/\D/g, "").slice(-10);
-          if (ph.length === 10) sheetVisitPhones.add(ph);
+          if (ph.length === 10 && (!svPid || sheetActivePids.has(svPid) || sheetActivePids.has(normalizePatientIdKey(svPid)))) {
+            sheetVisitPhones.add(ph);
+          }
         });
 
         // 1. Authoritative Google Sheets Patients (only 45s in-flight delete guard hides Sheet rows; permanent stale tombstones never hide live Sheet patients across devices)
@@ -1176,7 +1227,8 @@ export async function restoreFromGoogleSheets() {
             vMap.set(cleanVId, {
               ...rv,
               visitId: cleanVId,
-              date: rv.date ? String(rv.date).replace(/2000/g, "2026") : rv.date
+              date: rv.date ? cleanDateOnly(String(rv.date).replace(/2000/g, "2026")) : rv.date,
+              time: rv.time ? cleanTimeOnly(rv.time) : rv.time
             });
             nextConfirmedVisits.add(cleanVId);
           }
@@ -1574,6 +1626,11 @@ export const api = {
     const matchedVisits = visits.filter(v => {
       if (!v || !v.visitId) return false;
       if (deletedVisitIds.has(v.visitId)) return false;
+      if (String(patient.status || "").toLowerCase().includes("wait") && (Number(patient.totalVisits) || 0) === 0) {
+        const vPid = String(v.patientId || "").trim().toUpperCase();
+        const pPid = String(patient.patientId || "").trim().toUpperCase();
+        if (vPid !== pPid && normalizePatientIdKey(vPid) !== normalizePatientIdKey(pPid)) return false;
+      }
       return doesVisitBelongToPatient(v, patient);
     });
 
@@ -1668,15 +1725,26 @@ export const api = {
           existing.firstVisitReason = payload.firstVisitReason || payload.reasonForVisit;
         }
         if (payload.fee !== undefined && payload.fee !== "") {
-          existing.fee = String(payload.fee);
+          existing.lastFee = String(payload.fee).startsWith("₹") ? String(payload.fee) : `₹${String(payload.fee).replace(/[^0-9]/g, "")}`;
+          existing.fee = existing.lastFee;
         }
         if (payload.status === "Waiting for Doctor") {
           existing.status = "Waiting for Doctor";
-          existing.intakeTime = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
+          existing.intakeTime = getNowISTTimeStr();
+          existing.totalVisits = 0;
+          existing.lastDiagnosis = "";
+          existing._pendingCloudSync = true;
+          // Purge any stale orphan visits for this patient before entering Waiting Queue fresh
+          const cleanExVisits = visits.filter(v => !doesVisitBelongToPatient(v, existing));
+          setLocal(KEYS.VISITS, cleanExVisits);
         }
+        markRecentSheetOp("upsert", existing.patientId);
         setLocal(KEYS.PATIENTS, patients);
         try { supabaseUpsertPatient(existing).catch(() => {}); } catch (_) {}
-        syncToGoogleSheets("sync_patient", existing);
+        await Promise.race([
+          syncToGoogleSheets("sync_patient", existing).catch(() => {}),
+          new Promise(r => setTimeout(r, 4500))
+        ]);
         return { ok: true, patient: existing, reusedExisting: true };
       }
 
@@ -1697,7 +1765,7 @@ export const api = {
       markRecentSheetOp("upsert", newId);
     } catch (_) {}
     const todayStr = getTodayISTIso();
-    const intakeTimeStr = payload.visitTime || payload.intakeTime || new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
+    const intakeTimeStr = cleanTimeOnly(payload.visitTime || payload.intakeTime) || getNowISTTimeStr();
 
     const newPatient = {
       patientId: newId,
@@ -1722,45 +1790,62 @@ export const api = {
       _pendingCloudSync: true
     };
 
+    // Guard: Remove any stale deleted-patient orphan visits matching this phone so new Waiting Queue intake NEVER gets promoted to Visit #1!
+    const activeIdsSet = new Set(patients.map(p => String(p?.patientId || "").trim().toUpperCase()).filter(Boolean));
+    const cleanedVisits = visits.filter(v => {
+      if (!v) return false;
+      const vPh = String(v.phone || "").replace(/\D/g, "").slice(-10);
+      const vPid = String(v.patientId || "").trim().toUpperCase();
+      if (normPh.length === 10 && vPh === normPh && (!vPid || !activeIdsSet.has(vPid))) {
+        return false;
+      }
+      return true;
+    });
+    if (cleanedVisits.length !== visits.length) {
+      setLocal(KEYS.VISITS, cleanedVisits);
+    }
+
     patients.unshift(newPatient);
     setLocal(KEYS.PATIENTS, patients);
 
-    // Auto-link and mark any matching consultation lead as Converted/Enrolled
-    try {
-      const cleanPatientPhone = String(newPatient.phone || "").replace(/\D/g, "").slice(-10);
-      const enquiries = getLocal(KEYS.ENQUIRIES, []);
-      let enqUpdated = false;
-      enquiries.forEach(e => {
-        const cleanEPhone = String(e.phone || "").replace(/\D/g, "").slice(-10);
-        if (
-          (cleanPatientPhone && cleanEPhone && cleanPatientPhone === cleanEPhone) ||
-          (payload.convertedEnquiryId && String(e.id || e.enquiryId) === String(payload.convertedEnquiryId))
-        ) {
-          e.status = "Converted";
-          e.linkedPatientId = newPatient.patientId;
-          e.convertedAt = new Date().toISOString();
-          enqUpdated = true;
-          try {
-            supabaseUpsertEnquiry(e).catch(() => {});
-            syncToGoogleSheets("sync_enquiry", e);
-          } catch (_) {}
+    // Auto-link and mark any matching consultation lead unless Direct Intake is about to delete it
+    if (!payload.skipEnquirySync) {
+      try {
+        const cleanPatientPhone = String(newPatient.phone || "").replace(/\D/g, "").slice(-10);
+        const enquiries = getLocal(KEYS.ENQUIRIES, []);
+        let enqUpdated = false;
+        enquiries.forEach(e => {
+          const cleanEPhone = String(e.phone || "").replace(/\D/g, "").slice(-10);
+          if (
+            (cleanPatientPhone && cleanEPhone && cleanPatientPhone === cleanEPhone) ||
+            (payload.convertedEnquiryId && String(e.id || e.enquiryId) === String(payload.convertedEnquiryId))
+          ) {
+            e.status = "Converted";
+            e.linkedPatientId = newPatient.patientId;
+            e.convertedAt = new Date().toISOString();
+            enqUpdated = true;
+            try {
+              supabaseUpsertEnquiry(e).catch(() => {});
+              syncToGoogleSheets("sync_enquiry", e);
+            } catch (_) {}
+          }
+        });
+        if (enqUpdated) {
+          setLocal(KEYS.ENQUIRIES, enquiries);
         }
-      });
-      if (enqUpdated) {
-        setLocal(KEYS.ENQUIRIES, enquiries);
+      } catch (e) {
+        console.warn("Auto-linking lead notice:", e);
       }
-    } catch (e) {
-      console.warn("Auto-linking lead notice:", e);
     }
 
-    // Real-time Push to Supabase PostgreSQL + Google Sheets (non-blocking fast save; awaits max 80ms so UI responds immediately)
+    // Real-time Push to Supabase PostgreSQL + Google Sheets (await up to 4.5s so Google Sheet commits before tab refresh)
     try {
       supabaseUpsertPatient(newPatient).catch(err => console.warn("Supabase patient create notice:", err));
     } catch (_) {}
 
     await Promise.race([
       syncToGoogleSheets("sync_patient", newPatient).catch(() => {}),
-      new Promise(r => setTimeout(r, 1200))
+      new Promise(r => setTimeout(r, 4500))
     ]);
 
     return { ok: true, patient: newPatient };
@@ -1795,6 +1880,8 @@ export const api = {
       ? existingVisits[0]
       : (!consultData.allowTwiceInDay ? sameDayExisting : null);
 
+    const resolvedConsultTime = cleanTimeOnly(consultData.visitTime) || getNowISTTimeStr();
+
     if (existingV) {
       visitNum = parseInt(String(existingV.visitNumber || 1).replace(/\D/g, ""), 10) || 1;
       newVisit = {
@@ -1805,7 +1892,7 @@ export const api = {
         phone: patient.phone,
         visitNumber: visitNum,
         date: targetConsultDate,
-        time: consultData.visitTime || existingV.time || new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true }),
+        time: resolvedConsultTime,
         reason: consultData.reason || existingV.reason || patient.firstVisitReason || "Physiotherapy Consultation",
         complaint: consultData.complaint || existingV.complaint || patient.complaint || "Pain / Mobility limitation",
         duration: consultData.duration || existingV.duration || patient.duration || "",
@@ -1826,7 +1913,7 @@ export const api = {
         phone: patient.phone,
         visitNumber: visitNum,
         date: consultData.visitDate || todayStr,
-        time: consultData.visitTime || new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true }),
+        time: resolvedConsultTime,
         reason: consultData.reason || patient.firstVisitReason || "Physiotherapy Consultation",
         complaint: consultData.complaint || patient.complaint || "Pain / Mobility limitation",
         duration: consultData.duration || patient.duration || "",
@@ -2327,7 +2414,7 @@ export const api = {
     }
     const maxVisitNum = existingVisits.reduce((mx, v) => Math.max(mx, parseInt(String(v.visitNumber || 0).replace(/\D/g, ""), 10) || 0), 0);
     const visitNumber = payload.visitNumber || (Math.max(existingVisits.length, maxVisitNum) + 1);
-    const visitTimeStr = payload.visitTime || payload.time || new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
+    const visitTimeStr = cleanTimeOnly(payload.visitTime || payload.time) || getNowISTTimeStr();
     const cleanFeeRaw = payload.fee !== undefined && payload.fee !== null ? String(payload.fee).trim() : "";
     const feeStr = cleanFeeRaw !== ""
       ? (cleanFeeRaw === "0" || cleanFeeRaw.toLowerCase().includes("pkg") || cleanFeeRaw.toLowerCase().includes("package")
@@ -3336,9 +3423,13 @@ export const patientApi = {
         ) || storedPatient;
     }
 
-    // Strict patientId-safe visit matching (zero clashing across patients)
+    const isWaitingPatientRec =
+      String(p.status || "").toLowerCase().includes("wait") &&
+      (Number(p.totalVisits) || 0) === 0;
+
+    // Strict patientId-safe visit matching (zero clashing across patients; never attach orphan visits to Waiting patients)
     const freshDelFinal = new Set(getLocal(KEYS.DELETED_VISIT_IDS, []));
-    const visits = allVisits.filter(v => {
+    const visits = isWaitingPatientRec ? [] : allVisits.filter(v => {
       if (!v || !v.visitId || freshDelFinal.has(v.visitId)) return false;
       return doesVisitBelongToPatient(v, p);
     });
@@ -3387,7 +3478,7 @@ export const patientApi = {
       ok: true,
       patient: p,
       stats: {
-        totalVisits: Math.max(p.totalVisits || 1, dedupedVisits.length),
+        totalVisits: isWaitingPatientRec ? 0 : Math.max(Number(p.totalVisits) || 0, dedupedVisits.length),
         firstVisitDate: p.registrationDate,
         lastVisitDate: dedupedVisits[0]?.date || p.lastVisitDate || p.registrationDate,
         daysInRecovery: 1,

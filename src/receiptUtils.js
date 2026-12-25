@@ -23,6 +23,26 @@ export const getTodayISTIso = () => {
   return `${y}-${m}-${d}`;
 };
 
+export const getNowISTTimeStr = () => {
+  try {
+    return new Date()
+      .toLocaleTimeString("en-IN", {
+        timeZone: "Asia/Kolkata",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: true
+      })
+      .replace(/\b(am|pm)\b/i, (m) => m.toUpperCase());
+  } catch {
+    const istDate = getTodayISTDateObj();
+    let h = istDate.getHours();
+    const min = String(istDate.getMinutes()).padStart(2, "0");
+    const period = h >= 12 ? "PM" : "AM";
+    h = h % 12 || 12;
+    return `${String(h).padStart(2, "0")}:${min} ${period}`;
+  }
+};
+
 export const parseDateToTimestampIST = (d) => {
   if (!d) return 0;
   const cleaned = cleanDateOnly(d);
@@ -98,11 +118,30 @@ export const cleanDateOnly = (d) => {
 export const cleanTimeOnly = (t) => {
   if (!t) return "";
   const s = String(t).trim();
+  if (!s) return "";
 
-  // 1. Check if already clean 12-hr with AM/PM like "08:58 PM" or "8:58 PM"
+  // Handle Google Sheets 1899 Date serial artifact (ISO GMT string like 1899-12-30T13:18:50.000Z)
+  if (/^\d{4}-\d{2}-\d{2}T/.test(s)) {
+    const d = new Date(s);
+    if (!isNaN(d.getTime())) {
+      try {
+        // Use LMT correction if year <= 1900 (Google Sheets stores 1899-12-30 at LMT +05:21:10 instead of IST +05:30)
+        const baseMs = d.getFullYear() <= 1900 ? d.getTime() + ((5 * 60 + 21) * 60000) : d.getTime() + ((5 * 60 + 30) * 60000);
+        const shifted = new Date(baseMs);
+        let h = shifted.getUTCHours();
+        const m = String(shifted.getUTCMinutes()).padStart(2, "0");
+        const period = h >= 12 ? "PM" : "AM";
+        h = h % 12 || 12;
+        return `${String(h).padStart(2, "0")}:${m} ${period}`;
+      } catch (_) {}
+    }
+  }
+
+  // 1. Check if already clean 12-hr with AM/PM like "08:58 PM" or "8:58 pm"
   const ampmMatch = s.match(/(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)/i);
   if (ampmMatch) {
     let hr = parseInt(ampmMatch[1], 10);
+    hr = hr % 12 || 12;
     return `${String(hr).padStart(2, "0")}:${ampmMatch[2]} ${ampmMatch[3].toUpperCase()}`;
   }
 
@@ -208,7 +247,9 @@ export const buildReceiptPDF = (receipt) => {
   doc.setFont("helvetica", "normal");
   doc.text(`Patient ID: ${patient.patientId}`, 130, 68);
   doc.text(`Visit No: #${visit.visitNumber || 1} (Day ${visit.visitNumber || 1})`, 20, 75);
-  doc.text(`Date & Time: ${cleanDateOnly(visit.date)} ${visit.time || ""}`, 130, 75);
+  const displayReceiptDate = cleanDateOnly(visit.date);
+  const displayReceiptTime = cleanTimeOnly(visit.time) || getNowISTTimeStr();
+  doc.text(`Date & Time: ${displayReceiptDate} (${displayReceiptTime})`, 125, 75);
 
   // Demographics Section Box
   doc.roundedRect(15, 84, 180, 132, 2, 2, "D");

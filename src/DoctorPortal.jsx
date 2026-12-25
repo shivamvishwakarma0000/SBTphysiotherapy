@@ -59,7 +59,7 @@ function PaymentModeSlider({ value = "Cash", onChange, compact = false, label = 
       className={`pm-slider-wrap ${compact ? "is-compact" : ""}`}
       onClick={(e) => e.stopPropagation()}
     >
-      <span className="pm-slider-label">{label}</span>
+      {label ? <span className="pm-slider-label">{label}</span> : null}
       <div
         className={`pm-slider-track ${isUpi ? "is-upi" : "is-cash"}`}
         role="group"
@@ -74,7 +74,7 @@ function PaymentModeSlider({ value = "Cash", onChange, compact = false, label = 
             if (onChange) onChange("Cash");
           }}
         >
-          💵 Cash
+          Cash
         </button>
         <button
           type="button"
@@ -84,7 +84,7 @@ function PaymentModeSlider({ value = "Cash", onChange, compact = false, label = 
             if (onChange) onChange("UPI");
           }}
         >
-          📲 UPI
+          UPI
         </button>
       </div>
     </div>
@@ -1199,25 +1199,6 @@ export default function DoctorPortal({ onClose, themeProps }) {
     setShareFeedback(`📲 WhatsApp Review message launched for ${targetName}! Moved to Already Sent.`);
     setTimeout(() => setShareFeedback(""), 4500);
     return true;
-  };
-
-  const [copiedReviewId, setCopiedReviewId] = useState("");
-  const handleCopyReviewLink = async (item) => {
-    if (!item) return;
-    const targetName = item.patientName || item.name || "Patient";
-    const msg = generateReviewWhatsAppMessage(targetName, reviewUrlInput);
-    try {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        await navigator.clipboard.writeText(msg);
-      }
-      setCopiedReviewId(item.queueId || targetName);
-      setTimeout(() => setCopiedReviewId(""), 2200);
-      setShareFeedback(`📋 Review link & message copied for ${targetName}!`);
-      setTimeout(() => setShareFeedback(""), 3200);
-    } catch (_) {
-      setShareFeedback("⚠️ Unable to copy — use Send Review button.");
-      setTimeout(() => setShareFeedback(""), 3000);
-    }
   };
 
   const handleDismissReview = (itemOrId) => {
@@ -4446,9 +4427,14 @@ _(Saved in patient clinic records)_`;
                     <div className="waiting-card-body" style={{ cursor: "pointer" }} onClick={() => openPatientProfile(p.patientId)} title="Tap to open patient overview">
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
                         <h3 className="waiting-patient-name" style={{ margin: 0 }}>{p.name}</h3>
-                        <span style={{ fontSize: "11.5px", fontWeight: "800", color: "#1D4ED8", background: "#EFF6FF", border: "1px solid #BFDBFE", padding: "2px 8px", borderRadius: "999px", whiteSpace: "nowrap" }}>
+                        <button
+                          type="button"
+                          className="waiting-overview-pill-btn"
+                          onClick={(e) => { e.stopPropagation(); openPatientProfile(p.patientId); }}
+                          style={{ fontSize: "11.5px", fontWeight: "800", color: "#1D4ED8", background: "#EFF6FF", border: "1px solid #BFDBFE", padding: "3px 9px", borderRadius: "999px", whiteSpace: "nowrap", cursor: "pointer" }}
+                        >
                           👁️ Overview
-                        </span>
+                        </button>
                       </div>
                       <p className="waiting-patient-sub">
                         {p.age} Yrs • {p.gender} • <strong>Phone:</strong> +91 {p.phone}
@@ -4463,7 +4449,7 @@ _(Saved in patient clinic records)_`;
                       <div style={{ marginTop: "8px" }}>
                         <PaymentModeSlider
                           compact
-                          label={`💳 Fee ${p.lastFee || (p.fee ? `₹${String(p.fee).replace(/[^\d]/g, "")}` : "₹200")}`}
+                          label={`Fee ${p.lastFee || (p.fee ? `₹${String(p.fee).replace(/[^\d]/g, "")}` : "₹200")}`}
                           value={p.paymentMode || "Cash"}
                           onChange={(mode) => handleUpdatePatientPaymentMode(p, mode)}
                         />
@@ -4476,42 +4462,32 @@ _(Saved in patient clinic records)_`;
                       )}
                     </div>
 
-                    <div className="waiting-card-actions" style={{ display: "flex", flexDirection: "column", gap: "10px", marginTop: "14px", width: "100%" }}>
+                    <div className="waiting-card-actions" style={{ display: "flex", flexDirection: "column", gap: "8px", marginTop: "12px", width: "100%" }}>
                       <button
                         type="button"
                         className="primary-btn consult-start-btn"
                         disabled={processingQueuePatientId === p.patientId}
-                        style={{ width: "100%", minHeight: "44px", height: "auto", padding: "11px 16px", fontSize: "13.5px", fontWeight: "800", display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", borderRadius: "10px" }}
+                        style={{ width: "100%", minHeight: "42px", height: "auto", padding: "10px 14px", fontSize: "13.5px", fontWeight: "800", display: "flex", alignItems: "center", justifyContent: "center", gap: "7px", borderRadius: "10px", background: "linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%)", border: "none", color: "#FFFFFF" }}
                         onClick={() => handleOpenConsultationModal(p)}
                       >
-                        🩺 Consult &amp; Issue Receipt
+                        Consult &amp; Issue Receipt →
                       </button>
                       <div className="waiting-secondary-row" style={{ display: "flex", gap: "8px", width: "100%", alignItems: "stretch" }}>
                         <button
                           type="button"
                           className="secondary-btn"
                           disabled={processingQueuePatientId === p.patientId}
-                          style={{ flex: "1 1 auto", minWidth: 0, minHeight: "42px", height: "auto", background: "#EFF6FF", color: "#1D4ED8", border: "1.5px solid #93C5FD", fontSize: "12.5px", fontWeight: "800", padding: "9px 10px", borderRadius: "10px", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "4px" }}
-                          onClick={() => openPatientProfile(p.patientId)}
-                          title="View Waiting Patient Overview & Payment Mode"
-                        >
-                          👁️ Overview
-                        </button>
-                        <button
-                          type="button"
-                          className="secondary-btn"
-                          disabled={processingQueuePatientId === p.patientId}
-                          style={{ flex: "1.4 1 auto", minWidth: 0, minHeight: "42px", height: "auto", background: "#ecfdf5", color: "#047857", border: "1.5px solid #86efac", fontSize: "12.5px", fontWeight: "800", padding: "9px 10px", borderRadius: "10px", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "5px", opacity: processingQueuePatientId === p.patientId ? 0.6 : 1 }}
+                          style={{ flex: "1 1 auto", minWidth: 0, minHeight: "38px", height: "auto", background: "#ECFDF5", color: "#047857", border: "1.5px solid #86EFAC", fontSize: "12.5px", fontWeight: "800", padding: "7px 12px", borderRadius: "10px", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "5px", opacity: processingQueuePatientId === p.patientId ? 0.6 : 1 }}
                           onClick={() => handleDirectEnrollFromQueue(p)}
                           title="Directly mark enrolled & active"
                         >
-                          {processingQueuePatientId === p.patientId ? "⏳..." : "✅ Active"}
+                          {processingQueuePatientId === p.patientId ? "⏳ Processing..." : "✅ Mark Active"}
                         </button>
                         <button
                           type="button"
                           className="secondary-btn delete-action"
                           disabled={processingQueuePatientId === p.patientId}
-                          style={{ flex: "0 0 42px", width: "42px", minHeight: "42px", height: "auto", background: "#dc2626", color: "#ffffff", border: "1.5px solid #b91c1c", fontSize: "16px", fontWeight: "800", padding: "0", borderRadius: "10px", display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}
+                          style={{ flex: "0 0 42px", width: "42px", minHeight: "38px", height: "auto", background: "#FEF2F2", color: "#DC2626", border: "1.5px solid #FECACA", fontSize: "15px", fontWeight: "900", padding: "0", borderRadius: "10px", display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}
                           onClick={() => handleDeletePatient(p.patientId, p.name)}
                           title="Cancel / Delete Intake"
                         >
@@ -4926,30 +4902,9 @@ _(Saved in patient clinic records)_`;
                               boxSizing: "border-box"
                             }}
                           >
-                            <span>💬 {isSent ? "Re-Send Review" : "Send Review"}</span>
+                            <span>💬 {isSent ? "Re-Send Review" : "Send Review Link on WhatsApp"}</span>
                             <span style={{ fontSize: "14px", fontWeight: "900" }}>➔</span>
                           </a>
-
-                          <button
-                            type="button"
-                            className="review-copy-msg-btn"
-                            onClick={() => handleCopyReviewLink(q)}
-                            title="Copy personalized review link & message"
-                            style={{
-                              minHeight: "34px",
-                              padding: "6px 10px",
-                              borderRadius: "8px",
-                              background: copiedReviewId === q.queueId ? "#dcfce7" : "#f1f5f9",
-                              color: copiedReviewId === q.queueId ? "#15803d" : "#334155",
-                              border: copiedReviewId === q.queueId ? "1px solid #86efac" : "1px solid #cbd5e1",
-                              fontSize: "11.5px",
-                              fontWeight: "800",
-                              cursor: "pointer",
-                              whiteSpace: "nowrap"
-                            }}
-                          >
-                            {copiedReviewId === q.queueId ? "✅ Copied" : "📋 Copy"}
-                          </button>
 
                           {!isSent && (
                             <button
@@ -7341,7 +7296,7 @@ _(Saved in patient clinic records)_`;
                         style={{ background: "rgba(255, 255, 255, 0.14)", color: "#e0f2fe", border: "1.5px solid rgba(125, 211, 252, 0.5)" }}
                         onClick={() => openQuickDailyVisitModal(selectedPatient)}
                       >
-                        ➕ Custom Visit
+                        <span style={{ color: "#ffffff", fontWeight: 900 }}>＋</span> Custom Visit
                       </button>
                     )}
 
@@ -7389,22 +7344,17 @@ _(Saved in patient clinic records)_`;
             </div>
 
             <div className="profile-body">
-              {/* PAYMENT MODE & CONSULTATION FEE OVERVIEW BAR (Cash Default <-> UPI 1-Tap Slider) */}
-              <div className="profile-payment-overview-card">
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-                  <span style={{ fontSize: "12.5px", fontWeight: "800", color: "#1E3A8A" }}>
-                    💳 Consultation Fee &amp; Payment Overview
-                  </span>
-                  <span style={{ fontSize: "12px", fontWeight: "900", background: "#EFF6FF", color: "#1D4ED8", border: "1px solid #93C5FD", padding: "3px 10px", borderRadius: "999px" }}>
-                    {selectedPatient.lastFee || (selectedPatient.fee ? `₹${String(selectedPatient.fee).replace(/[^\d]/g, "")}` : "₹200")} • {normalizePaymentMode(selectedPatient.paymentMode)}
-                  </span>
+              {/* Show sleek Fee & Payment Mode bar inside Overview ONLY for Waiting Queue patients */}
+              {selectedPatient.status === "Waiting for Doctor" && (
+                <div className="profile-payment-overview-card">
+                  <PaymentModeSlider
+                    compact
+                    label={`💳 Fee ${selectedPatient.lastFee || (selectedPatient.fee ? `₹${String(selectedPatient.fee).replace(/[^\d]/g, "")}` : "₹200")}`}
+                    value={selectedPatient.paymentMode || "Cash"}
+                    onChange={(mode) => handleUpdatePatientPaymentMode(selectedPatient, mode)}
+                  />
                 </div>
-                <PaymentModeSlider
-                  label="Select Mode:"
-                  value={selectedPatient.paymentMode || "Cash"}
-                  onChange={(mode) => handleUpdatePatientPaymentMode(selectedPatient, mode)}
-                />
-              </div>
+              )}
               {/* BIG RECOVERY & TREATMENT COMPLETE CELEBRATION BOX */}
               {selectedPatient.status === "Completed" && (
                 <div style={{
@@ -10971,9 +10921,8 @@ _(Saved in patient clinic records)_`;
             <p>Dr. Satyam Vishwakarma • Vindhy Physio</p>
           </div>
           <button
-            className="close-sheet-btn"
+            className="close-sheet-btn doctor-more-close-btn"
             onClick={() => setShowDoctorMore(false)}
-            style={{ background: "rgba(255, 255, 255, 0.16)", color: "#ffffff", border: "1px solid rgba(255, 255, 255, 0.3)", borderRadius: "10px" }}
             aria-label="Close Doctor Control Center"
           >
             ✕
@@ -11020,20 +10969,20 @@ _(Saved in patient clinic records)_`;
         <div className="more-sheet-grid">
           <button
             type="button"
-            className="more-sheet-item"
+            className="more-sheet-item dm-row-reviews"
             onClick={() => {
               selectDoctorTab("reviews");
               fetchReviewQueue();
             }}
             style={{ padding: "12px 14px" }}
           >
-            <span className="sheet-icon amber">⭐</span>
+            <span className="sheet-icon">⭐</span>
             <div className="sheet-info">
               <strong style={{ fontSize: "14px" }}>
                 Post-Consultation Reviews
                 {pendingReviews && pendingReviews.length > 0 && (
-                  <span style={{ fontSize: "12px", fontWeight: "700", color: readyReviews.length > 0 ? "#10b981" : "#0284c7", marginLeft: "6px" }}>
-                    ({readyReviews.length > 0 ? `${readyReviews.length} Ready` : `${pendingReviews.length} Scheduled`})
+                  <span style={{ fontSize: "11.5px", fontWeight: "800", background: readyReviews.length > 0 ? "#DCFCE7" : "#EFF6FF", color: readyReviews.length > 0 ? "#047857" : "#1D4ED8", border: readyReviews.length > 0 ? "1px solid #86EFAC" : "1px solid #BFDBFE", padding: "1px 7px", borderRadius: "999px", marginLeft: "6px" }}>
+                    {readyReviews.length > 0 ? `${readyReviews.length} Ready` : `${pendingReviews.length} Scheduled`}
                   </span>
                 )}
               </strong>
@@ -11041,8 +10990,8 @@ _(Saved in patient clinic records)_`;
             <span className="more-arrow">›</span>
           </button>
 
-          <button className="more-sheet-item" onClick={() => selectDoctorTab("settings")} style={{ padding: "12px 14px" }}>
-            <span className="sheet-icon teal">⚙️</span>
+          <button className="more-sheet-item dm-row-settings" onClick={() => selectDoctorTab("settings")} style={{ padding: "12px 14px" }}>
+            <span className="sheet-icon">⚙️</span>
             <div className="sheet-info">
               <strong style={{ fontSize: "14px" }}>Cloud Settings &amp; 11:40 PM Drive Backup</strong>
             </div>
@@ -11051,7 +11000,7 @@ _(Saved in patient clinic records)_`;
 
           <button
             type="button"
-            className="more-sheet-item exit-clinic-clean-btn"
+            className="more-sheet-item dm-row-exit"
             onClick={(e) => {
               e.stopPropagation();
               setShowDoctorMore(false);
@@ -11067,7 +11016,7 @@ _(Saved in patient clinic records)_`;
             }}
             style={{ padding: "12px 14px" }}
           >
-            <span className="sheet-icon" style={{ background: "#eff6ff", color: "#1d4ed8" }}>🌐</span>
+            <span className="sheet-icon">🌐</span>
             <div className="sheet-info">
               <strong style={{ fontSize: "14px", color: "#0f172a" }}>Exit to Clinic Website</strong>
               <small style={{ display: "block", fontSize: "11px", color: "#64748b", fontWeight: "600" }}>Return to public Vindhy Physio homepage</small>

@@ -385,28 +385,28 @@ export const EXERCISE_CATEGORIES = [
     similarGroupId: "08-knee-acl",
     cards: [
       {
-        title: "Ankle Pumps & Deep Breathing", focus: "Mobility", level: "Gentle", dosage: "Every 1–2 hrs × 15–20 reps",
-        shortTip: "Pump ankles smoothly while taking calm deep belly breaths.",
-        shortBenefit: "Supports circulation & lungs", shortCaution: "Perform gently after clearance",
-        thumbSrc: "/exercises/12-post-surgery-recovery/thumb-01-ankle-pumps-breathing.webp", src: "/exercises/12-post-surgery-recovery/01-ankle-pumps-breathing.webp", alt: "01 Ankle Pumps & Deep Breathing physiotherapy exercise chart"
+        title: "Deep Breathing", focus: "Mobility", level: "Gentle", dosage: "5–10 reps (3–5× daily)",
+        shortTip: "Breathe in slowly through your nose.",
+        shortBenefit: "Improves oxygen and reduces stress", shortCaution: "Avoid hyperventilation",
+        thumbSrc: "/exercises/12-post-surgery-recovery/thumb-01-deep-breathing.webp", src: "/exercises/12-post-surgery-recovery/01-deep-breathing.webp", alt: "01 Deep Breathing physiotherapy exercise chart"
       },
       {
-        title: "Supported Quad Isometric", focus: "Strength", level: "Gentle", dosage: "2–3 sets × 10–12 reps",
-        shortTip: "Tighten front thigh pressing back of knee softly down 5 sec.",
-        shortBenefit: "Rebuilds early quad control", shortCaution: "Follow surgical weight limits",
-        thumbSrc: "/exercises/12-post-surgery-recovery/thumb-02-supported-quad-isometric.webp", src: "/exercises/12-post-surgery-recovery/02-supported-quad-isometric.webp", alt: "02 Supported Quad Isometric physiotherapy exercise chart"
+        title: "Ankle Pumps", focus: "Mobility", level: "Gentle", dosage: "2–3 sets × 10–15 reps",
+        shortTip: "Point your toes down and up.",
+        shortBenefit: "Prevents blood clots", shortCaution: "Move gently",
+        thumbSrc: "/exercises/12-post-surgery-recovery/thumb-02-ankle-pumps.webp", src: "/exercises/12-post-surgery-recovery/02-ankle-pumps.webp", alt: "02 Ankle Pumps physiotherapy exercise chart"
       },
       {
-        title: "Bed Heel Slides", focus: "Mobility", level: "Gentle", dosage: "2–3 sets × 10 reps",
-        shortTip: "Slide surgical heel gently toward hip along bed sheet cleanly.",
-        shortBenefit: "Restores safe joint bend", shortCaution: "Respect surgeon angle limits",
-        thumbSrc: "/exercises/12-post-surgery-recovery/thumb-03-bed-heel-slides.webp", src: "/exercises/12-post-surgery-recovery/03-bed-heel-slides.webp", alt: "03 Bed Heel Slides physiotherapy exercise chart"
+        title: "Heel Slide", focus: "Mobility", level: "Gentle", dosage: "2–3 sets × 10–15 reps",
+        shortTip: "Slide your heel towards your buttocks.",
+        shortBenefit: "Improves knee mobility", shortCaution: "Avoid pain",
+        thumbSrc: "/exercises/12-post-surgery-recovery/thumb-03-heel-slide.webp", src: "/exercises/12-post-surgery-recovery/03-heel-slide.webp", alt: "03 Heel Slide physiotherapy exercise chart"
       },
       {
-        title: "Supported Sit-to-Stand Practice", focus: "Strength", level: "Beginner", dosage: "2 sets × 6–8 reps",
-        shortTip: "Press steadily through both legs using armrests to rise safely.",
-        shortBenefit: "Restores safe daily standing", shortCaution: "Ensure chair will not slide",
-        thumbSrc: "/exercises/12-post-surgery-recovery/thumb-04-sit-to-stand.webp", src: "/exercises/12-post-surgery-recovery/04-sit-to-stand.webp", alt: "04 Supported Sit-to-Stand Practice physiotherapy exercise chart"
+        title: "Straight Leg Raise", focus: "Strength", level: "Beginner", dosage: "2–3 sets × 10–15 reps",
+        shortTip: "Lift your straight leg up slowly.",
+        shortBenefit: "Strengthens thigh muscles", shortCaution: "Do not bend knee",
+        thumbSrc: "/exercises/12-post-surgery-recovery/thumb-04-straight-leg-raise.webp", src: "/exercises/12-post-surgery-recovery/04-straight-leg-raise.webp", alt: "04 Straight Leg Raise physiotherapy exercise chart"
       }
     ]
   }

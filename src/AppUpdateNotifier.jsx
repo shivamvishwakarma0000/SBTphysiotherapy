@@ -5,7 +5,7 @@ import React, { useEffect, useState, useRef } from "react";
 const CLIENT_BUILD_TIME = typeof __APP_BUILD_TIME__ !== "undefined" ? Number(__APP_BUILD_TIME__) : 0;
 const CLIENT_BUILD_ID = typeof __APP_BUILD_ID__ !== "undefined" ? String(__APP_BUILD_ID__) : "";
 
-function isRunningInInstalledApp() {
+export function isRunningInInstalledApp() {
   if (typeof window === "undefined") return false;
   try {
     return Boolean(

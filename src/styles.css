@@ -20124,16 +20124,22 @@ body {
   margin-bottom: 6px;
 }
 
+[data-theme] .doctor-main-content .patient-submodal-card.direct-intake-modal-card .direct-intake-hero-head h3,
+.doctor-main-content .patient-submodal-card.direct-intake-modal-card .direct-intake-hero-head h3,
+.patient-submodal-card.direct-intake-modal-card .direct-intake-hero-head h3,
 .direct-intake-hero-head h3 {
-  margin: 0 0 4px 0;
-  font-size: 18px;
-  font-weight: 900;
+  margin: 0 0 4px 0 !important;
+  font-size: 18px !important;
+  font-weight: 900 !important;
   color: #FFFFFF !important;
 }
 
+[data-theme] .doctor-main-content .patient-submodal-card.direct-intake-modal-card .direct-intake-hero-head p,
+.doctor-main-content .patient-submodal-card.direct-intake-modal-card .direct-intake-hero-head p,
+.patient-submodal-card.direct-intake-modal-card .direct-intake-hero-head p,
 .direct-intake-hero-head p {
-  margin: 0;
-  font-size: 12px;
+  margin: 0 !important;
+  font-size: 12px !important;
   color: #DBEAFE !important;
   line-height: 1.4;
 }

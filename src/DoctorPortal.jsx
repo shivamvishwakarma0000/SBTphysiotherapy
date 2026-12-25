@@ -1153,6 +1153,41 @@ export default function DoctorPortal({ onClose, themeProps }) {
     return true;
   };
 
+  const handleShareReviewWithLogo = async (item) => {
+    if (!item) return;
+    const targetName = item.patientName || item.name || "Patient";
+    const msg = generateReviewWhatsAppMessage(targetName, reviewUrlInput);
+    try {
+      const resp = await fetch("/vindhy-wa-card.jpg");
+      const blob = resp.ok ? await resp.blob() : null;
+      if (blob && typeof File !== "undefined" && navigator.canShare) {
+        const file = new File([blob], "Vindhy_Physio_Review_Card.jpg", { type: "image/jpeg" });
+        if (navigator.canShare({ files: [file] })) {
+          await navigator.share({
+            files: [file],
+            title: "Vindhy Physiotherapy & Rehab Center",
+            text: msg
+          });
+          markPatientReviewSent(item);
+          fetchReviewQueue();
+          setShareFeedback(`🖼️ Logo + Review message shared for ${targetName}!`);
+          setTimeout(() => setShareFeedback(""), 4000);
+          return;
+        }
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(msg).catch(() => {});
+      }
+      window.open(getReviewWhatsAppUrl(item.phone, targetName, reviewUrlInput), "_blank", "noopener,noreferrer");
+      handleSendReviewWhatsApp(item);
+    } catch (err) {
+      if (err?.name !== "AbortError") {
+        window.open(getReviewWhatsAppUrl(item.phone, targetName, reviewUrlInput), "_blank", "noopener,noreferrer");
+        handleSendReviewWhatsApp(item);
+      }
+    }
+  };
+
   const handleDismissReview = (itemOrId) => {
     if (typeof itemOrId === "object" && itemOrId !== null) {
       dismissPatientReview(itemOrId);
@@ -2631,10 +2666,15 @@ export default function DoctorPortal({ onClose, themeProps }) {
     }
 
     const cleanFee = String(convertingLeadForm.fee ?? "200").replace(/[^\d]/g, "") || "200";
+    const leadRef = convertingLead;
+    const leadId = leadRef ? (leadRef.id || leadRef.enquiryId) : "";
+    const leadPhone = leadRef ? leadRef.phone : "";
+    const leadAltId = leadRef ? leadRef.enquiryId : "";
+
     setConvertLoading(true);
     try {
       const intakeClock = getNowISTTimeStr();
-      // 1. Create Patient Record directly into Waiting Queue ONLY (no Visit #1 or Receipt until Doctor consults!)
+      // 1. Instant optimistic local commit + Waiting Queue placement (background Google Sheet sync)
       const pRes = await api.createPatient({
         name: convertingLeadForm.name.trim(),
         age: convertingLeadForm.age ? Number(convertingLeadForm.age) : 30,
@@ -2648,7 +2688,8 @@ export default function DoctorPortal({ onClose, themeProps }) {
         intakeTime: intakeClock,
         status: "Waiting for Doctor",
         allowExistingOnConvert: true,
-        skipEnquirySync: true
+        skipEnquirySync: true,
+        instantQueue: true
       });
 
       const createdPatient = pRes.patient || {
@@ -2675,30 +2716,32 @@ export default function DoctorPortal({ onClose, themeProps }) {
         ...prev.filter((p) => String(p.patientId || "").trim() !== String(queuedPatient.patientId || "").trim())
       ]);
 
-      // 2. Permanently remove converted enquiry from Website Leads & Google Sheet AFTER createPatient synced
-      if (convertingLead && (convertingLead.id || convertingLead.enquiryId)) {
-        const leadId = convertingLead.id || convertingLead.enquiryId;
+      // 2. Remove converted enquiry from Website Leads immediately & launch cloud cleanup in background
+      let delPromise = Promise.resolve();
+      if (leadId) {
         setEnquiries(prev => prev.filter(item => String(item.id || item.enquiryId) !== String(leadId)));
-        await api.deleteEnquiry(leadId, { phone: convertingLead.phone, altId: convertingLead.enquiryId }).catch(() => {});
+        delPromise = api.deleteEnquiry(leadId, { phone: leadPhone, altId: leadAltId }).catch(() => {});
       }
 
+      // Close modal & switch to Waiting Queue immediately (<50ms) so UI never stalls
       setConvertingLead(null);
+      setConvertLoading(false);
       setWaitingSearchQuery("");
       setActiveTab("waiting");
       setLeadActionToast(`✅ ${queuedPatient.name} (${queuedPatient.patientId}) added to Waiting Queue (₹${cleanFee})!`);
       setTimeout(() => setLeadActionToast(""), 5000);
 
-      // Sync records cleanly after both operations completed
-      await Promise.all([
-        fetchStats(),
-        fetchPatients(),
-        fetchEnquiries(),
-        fetchReviewQueue()
-      ]).catch(() => {});
+      void delPromise.then(() =>
+        Promise.all([
+          fetchStats(),
+          fetchPatients(),
+          fetchEnquiries(),
+          fetchReviewQueue()
+        ]).catch(() => {})
+      );
     } catch (err) {
-      alert("Failed to add patient to Waiting Queue: " + err.message);
-    } finally {
       setConvertLoading(false);
+      alert("Failed to add patient to Waiting Queue: " + err.message);
     }
   };
 
@@ -4803,9 +4846,30 @@ _(Saved in patient clinic records)_`;
                               boxSizing: "border-box"
                             }}
                           >
-                            <span>💬 {isSent ? "Re-Send Google Review" : "Send Review Link on WhatsApp"}</span>
+                            <span>💬 {isSent ? "Re-Send Review" : "Send Review"}</span>
                             <span style={{ fontSize: "14px", fontWeight: "900" }}>➔</span>
                           </a>
+
+                          <button
+                            type="button"
+                            className="review-share-logo-btn"
+                            onClick={() => handleShareReviewWithLogo(q)}
+                            title="Share Clinic Logo Image + Review Link on WhatsApp"
+                            style={{
+                              minHeight: "34px",
+                              padding: "6px 9px",
+                              borderRadius: "8px",
+                              background: "#eff6ff",
+                              color: "#1d4ed8",
+                              border: "1px solid #93c5fd",
+                              fontSize: "11.5px",
+                              fontWeight: "800",
+                              cursor: "pointer",
+                              whiteSpace: "nowrap"
+                            }}
+                          >
+                            🖼️ +Logo
+                          </button>
 
                           {!isSent && (
                             <button
@@ -5823,9 +5887,9 @@ _(Saved in patient clinic records)_`;
                 <div className="patient-submodal-card direct-intake-modal-card" onClick={(e) => e.stopPropagation()} style={{ maxWidth: "560px", width: "95%" }}>
                   <div className="direct-intake-hero-head">
                     <div>
-                      <span className="direct-intake-badge">⏳ WEBSITE LEAD → WAITING QUEUE</span>
-                      <h3>📥 Direct Intake Patient</h3>
-                      <p>Review details below, set consultation fee (Default ₹200), and send directly to Waiting Queue.</p>
+                      <span className="direct-intake-badge" style={{ color: "#FFFFFF" }}>⏳ WEBSITE LEAD → WAITING QUEUE</span>
+                      <h3 style={{ color: "#FFFFFF" }}>📥 Direct Intake Patient</h3>
+                      <p style={{ color: "#DBEAFE" }}>Review details below, set consultation fee (Default ₹200), and send directly to Waiting Queue.</p>
                     </div>
                     <button type="button" className="direct-intake-close-btn" onClick={() => setConvertingLead(null)} aria-label="Close Direct Intake">✕</button>
                   </div>

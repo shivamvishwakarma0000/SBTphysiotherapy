@@ -7,7 +7,7 @@ import ErrorBoundary from "./ErrorBoundary";
 import { api, fastCloudSync, isDoctorSessionValid, getPublicReviewsLocal, getReviewDeviceLock, syncPublicReviewsFromCloud, submitPublicReview, updatePublicReviewName, getOrCreateAutoReviewerIdentity } from "./apiService";
 import { useTheme } from "./useTheme";
 import ThemeToggle from "./ThemeToggle";
-import AppUpdateNotifier from "./AppUpdateNotifier";
+import AppUpdateNotifier, { isRunningInInstalledApp } from "./AppUpdateNotifier";
 import ClinicLeafletMap, { CLINIC_SHARE_URL, CLINIC_EXACT_LOCATION } from "./ClinicLeafletMap";
 import { EXERCISE_CATEGORIES } from "./exerciseLibraryData";
 import ExerciseSessionModal from "./ExerciseSessionModal";
@@ -53,6 +53,8 @@ function SvgIcon({ name, size = 18, className = "" }) {
       return <svg {...p}><rect width="20" height="14" x="2" y="5" rx="2" /><line x1="2" y1="10" x2="22" y2="10" /></svg>;
     case "exercise":
       return <svg {...p} strokeWidth="2.2"><path d="M6 7v10" /><path d="M18 7v10" /><path d="M3 9v6" /><path d="M21 9v6" /><path d="M6 12h12" /></svg>;
+    case "download":
+      return <svg {...p} strokeWidth="2.3"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg>;
     case "phone":
       return <svg {...p}><rect width="14" height="20" x="5" y="2" rx="2" ry="2" /><line x1="12" y1="18" x2="12.01" y2="18" /></svg>;
     default:
@@ -226,6 +228,21 @@ function Header({ onOpenDoctorPortal, onOpenPatientPortal, onOpenExercisePortal,
   }, [mobileMenuOpen]);
 
   const [quickSyncState, setQuickSyncState] = useState("idle"); // "idle" | "syncing" | "done"
+  const [inInstalledApp, setInInstalledApp] = useState(() => isRunningInInstalledApp());
+
+  useEffect(() => {
+    const syncInstalledState = () => setInInstalledApp(isRunningInInstalledApp());
+    syncInstalledState();
+    window.addEventListener("appinstalled", syncInstalledState);
+    window.addEventListener("vindhy-display-mode-check", syncInstalledState);
+    const mq = window.matchMedia ? window.matchMedia("(display-mode: standalone)") : null;
+    if (mq && mq.addEventListener) mq.addEventListener("change", syncInstalledState);
+    return () => {
+      window.removeEventListener("appinstalled", syncInstalledState);
+      window.removeEventListener("vindhy-display-mode-check", syncInstalledState);
+      if (mq && mq.removeEventListener) mq.removeEventListener("change", syncInstalledState);
+    };
+  }, []);
 
   const handleHeaderQuickRefresh = async () => {
     if (quickSyncState === "syncing") return;
@@ -233,10 +250,10 @@ function Header({ onOpenDoctorPortal, onOpenPatientPortal, onOpenExercisePortal,
     try {
       window.dispatchEvent(new CustomEvent("check-app-update"));
       if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.getRegistration().then(r => r && r.update().catch(() => {})).catch(() => {});
+        navigator.serviceWorker.getRegistration().then(r => r && r.update().catch(() => { })).catch(() => { });
       }
       await Promise.all([
-        fastCloudSync().catch(() => {}),
+        fastCloudSync().catch(() => { }),
         new Promise((resolve) => setTimeout(resolve, 480))
       ]);
       window.dispatchEvent(new CustomEvent("patient-records-updated"));
@@ -267,18 +284,20 @@ function Header({ onOpenDoctorPortal, onOpenPatientPortal, onOpenExercisePortal,
           </nav>
 
           <div className="header-actions-group">
-            <button
-              type="button"
-              className={`header-rect-btn header-refresh-pill vindhy-refresh-btn ${quickSyncState === "syncing" ? "is-syncing" : ""} ${quickSyncState === "done" ? "is-refresh-done" : ""}`}
-              onClick={handleHeaderQuickRefresh}
-              disabled={quickSyncState === "syncing"}
-              title="Fast Refresh & Check for App Updates"
-            >
-              <span className="portal-rect-icon">
-                <RefreshCircleIcon syncing={quickSyncState === "syncing"} done={quickSyncState === "done"} size={16} />
-              </span>
-              <span className="rect-btn-text">{quickSyncState === "syncing" ? "Syncing..." : quickSyncState === "done" ? "Synced!" : "Refresh"}</span>
-            </button>
+            {inInstalledApp && (
+              <button
+                type="button"
+                className={`header-rect-btn header-refresh-pill vindhy-refresh-btn ${quickSyncState === "syncing" ? "is-syncing" : ""} ${quickSyncState === "done" ? "is-refresh-done" : ""}`}
+                onClick={handleHeaderQuickRefresh}
+                disabled={quickSyncState === "syncing"}
+                title="Fast Refresh & Check for App Updates"
+              >
+                <span className="portal-rect-icon">
+                  <RefreshCircleIcon syncing={quickSyncState === "syncing"} done={quickSyncState === "done"} size={16} />
+                </span>
+                <span className="rect-btn-text">{quickSyncState === "syncing" ? "Syncing..." : quickSyncState === "done" ? "Synced!" : "Refresh"}</span>
+              </button>
+            )}
 
             <button
               type="button"
@@ -350,17 +369,6 @@ function Header({ onOpenDoctorPortal, onOpenPatientPortal, onOpenExercisePortal,
                 <SvgIcon name="exercise" size={17} />
                 <span>Exercise Library (12 Categories)</span>
               </button>
-              <a
-                href="https://shivamvishwakarma0000.github.io/vindhy-/"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="mobile-drawer-btn drawer-mgmt-btn"
-                onClick={() => setMobileMenuOpen(false)}
-                title="Open Clinic Management App"
-              >
-                <SvgIcon name="grid" size={17} />
-                <span>Open Management App</span>
-              </a>
               <button
                 className="mobile-drawer-btn patient-btn"
                 onClick={() => { setMobileMenuOpen(false); onOpenPatientPortal(); }}
@@ -380,21 +388,23 @@ function Header({ onOpenDoctorPortal, onOpenPatientPortal, onOpenExercisePortal,
                 onClick={() => { setMobileMenuOpen(false); onOpenDownloadApp(); }}
                 title="Download & Install Vindhy Physio App"
               >
-                <SvgIcon name="phone" size={17} />
-                <span>Download Vindhy Physio App</span>
+                <SvgIcon name="download" size={18} />
+                <span>Download Vindhy Physio App ⬇️</span>
               </button>
-              <button
-                type="button"
-                className={`mobile-drawer-btn refresh-sync-btn vindhy-refresh-btn ${quickSyncState === "syncing" ? "is-syncing" : ""} ${quickSyncState === "done" ? "is-refresh-done" : ""}`}
-                onClick={async () => {
-                  await handleHeaderQuickRefresh();
-                  setTimeout(() => setMobileMenuOpen(false), 700);
-                }}
-                title="Refresh clinic data and check latest app updates"
-              >
-                <RefreshCircleIcon syncing={quickSyncState === "syncing"} done={quickSyncState === "done"} size={17} />
-                <span>{quickSyncState === "syncing" ? "Syncing App..." : quickSyncState === "done" ? "App Synced!" : "Refresh App & Sync Updates"}</span>
-              </button>
+              {inInstalledApp && (
+                <button
+                  type="button"
+                  className={`mobile-drawer-btn refresh-sync-btn vindhy-refresh-btn ${quickSyncState === "syncing" ? "is-syncing" : ""} ${quickSyncState === "done" ? "is-refresh-done" : ""}`}
+                  onClick={async () => {
+                    await handleHeaderQuickRefresh();
+                    setTimeout(() => setMobileMenuOpen(false), 700);
+                  }}
+                  title="Refresh clinic data and check latest app updates"
+                >
+                  <RefreshCircleIcon syncing={quickSyncState === "syncing"} done={quickSyncState === "done"} size={17} />
+                  <span>{quickSyncState === "syncing" ? "Syncing App..." : quickSyncState === "done" ? "App Synced!" : "Refresh App & Sync Updates"}</span>
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -1005,7 +1015,7 @@ function ClinicBookingSection() {
         return saved;
       }
       localStorage.removeItem("vindhy_active_booking");
-    } catch {}
+    } catch { }
     return null;
   });
   const [quickStatus, setQuickStatus] = useState(() => (submittedBooking ? "success" : "idle"));
@@ -1092,7 +1102,7 @@ function ClinicBookingSection() {
     try {
       await api.createEnquiry(payload);
       const record = { ...payload, slot: selectedHeroSlot, waSent: false, createdAt: Date.now() };
-      try { localStorage.setItem("vindhy_active_booking", JSON.stringify(record)); } catch {}
+      try { localStorage.setItem("vindhy_active_booking", JSON.stringify(record)); } catch { }
       setSubmittedBooking(record);
       setQuickStatus("success");
       setQuickBookForm({ name: "", phone: "", age: "", gender: "Male", painArea: painOptions[0] });
@@ -1105,13 +1115,13 @@ function ClinicBookingSection() {
     setSubmittedBooking((cur) => {
       if (!cur) return cur;
       const updated = { ...cur, waSent: true };
-      try { localStorage.setItem("vindhy_active_booking", JSON.stringify(updated)); } catch {}
+      try { localStorage.setItem("vindhy_active_booking", JSON.stringify(updated)); } catch { }
       return updated;
     });
   };
 
   const handleResetBooking = () => {
-    try { localStorage.removeItem("vindhy_active_booking"); } catch {}
+    try { localStorage.removeItem("vindhy_active_booking"); } catch { }
     setSubmittedBooking(null);
     setQuickStatus("idle");
   };
@@ -2536,7 +2546,7 @@ function Testimonials({ isReviewOnlyMode = false, onExitReviewOnly }) {
           setFeedback(list);
           setDeviceLock(getReviewDeviceLock());
         }
-      }).catch(() => {});
+      }).catch(() => { });
     };
 
     const onUpdated = (e) => {
@@ -3487,7 +3497,7 @@ function App() {
       url.searchParams.delete("pt");
       window.history.replaceState(null, "", url.pathname + url.search);
       window.scrollTo({ top: 0, behavior: "smooth" });
-    } catch (e) {}
+    } catch (e) { }
   };
 
   // Direct #reviews / #reviews?pt=... deep link handler: keeps #reviews in its own place and scrolls directly there
@@ -3771,7 +3781,7 @@ function App() {
         const isDarkResolved = document.documentElement.getAttribute("data-theme") === "dark";
         metaColor.setAttribute("content", isDarkResolved ? "#0F1E3A" : "#1E3A5F");
       }
-    } catch (_) {}
+    } catch (_) { }
   }, []);
 
   useEffect(() => {

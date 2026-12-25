@@ -181,7 +181,7 @@ export function setReviewUrl(url) {
   }
 }
 
-// Helper: Generate short, warm & professional WhatsApp review message (rich OG logo card at top + direct #reviews deep link)
+// Helper: Generate crisp & short WhatsApp review message (fast OG clinic logo preview at top + direct #reviews link)
 export function generateReviewWhatsAppMessage(patientName, customReviewUrl = "") {
   let activeUrl = (customReviewUrl || getReviewUrl() || getAppDirectReviewUrl()).trim();
   const pName = (patientName || "Patient").trim();
@@ -193,17 +193,11 @@ export function generateReviewWhatsAppMessage(patientName, customReviewUrl = "")
 
   return `${activeUrl}
 
-🏥 *Vindhy Physiotherapy & Rehab Center*
 Namaste *${pName} ji* 🙏
+Thank you for visiting *Vindhy Physiotherapy & Rehab Center*. 🩺
+⭐ Tap the link above to share your quick review.
 
-Thank you for visiting *Vindhy Physiotherapy & Rehab Center* for your physiotherapy care. 🩺🌿
-
-Kindly tap the link above (10 seconds) to rate your experience:
-⭐ *Tap Stars & Review*
-
-Wishing you a healthy & pain-free recovery! 💪✨
-*Dr. Satyam Vishwakarma (PT)*
-📞 +91 9793093316`;
+*Dr. Satyam Vishwakarma (PT)* • +91 9793093316`;
 }
 
 export function getReviewWhatsAppUrl(phone, patientName, customReviewUrl = "") {
@@ -1741,10 +1735,14 @@ export const api = {
         markRecentSheetOp("upsert", existing.patientId);
         setLocal(KEYS.PATIENTS, patients);
         try { supabaseUpsertPatient(existing).catch(() => {}); } catch (_) {}
-        await Promise.race([
-          syncToGoogleSheets("sync_patient", existing).catch(() => {}),
-          new Promise(r => setTimeout(r, 4500))
-        ]);
+        if (payload.instantQueue) {
+          syncToGoogleSheets("sync_patient", existing).catch(() => {});
+        } else {
+          await Promise.race([
+            syncToGoogleSheets("sync_patient", existing).catch(() => {}),
+            new Promise(r => setTimeout(r, 4500))
+          ]);
+        }
         return { ok: true, patient: existing, reusedExisting: true };
       }
 
@@ -1843,10 +1841,14 @@ export const api = {
       supabaseUpsertPatient(newPatient).catch(err => console.warn("Supabase patient create notice:", err));
     } catch (_) {}
 
-    await Promise.race([
-      syncToGoogleSheets("sync_patient", newPatient).catch(() => {}),
-      new Promise(r => setTimeout(r, 4500))
-    ]);
+    if (payload.instantQueue) {
+      syncToGoogleSheets("sync_patient", newPatient).catch(() => {});
+    } else {
+      await Promise.race([
+        syncToGoogleSheets("sync_patient", newPatient).catch(() => {}),
+        new Promise(r => setTimeout(r, 4500))
+      ]);
+    }
 
     return { ok: true, patient: newPatient };
   },

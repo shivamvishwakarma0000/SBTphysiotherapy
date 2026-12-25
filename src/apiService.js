@@ -86,7 +86,7 @@ function saveConfirmedSheetIds(confirmed) {
       visits: Array.from(confirmed.visits || []),
       enquiries: Array.from(confirmed.enquiries || [])
     }));
-  } catch (_) {}
+  } catch (_) { }
 }
 
 export function isGoogleSheetsPrimaryMode() {
@@ -96,7 +96,7 @@ export function isGoogleSheetsPrimaryMode() {
 export function setGoogleSheetsPrimaryMode(enabled) {
   try {
     localStorage.setItem(KEYS.SHEETS_ONLY_MODE, enabled ? "true" : "false");
-  } catch (_) {}
+  } catch (_) { }
 }
 
 function getRecentSheetOps() {
@@ -130,7 +130,7 @@ function markRecentSheetOp(type, id) {
       delete ops.deletes[cleanId];
     }
     localStorage.setItem(KEYS.RECENT_SHEET_OPS, JSON.stringify(ops));
-  } catch (_) {}
+  } catch (_) { }
 }
 
 // Helper: Get configured Webhook URL
@@ -161,7 +161,7 @@ export function getAppDirectReviewUrl() {
         return `${origin.replace(/\/+$/, "")}/#reviews`;
       }
     }
-  } catch (_) {}
+  } catch (_) { }
   return DEFAULT_REVIEW_URL;
 }
 
@@ -193,7 +193,7 @@ export function generateReviewWhatsAppMessage(patientName, customReviewUrl = "")
     if (pName && pName !== "Patient" && /#reviews\b/i.test(activeUrl) && !/[?&](pt|rev_name)=/i.test(activeUrl)) {
       activeUrl = `${activeUrl}${activeUrl.includes("?") ? "&" : "?"}pt=${encodeURIComponent(pName)}`;
     }
-  } catch (_) {}
+  } catch (_) { }
 
   return `${activeUrl}
 
@@ -219,7 +219,7 @@ export function getReviewQueue() {
 export function scheduleReviewRequest(patient, visit) {
   if (!patient || !patient.patientId) return null;
   const queue = getLocal(KEYS.REVIEW_QUEUE, []);
-  
+
   // Prevent duplicate queue entries for the same patient, update visit details if provided
   const existingIndex = queue.findIndex(q => q.patientId === patient.patientId);
   if (existingIndex !== -1) {
@@ -263,7 +263,7 @@ export function scheduleReviewRequest(patient, visit) {
       scheduledSendAt: queueItem.scheduledTimeStr,
       status: "pending"
     });
-  } catch (e) {}
+  } catch (e) { }
 
   return queueItem;
 }
@@ -279,7 +279,7 @@ export function markReviewSent(queueId) {
     setLocal(KEYS.REVIEW_QUEUE, queue);
     try {
       syncToGoogleSheets("sync_review_status", { queueId, status: "sent", sentAt: queue[idx].sentTimeStr });
-    } catch (e) {}
+    } catch (e) { }
   }
 }
 
@@ -328,7 +328,7 @@ export function markPatientReviewSent(patientOrItem) {
   setLocal(KEYS.REVIEW_QUEUE, queue);
   try {
     syncToGoogleSheets("sync_review_status", { patientId: pid, patientName: name, status: "sent", sentAt: sentTimeStr });
-  } catch (_) {}
+  } catch (_) { }
   return queue;
 }
 
@@ -406,8 +406,8 @@ async function pushDeletedTombstonesToCloud(blocking = false) {
   try {
     const req = supabaseSetSetting("deleted_tombstones", payload);
     if (blocking) await req;
-    else req.catch(() => {});
-  } catch (_) {}
+    else req.catch(() => { });
+  } catch (_) { }
 }
 
 // Multi-Device Permanent Deletion Synchronizer (Laptop <-> Phone <-> Supabase)
@@ -455,7 +455,7 @@ export async function syncDeletedTombstones(force = false) {
       patientIds: Array.from(localDeletedPatients),
       visitIds: Array.from(localDeletedVisits),
       enquiryIds: Array.from(localDeletedEnquiries)
-    }).catch(() => {});
+    }).catch(() => { });
 
     // Clean local storage of any deletions discovered from other devices (match by explicit ID only)
     const patients = getLocal(KEYS.PATIENTS, []).filter(p => p && p.patientId && !localDeletedPatients.has(String(p.patientId).trim()));
@@ -514,7 +514,7 @@ export function saveDoctorSession(token) {
     localStorage.setItem(DOC_LOGIN_AT_KEY, String(now));
     localStorage.setItem(DOC_EXPIRES_AT_KEY, String(now + DOCTOR_SESSION_DURATION_MS));
     localStorage.removeItem(DOC_MANUAL_LOCKED_KEY);
-  } catch (e) {}
+  } catch (e) { }
 }
 
 export function lockDoctorSession() {
@@ -524,7 +524,7 @@ export function lockDoctorSession() {
     localStorage.removeItem(DOC_LOGIN_AT_KEY);
     localStorage.removeItem(DOC_EXPIRES_AT_KEY);
     localStorage.setItem(DOC_MANUAL_LOCKED_KEY, "true");
-  } catch (e) {}
+  } catch (e) { }
 }
 
 export function getDoctorSessionDaysRemaining() {
@@ -583,7 +583,7 @@ export function generateNextPatientId(patients = [], visits = []) {
     const confirmed = getConfirmedSheetIds();
     confirmed.patients.forEach(id => track(id));
     confirmed.visits.forEach(vid => trackVisitRef(vid));
-  } catch (_) {}
+  } catch (_) { }
 
   let nextNum = maxSeq + 1;
   let candidate = `VPR-${String(nextNum).padStart(4, "0")}`;
@@ -744,11 +744,11 @@ export function deduplicatePatientsAndMergeVisits(rawPatients = [], rawVisits = 
 
     const updatedV = targetCanonical
       ? {
-          ...v,
-          patientId: targetCanonical.patientId,
-          patientName: targetCanonical.name || v.patientName,
-          phone: targetCanonical.phone || v.phone
-        }
+        ...v,
+        patientId: targetCanonical.patientId,
+        patientName: targetCanonical.name || v.patientName,
+        phone: targetCanonical.phone || v.phone
+      }
       : { ...v };
 
     const vn = parseInt(String(updatedV.visitNumber || 0).replace(/\D/g, ""), 10);
@@ -813,7 +813,7 @@ function purgeRemovedDuplicatePatientsFromCloud(removedDuplicateIds = [], canoni
       const deletedPatients = new Set(getLocal(KEYS.DELETED_PATIENT_IDS, []).map(id => String(id).trim()));
       removedDuplicateIds.forEach(id => {
         if (id) deletedPatients.add(String(id).trim());
-        try { supabaseDeletePatient(id).catch(() => {}); } catch (_) {}
+        try { supabaseDeletePatient(id).catch(() => { }); } catch (_) { }
         syncToGoogleSheets("delete_patient", { patientId: id });
       });
       setLocal(KEYS.DELETED_PATIENT_IDS, Array.from(deletedPatients));
@@ -825,7 +825,7 @@ function purgeRemovedDuplicatePatientsFromCloud(removedDuplicateIds = [], canoni
       renamedPatients.forEach(r => {
         if (r?.patient) syncToGoogleSheets("sync_patient", r.patient);
         if (r?.oldId && isSupabaseConnected()) {
-          try { supabaseDeletePatient(r.oldId).catch(() => {}); } catch (_) {}
+          try { supabaseDeletePatient(r.oldId).catch(() => { }); } catch (_) { }
         }
       });
       renamedVisits.forEach(rv => {
@@ -835,10 +835,10 @@ function purgeRemovedDuplicatePatientsFromCloud(removedDuplicateIds = [], canoni
 
     if (isSupabaseConnected()) {
       canonicalPatients.forEach(cp => {
-        try { supabaseUpsertPatient(cp).catch(() => {}); } catch (_) {}
+        try { supabaseUpsertPatient(cp).catch(() => { }); } catch (_) { }
       });
       updatedVisits.forEach(v => {
-        try { supabaseUpsertVisit(v).catch(() => {}); } catch (_) {}
+        try { supabaseUpsertVisit(v).catch(() => { }); } catch (_) { }
       });
     }
   } catch (e) {
@@ -883,7 +883,7 @@ function initializeLocalDatabase() {
       localStorage.setItem(KEYS.SHEETS_ONLY_MODE, "true");
       localStorage.setItem("vindhy_sheets_only_v2_migrated", "true");
     }
-  } catch (_) {}
+  } catch (_) { }
 
   // Auth
   const auth = getLocal(KEYS.AUTH, null);
@@ -965,8 +965,18 @@ export async function syncToGoogleSheets(action, data) {
   if (!webhookUrl) return { ok: false, reason: "No webhook URL configured" };
 
   try {
-    const targetId = data?.patientId || data?.visitId || data?.enquiryId || data?.id || "";
-    if (String(action || "").startsWith("delete_") && targetId) {
+    const actLower = String(action || "").toLowerCase();
+    let targetId = "";
+    if (actLower.includes("enquiry") || actLower.includes("appointment")) {
+      targetId = data?.enquiryId || data?.id || data?.appointmentId || "";
+    } else if (actLower.includes("visit")) {
+      targetId = data?.visitId || data?.id || "";
+    } else if (actLower.includes("review")) {
+      targetId = data?.queueId || data?.id || "";
+    } else {
+      targetId = data?.patientId || data?.visitId || data?.enquiryId || data?.id || "";
+    }
+    if (actLower.startsWith("delete_") && targetId) {
       markRecentSheetOp("delete", targetId);
     } else if (targetId) {
       markRecentSheetOp("upsert", targetId);
@@ -1008,7 +1018,7 @@ export async function syncToGoogleSheets(action, data) {
           credentials: "omit",
           redirect: "follow"
         });
-      } catch (_) {}
+      } catch (_) { }
       return { ok: true, noCorsFallback: true };
     }
   } catch (err) {
@@ -1038,22 +1048,22 @@ async function alignSupabaseMirrorWithSheet(sheetPatients, sheetVisits, sheetEnq
     sbP.forEach(p => {
       const pid = String(p.patientId || "").trim();
       if (pid && !sheetPIds.has(pid) && !ops.upserts[pid]) {
-        supabaseDeletePatient(pid).catch(() => {});
+        supabaseDeletePatient(pid).catch(() => { });
       }
     });
     sbV.forEach(v => {
       const vid = String(v.visitId || "").trim();
       if (vid && !sheetVIds.has(vid) && !ops.upserts[vid]) {
-        supabaseDeleteVisit(vid).catch(() => {});
+        supabaseDeleteVisit(vid).catch(() => { });
       }
     });
     sbE.forEach(e => {
       const eid = String(e.id || e.enquiryId || "").trim();
       if (eid && !sheetEIds.has(eid) && !ops.upserts[eid]) {
-        supabaseDeleteEnquiry(eid).catch(() => {});
+        supabaseDeleteEnquiry(eid).catch(() => { });
       }
     });
-  } catch (_) {}
+  } catch (_) { }
 }
 
 let _inflightSheetRestorePromise = null;
@@ -1194,7 +1204,13 @@ export async function restoreFromGoogleSheets() {
           const lpPh = String(lp.phone || "").replace(/\D/g, "").slice(-10);
           if (lpPh.length === 10) activePatientPhones.add(lpPh);
           if (recentOps.upserts[pid]) {
-            pMap.set(pid, { ...(pMap.get(pid) || {}), ...lp });
+            const sheetPt = pMap.get(pid);
+            const mergedPt = { ...(sheetPt || {}), ...lp };
+            if (sheetPt && String(sheetPt.status || "").toLowerCase().includes("complete") && !String(lp.status || "").toLowerCase().includes("complete")) {
+              mergedPt.status = sheetPt.status;
+              if (sheetPt.treatmentCompletedDate) mergedPt.treatmentCompletedDate = sheetPt.treatmentCompletedDate;
+            }
+            pMap.set(pid, mergedPt);
           } else if (!pMap.has(pid) && lp._pendingCloudSync) {
             pMap.set(pid, lp);
             pendingPushPatients.push(lp);
@@ -1319,12 +1335,12 @@ export async function restoreFromGoogleSheets() {
                 rejectionReason: le.rejectionReason || ""
               }).then((r) => {
                 if (!r || r.ok === false) {
-                  syncToGoogleSheets("sync_enquiry", merged).catch(() => {});
+                  syncToGoogleSheets("sync_enquiry", merged).catch(() => { });
                 }
-              }).catch(() => {});
+              }).catch(() => { });
             } else if (!sheetRow && le._pendingCloudSync && (!prevConfirmed.enquiries.has(eid) || leStatus === "pending approval" || leStatus === "approved" || leStatus === "rejected")) {
               eMap.set(eid, { ...le, id: eid });
-              syncToGoogleSheets("sync_enquiry", le).catch(() => {});
+              syncToGoogleSheets("sync_enquiry", le).catch(() => { });
             } else if (sheetRow && le.rejectionReason && !sheetRow.rejectionReason) {
               eMap.set(eid, { ...sheetRow, rejectionReason: le.rejectionReason });
             }
@@ -1341,10 +1357,10 @@ export async function restoreFromGoogleSheets() {
         // Catch-up background push for any unconfirmed local records that never landed in Google Sheets
         if (pendingPushPatients.length > 0 || pendingPushVisits.length > 0) {
           pendingPushPatients.slice(0, 10).forEach(pp => {
-            syncToGoogleSheets("sync_patient", pp).catch(() => {});
+            syncToGoogleSheets("sync_patient", pp).catch(() => { });
           });
           pendingPushVisits.slice(0, 15).forEach(pv => {
-            syncToGoogleSheets("sync_visit", pv).catch(() => {});
+            syncToGoogleSheets("sync_visit", pv).catch(() => { });
           });
         }
         const mergedEnquiries = Array.from(eMap.values());
@@ -1370,7 +1386,7 @@ export async function restoreFromGoogleSheets() {
 
         // Sync Google Sheet REVIEWS tab alongside patients/visits/enquiries so every device stays identical
         if (Array.isArray(data.reviews)) {
-          await reconcileCloudReviewsList(data.reviews).catch(() => {});
+          await reconcileCloudReviewsList(data.reviews).catch(() => { });
         }
 
         if (typeof window !== "undefined" && typeof CustomEvent !== "undefined") {
@@ -1382,7 +1398,7 @@ export async function restoreFromGoogleSheets() {
                 enquiriesCount: mergedEnquiries.length
               }
             }));
-          } catch (_) {}
+          } catch (_) { }
         }
 
         // Keep Supabase cleanly aligned with Sheets deletions (non-blocking)
@@ -1642,7 +1658,7 @@ export const api = {
     if (!query) return { ok: true, patients };
 
     const q = query.toLowerCase();
-    const filtered = patients.filter(p => 
+    const filtered = patients.filter(p =>
       (p.name && p.name.toLowerCase().includes(q)) ||
       (p.patientId && p.patientId.toLowerCase().includes(q)) ||
       (p.phone && p.phone.includes(q)) ||
@@ -1778,12 +1794,12 @@ export const api = {
         }
         markRecentSheetOp("upsert", existing.patientId);
         setLocal(KEYS.PATIENTS, patients);
-        try { supabaseUpsertPatient(existing).catch(() => {}); } catch (_) {}
+        try { supabaseUpsertPatient(existing).catch(() => { }); } catch (_) { }
         if (payload.instantQueue) {
-          syncToGoogleSheets("sync_patient", existing).catch(() => {});
+          syncToGoogleSheets("sync_patient", existing).catch(() => { });
         } else {
           await Promise.race([
-            syncToGoogleSheets("sync_patient", existing).catch(() => {}),
+            syncToGoogleSheets("sync_patient", existing).catch(() => { }),
             new Promise(r => setTimeout(r, 4500))
           ]);
         }
@@ -1805,7 +1821,7 @@ export const api = {
       const delIds = getLocal(KEYS.DELETED_PATIENT_IDS, []).filter(id => String(id).trim() !== newId);
       setLocal(KEYS.DELETED_PATIENT_IDS, delIds);
       markRecentSheetOp("upsert", newId);
-    } catch (_) {}
+    } catch (_) { }
     const todayStr = getTodayISTIso();
     const intakeTimeStr = cleanTimeOnly(payload.visitTime || payload.intakeTime) || getNowISTTimeStr();
     const hasFeeVal = payload.fee !== undefined && payload.fee !== null && String(payload.fee).trim() !== "";
@@ -1874,9 +1890,9 @@ export const api = {
             e.convertedAt = new Date().toISOString();
             enqUpdated = true;
             try {
-              supabaseUpsertEnquiry(e).catch(() => {});
+              supabaseUpsertEnquiry(e).catch(() => { });
               syncToGoogleSheets("sync_enquiry", e);
-            } catch (_) {}
+            } catch (_) { }
           }
         });
         if (enqUpdated) {
@@ -1890,13 +1906,13 @@ export const api = {
     // Real-time Push to Supabase PostgreSQL + Google Sheets (await up to 4.5s so Google Sheet commits before tab refresh)
     try {
       supabaseUpsertPatient(newPatient).catch(err => console.warn("Supabase patient create notice:", err));
-    } catch (_) {}
+    } catch (_) { }
 
     if (payload.instantQueue !== false) {
-      syncToGoogleSheets("sync_patient", newPatient).catch(() => {});
+      syncToGoogleSheets("sync_patient", newPatient).catch(() => { });
     } else {
       await Promise.race([
-        syncToGoogleSheets("sync_patient", newPatient).catch(() => {}),
+        syncToGoogleSheets("sync_patient", newPatient).catch(() => { }),
         new Promise(r => setTimeout(r, 4500))
       ]);
     }
@@ -1922,8 +1938,8 @@ export const api = {
     const cleanFeeRaw = consultData.fee !== undefined && consultData.fee !== null ? String(consultData.fee).trim() : "";
     const cleanConsultFee = cleanFeeRaw !== ""
       ? (cleanFeeRaw === "0" || cleanFeeRaw.toLowerCase().includes("pkg") || cleanFeeRaw.toLowerCase().includes("package")
-          ? "₹0"
-          : (cleanFeeRaw.startsWith("₹") ? cleanFeeRaw : `₹${cleanFeeRaw.replace(/[^0-9]/g, "")}`))
+        ? "₹0"
+        : (cleanFeeRaw.startsWith("₹") ? cleanFeeRaw : `₹${cleanFeeRaw.replace(/[^0-9]/g, "")}`))
       : (patient.lastFee || (existingVisits.length > 0 && existingVisits[0].fee) || "₹200");
 
     // If patient already has a Visit recorded on this date / intake consultation (and twice-in-a-day not enabled), update existing visit instead of duplicating Visit #2!
@@ -2016,7 +2032,7 @@ export const api = {
       if (storedPatient && (storedPatient.patientId === patient.patientId || storedPatient.phone === patient.phone)) {
         localStorage.setItem(PATIENT_PROFILE_KEY, JSON.stringify({ ...storedPatient, ...patient }));
       }
-    } catch (e) {}
+    } catch (e) { }
 
     // If this is the patient's first consultation (newly enrolled), schedule the 2-hour automated WhatsApp review
     if (visitNum === 1 || existingVisits.length <= 1) {
@@ -2050,7 +2066,7 @@ export const api = {
 
     try {
       window.dispatchEvent(new CustomEvent("patient-records-updated", { detail: { patientId: patient.patientId, visit: newVisit } }));
-    } catch (_) {}
+    } catch (_) { }
 
     return { ok: true, patient, visit: newVisit };
   },
@@ -2070,12 +2086,12 @@ export const api = {
       if (stored && (stored.patientId === patientId || stored.phone === updated.phone)) {
         localStorage.setItem(PATIENT_PROFILE_KEY, JSON.stringify({ ...stored, ...updated }));
       }
-    } catch (_) {}
+    } catch (_) { }
 
     // Push to Supabase PostgreSQL (Non-blocking)
     try {
       supabaseUpsertPatient(updated).catch(err => console.warn("Supabase patient update notice:", err));
-    } catch (_) {}
+    } catch (_) { }
 
     // Push to Google Sheets
     syncToGoogleSheets("sync_patient", updated);
@@ -2129,7 +2145,7 @@ export const api = {
     try {
       const q = getLocal(KEYS.REVIEW_QUEUE, []).filter(item => String(item?.patientId || "").trim() !== cleanTargetId);
       setLocal(KEYS.REVIEW_QUEUE, q);
-    } catch (_) {}
+    } catch (_) { }
 
     // 3. Fire server, Supabase & Google Sheets deletions in background (await max 80ms so delete finishes immediately)
     const remoteDeleteJobs = [];
@@ -2142,10 +2158,10 @@ export const api = {
             headers: {
               "Authorization": `Bearer ${token}`
             }
-          }).catch(() => {})
+          }).catch(() => { })
         );
       }
-    } catch (_) {}
+    } catch (_) { }
 
     if (isSupabaseConnected()) {
       remoteDeleteJobs.push(
@@ -2161,7 +2177,7 @@ export const api = {
         patientId: cleanTargetId,
         phone: patientToDelete?.phone || "",
         name: patientToDelete?.name || ""
-      }).catch(() => {})
+      }).catch(() => { })
     );
 
     await Promise.race([
@@ -2218,7 +2234,7 @@ export const api = {
         if (isSupabaseConnected()) {
           try {
             await supabaseUpsertPatient(patient);
-          } catch (_) {}
+          } catch (_) { }
         }
       }
     }
@@ -2241,7 +2257,7 @@ export const api = {
     // Broadcast live event for PatientPortal and other tabs
     try {
       window.dispatchEvent(new CustomEvent("patient-records-updated", { detail: { deletedVisitId: visitId } }));
-    } catch (_) {}
+    } catch (_) { }
 
     return { ok: true, message: `Visit ${visitId} deleted.` };
   },
@@ -2270,8 +2286,8 @@ export const api = {
     const visits = getLocal(KEYS.VISITS, []);
     const cleanId = (str) => String(str || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
     const targetVidClean = cleanId(visitId);
-    const targetVisitNum = updates.visitNumber !== undefined 
-      ? parseInt(String(updates.visitNumber).replace(/\D/g, ""), 10) 
+    const targetVisitNum = updates.visitNumber !== undefined
+      ? parseInt(String(updates.visitNumber).replace(/\D/g, ""), 10)
       : (parseInt(String(visitId).replace(/^.*-(\d+)$/, "$1"), 10) || null);
     const targetPatientId = updates.patientId ? String(updates.patientId).trim() : null;
     const targetPatientCore = targetPatientId ? targetPatientId.replace(/^VPR-(?:2026-)?0*/i, "") : null;
@@ -2285,7 +2301,7 @@ export const api = {
       if (!v) continue;
       if (v.visitId === visitId) { foundIndex = i; break; }
       if (targetVidClean && cleanId(v.visitId) === targetVidClean) { foundIndex = i; break; }
-      
+
       const vNum = parseInt(String(v.visitNumber || 0).replace(/\D/g, ""), 10);
       if (targetVisitNum !== null && vNum === targetVisitNum) {
         if (targetPatientId && v.patientId === targetPatientId) { foundIndex = i; break; }
@@ -2417,7 +2433,7 @@ export const api = {
           if (stored && (stored.patientId === patient.patientId || String(stored.phone || "").replace(/\D/g, "").slice(-10) === cleanPh)) {
             localStorage.setItem(PATIENT_PROFILE_KEY, JSON.stringify({ ...stored, ...patient }));
           }
-        } catch (_) {}
+        } catch (_) { }
 
         syncToGoogleSheets("sync_patient", patient);
       }
@@ -2429,7 +2445,7 @@ export const api = {
     // Broadcast live event for PatientPortal and other tabs
     try {
       window.dispatchEvent(new CustomEvent("patient-records-updated", { detail: { visitId, updatedVisit } }));
-    } catch (_) {}
+    } catch (_) { }
 
     return { ok: true, visit: updatedVisit };
   },
@@ -2474,8 +2490,8 @@ export const api = {
     const cleanFeeRaw = payload.fee !== undefined && payload.fee !== null ? String(payload.fee).trim() : "";
     const feeStr = cleanFeeRaw !== ""
       ? (cleanFeeRaw === "0" || cleanFeeRaw.toLowerCase().includes("pkg") || cleanFeeRaw.toLowerCase().includes("package")
-          ? "₹0"
-          : (cleanFeeRaw.startsWith("₹") ? cleanFeeRaw : `₹${cleanFeeRaw.replace(/[^0-9]/g, "")}`))
+        ? "₹0"
+        : (cleanFeeRaw.startsWith("₹") ? cleanFeeRaw : `₹${cleanFeeRaw.replace(/[^0-9]/g, "")}`))
       : (patient.lastFee || (patient.packagePerSessionFee ? `₹${patient.packagePerSessionFee}` : "₹200"));
 
     let finalFollowUpDate = payload.followUpDate || "";
@@ -2557,13 +2573,13 @@ export const api = {
       if (storedPatient && (storedPatient.patientId === patientId || storedPatient.phone === patient.phone)) {
         localStorage.setItem(PATIENT_PROFILE_KEY, JSON.stringify({ ...storedPatient, ...patient }));
       }
-    } catch (e) {}
+    } catch (e) { }
 
     // Push to Supabase PostgreSQL (Non-blocking)
     try {
       supabaseUpsertPatient(patient).catch(err => console.warn("Supabase patient update notice:", err));
       supabaseUpsertVisit(newVisit).catch(err => console.warn("Supabase visit sync notice:", err));
-    } catch (_) {}
+    } catch (_) { }
 
     // Push to Google Sheets
     syncToGoogleSheets("sync_visit", newVisit);
@@ -2571,7 +2587,7 @@ export const api = {
     // Broadcast live event for PatientPortal
     try {
       window.dispatchEvent(new CustomEvent("patient-records-updated", { detail: { patientId: patient.patientId, visit: newVisit } }));
-    } catch (_) {}
+    } catch (_) { }
 
     return { ok: true, visit: newVisit, patient };
   },
@@ -2722,7 +2738,7 @@ export const api = {
     if (forceSheetSync && isGoogleSheetsPrimaryMode() && getWebhookUrl()) {
       try {
         await restoreFromGoogleSheets();
-      } catch (_) {}
+      } catch (_) { }
     }
     if (!isGoogleSheetsPrimaryMode()) {
       await syncDeletedTombstones();
@@ -2786,7 +2802,7 @@ export const api = {
             return { ok: true, enquiries: merged };
           }
         }
-      } catch (e) {}
+      } catch (e) { }
     }
     const enquiries = getLocal(KEYS.ENQUIRIES, []).filter(isNotDeletedEnq);
     return { ok: true, enquiries };
@@ -2850,7 +2866,7 @@ export const api = {
     // Push to Supabase PostgreSQL (Non-blocking)
     try {
       supabaseUpsertEnquiry(newEnquiry).catch(err => console.warn("Supabase enquiry sync notice:", err));
-    } catch (_) {}
+    } catch (_) { }
 
     // Push to Google Sheets in background
     syncToGoogleSheets("sync_enquiry", newEnquiry);
@@ -2939,7 +2955,7 @@ export const api = {
       cloudSynced = Boolean(res && res.ok !== false);
       try {
         await restoreFromGoogleSheets();
-      } catch (_) {}
+      } catch (_) { }
     }
 
     return { ok: true, cloudSynced, message: "Online booking permanently deleted from Google Sheet & all records." };
@@ -2995,7 +3011,7 @@ export const api = {
       });
       const data = await res.json();
       if (res.ok && data.ok) return data;
-    } catch (e) {}
+    } catch (e) { }
     return { ok: true, patientId, status: "active", defaultPassword: "vindhy", hasCustomPassword: false };
   },
 
@@ -3122,7 +3138,7 @@ export const api = {
         const upsertObj = enq
           ? { ...enq, id: enq.id || enquiryId, status, rejectionReason: cleanRej }
           : { id: enquiryId, status, linkedPatientId, time: confirmedTime || "", rejectionReason: cleanRej };
-        await syncToGoogleSheets("sync_enquiry", upsertObj).catch(() => {});
+        await syncToGoogleSheets("sync_enquiry", upsertObj).catch(() => { });
       }
       if (sheetRes && sheetRes.ok === true && !sheetRes.noCorsFallback && enq) {
         const latestList = getLocal(KEYS.ENQUIRIES, []);
@@ -3132,7 +3148,7 @@ export const api = {
           setLocal(KEYS.ENQUIRIES, latestList);
         }
       }
-    }).catch(() => {});
+    }).catch(() => { });
 
     await Promise.race([
       sheetSyncPromise,
@@ -3174,7 +3190,7 @@ export const patientApi = {
     if (isSupabaseConnected()) {
       try {
         await fastCloudSync();
-      } catch (_) {}
+      } catch (_) { }
     }
 
     const existingLocalPts = getLocal(KEYS.PATIENTS, []);
@@ -3218,7 +3234,7 @@ export const patientApi = {
             return { ok: false, error: data.error || "Registration failed" };
           }
         }
-      } catch (err) {}
+      } catch (err) { }
     }
 
     // Direct local + Cloud creation (Netlify / PWA / Mobile) without duplicates using consistent VPR-0001 format
@@ -3248,7 +3264,7 @@ export const patientApi = {
     setLocal(KEYS.PATIENTS, patients);
     localStorage.setItem("patient_custom_pass_" + patientToUse.patientId, cleanPass);
 
-    try { supabaseUpsertPatient(patientToUse).catch(() => {}); } catch (_) {}
+    try { supabaseUpsertPatient(patientToUse).catch(() => { }); } catch (_) { }
     await Promise.race([
       syncToGoogleSheets("sync_patient", patientToUse),
       new Promise(r => setTimeout(r, 1400))
@@ -3284,7 +3300,7 @@ export const patientApi = {
             return { ok: false, error: data.error || "Login failed" };
           }
         }
-      } catch (err) {}
+      } catch (err) { }
     }
 
     // Cloud + Local Patient Lookup (Netlify / PWA / Mobile)
@@ -3304,7 +3320,7 @@ export const patientApi = {
       try {
         await restoreFromGoogleSheets();
         p = findPatientMatch(getLocal(KEYS.PATIENTS, []));
-      } catch (e) {}
+      } catch (e) { }
     }
 
     if (!p && isSupabaseConnected()) {
@@ -3382,7 +3398,7 @@ export const patientApi = {
             return data;
           }
         }
-      } catch (e) {}
+      } catch (e) { }
     }
 
     const storedPatient = this.getStoredPatient();
@@ -3392,7 +3408,7 @@ export const patientApi = {
     if (isGoogleSheetsPrimaryMode() && getWebhookUrl()) {
       try {
         await restoreFromGoogleSheets();
-      } catch (_) {}
+      } catch (_) { }
     } else if (isSupabaseConnected()) {
       try {
         const [, cloudPatients] = await Promise.all([
@@ -3407,7 +3423,7 @@ export const patientApi = {
             );
           if (fresh) p = fresh;
         }
-      } catch (_) {}
+      } catch (_) { }
     }
 
     if (!p) {
@@ -3436,7 +3452,7 @@ export const patientApi = {
           const data = await res.json();
           if (data.ok) return data;
         }
-      } catch (e) {}
+      } catch (e) { }
     }
 
     const storedPatient = this.getStoredPatient();
@@ -3446,7 +3462,7 @@ export const patientApi = {
     if (isGoogleSheetsPrimaryMode() && getWebhookUrl()) {
       try {
         await restoreFromGoogleSheets();
-      } catch (_) {}
+      } catch (_) { }
     }
 
     const deletedVisitIds = new Set(getLocal(KEYS.DELETED_VISIT_IDS, []));
@@ -3481,7 +3497,7 @@ export const patientApi = {
           allVisits = Array.from(map.values());
           setLocal(KEYS.VISITS, allVisits);
         }
-      } catch (_) {}
+      } catch (_) { }
     }
 
     if (forceCloudSync && getWebhookUrl()) {
@@ -3491,7 +3507,7 @@ export const patientApi = {
         p = refreshedPatients.find(patient => patient.patientId === storedPatient.patientId) || p;
         const freshDel = new Set(getLocal(KEYS.DELETED_VISIT_IDS, []));
         allVisits = getLocal(KEYS.VISITS, []).filter(v => v && v.visitId && !freshDel.has(v.visitId));
-      } catch (_) {}
+      } catch (_) { }
     }
 
     if (!p) {
@@ -3651,7 +3667,7 @@ export const patientApi = {
 
     try {
       window.dispatchEvent(new CustomEvent("patient-records-updated", { detail: { appointment } }));
-    } catch (_) {}
+    } catch (_) { }
 
     return { ok: true, appointment, patient: p };
   },
@@ -3816,7 +3832,7 @@ export async function fetchGoogleDriveBackupStatus() {
       });
       return { ok: true, config: updated };
     }
-  } catch (_) {}
+  } catch (_) { }
   return { ok: false, config: getDriveBackupConfig() };
 }
 
@@ -3830,14 +3846,14 @@ export async function toggleNightlyDriveBackupIST(enabled) {
       enabled: false,
       lastBackupStatus: `ERROR: ${errMsg}`
     });
-    await fetchGoogleDriveBackupStatus().catch(() => {});
+    await fetchGoogleDriveBackupStatus().catch(() => { });
     return { ok: false, error: errMsg, config: getDriveBackupConfig(), cloudResponse: res };
   }
   saveDriveBackupConfig({ enabled: Boolean(enabled) });
   if (res && res.folderUrl) {
     saveDriveBackupConfig({ folderUrl: res.folderUrl });
   }
-  await fetchGoogleDriveBackupStatus().catch(() => {});
+  await fetchGoogleDriveBackupStatus().catch(() => { });
   return { ok: true, config: getDriveBackupConfig(), cloudResponse: res };
 }
 
@@ -3961,7 +3977,7 @@ export function getOrCreateAutoReviewerIdentity() {
         };
       }
     }
-  } catch (_) {}
+  } catch (_) { }
 
   // 1. Auto-detect logged-in Patient Portal user if present on this device
   try {
@@ -3979,7 +3995,7 @@ export function getOrCreateAutoReviewerIdentity() {
         };
       }
     }
-  } catch (_) {}
+  } catch (_) { }
 
   // 2. Auto-detect Google One-Tap reviewer profile if present
   try {
@@ -3995,7 +4011,7 @@ export function getOrCreateAutoReviewerIdentity() {
         };
       }
     }
-  } catch (_) {}
+  } catch (_) { }
 
   // 3. Auto-detect last quick consultation booking name on this device if present
   try {
@@ -4013,7 +4029,7 @@ export function getOrCreateAutoReviewerIdentity() {
         };
       }
     }
-  } catch (_) {}
+  } catch (_) { }
 
   // 4. Automatic browser/device verification ID (with manual name entry)
   return {
@@ -4087,7 +4103,7 @@ async function reconcileCloudReviewsList(cloudList, { skipPendingRetry = false }
           const pk = String(pend.contactKey || pend.deviceKey || pend.id || `${pend.name}-${pend.rating}`).toLowerCase();
           confirmedRetryKeys.add(pk);
         }
-      } catch (_) {}
+      } catch (_) { }
     }
   }
 
@@ -4136,7 +4152,7 @@ async function reconcileCloudReviewsList(cloudList, { skipPendingRetry = false }
     } else {
       localStorage.removeItem(KEYS.REVIEW_DEVICE_LOCK);
     }
-  } catch (_) {}
+  } catch (_) { }
 
   if (typeof window !== "undefined") {
     window.dispatchEvent(new CustomEvent("vindhy-reviews-updated", { detail: merged }));
@@ -4187,7 +4203,7 @@ export async function syncPublicReviewsFromCloud() {
     if (json && (json.ok || json.success) && Array.isArray(cloudList)) {
       return await reconcileCloudReviewsList(cloudList);
     }
-  } catch (_) {}
+  } catch (_) { }
   return local;
 }
 
@@ -4197,21 +4213,21 @@ export async function updatePublicReviewName(newName) {
   if (!cleanName || !lock) return { ok: false };
   const updated = getPublicReviewsLocal().map((r) =>
     String(r.contactKey || "").toLowerCase() === String(lock.contactKey || "").toLowerCase() ||
-    (lock.deviceKey && String(r.deviceKey || "").toLowerCase() === String(lock.deviceKey).toLowerCase())
+      (lock.deviceKey && String(r.deviceKey || "").toLowerCase() === String(lock.deviceKey).toLowerCase())
       ? { ...r, name: cleanName }
       : r
   );
   setLocal(KEYS.PUBLIC_REVIEWS, updated);
   try {
     localStorage.setItem(KEYS.REVIEW_DEVICE_LOCK, JSON.stringify({ ...lock, name: cleanName }));
-  } catch (_) {}
+  } catch (_) { }
   try {
     await syncToGoogleSheets("update_review", {
       name: cleanName,
       contactKey: lock.contactKey || "",
       deviceKey: lock.deviceKey || getReviewDeviceKey()
     });
-  } catch (_) {}
+  } catch (_) { }
   return { ok: true, reviews: updated };
 }
 
@@ -4292,7 +4308,7 @@ export async function submitPublicReview({ name, contact, email, condition, quot
       }
     }
     if (res && (res.ok === false || res.success === false) && String(res.error || res.errorCode || "").toUpperCase() === "DUPLICATE_REVIEW") {
-      await syncPublicReviewsFromCloud().catch(() => {});
+      await syncPublicReviewsFromCloud().catch(() => { });
       throw new Error(res.message || "Only 1 review is allowed per device/browser or email.");
     }
     if (res && (res.ok || res.success) && !res.noCorsFallback) {
@@ -4330,13 +4346,13 @@ export async function submitPublicReview({ name, contact, email, condition, quot
         submittedAt: newReview.createdAt
       })
     );
-  } catch (_) {}
+  } catch (_) { }
 
   if (typeof window !== "undefined") {
     window.dispatchEvent(new CustomEvent("vindhy-reviews-updated", { detail: nextList }));
     // Verify with Google Sheets shortly after submit so cloud sheet row confirms cleanly
     setTimeout(() => {
-      syncPublicReviewsFromCloud().catch(() => {});
+      syncPublicReviewsFromCloud().catch(() => { });
     }, 900);
   }
 

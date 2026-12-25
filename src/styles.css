@@ -15413,8 +15413,7 @@ svg {
   }
 
   .mobile-app-greeting-card+.patient-treatment-completed-banner {
-    margin-top: -16px !important;
-    padding-top: 28px !important;
+    margin-top: 12px !important;
     position: relative !important;
     z-index: 5 !important;
   }

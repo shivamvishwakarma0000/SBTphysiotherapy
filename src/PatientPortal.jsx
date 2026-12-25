@@ -797,42 +797,7 @@ export default function PatientPortal({ onClose, themeProps }) {
         </div>
       </header>
 
-      {/* Top Completion & Recovery Announcement Bar */}
-      {isPatientCompleted && (
-        <div style={{
-          background: "linear-gradient(90deg, #064e3b 0%, #047857 50%, #059669 100%)",
-          borderBottom: "2px solid #34d399",
-          padding: "10px 20px",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          color: "#ffffff",
-          fontSize: "13.5px",
-          fontWeight: "800",
-          boxShadow: "0 2px 8px rgba(4, 120, 87, 0.25)",
-          flexWrap: "wrap",
-          gap: "8px"
-        }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-            <span style={{ fontSize: "16px" }}>🎉</span>
-            <span>STATUS: TREATMENT COURSE COMPLETED &amp; RECOVERED</span>
-            <span style={{
-              background: "#dcfce7",
-              color: "#166534",
-              padding: "2px 10px",
-              borderRadius: "20px",
-              fontSize: "11px",
-              fontWeight: "900",
-              letterSpacing: "0.5px"
-            }}>
-              DISCHARGED
-            </span>
-          </div>
-          <span style={{ color: "#ecfdf5", fontSize: "12px", fontWeight: "600" }}>
-            ✅ Certified Discharged by Dr. Satyam Vishwakarma • All {recordsData?.visits?.length || 0} receipts &amp; records permanently available below
-          </span>
-        </div>
-      )}
+      {/* Top Completion & Recovery Announcement Bar removed for clean edge-to-edge hero UI */}
 
       {/* Navigation Bar (Desktop Top Tabs & Mobile Sticky Bottom Bar) */}
       {!isAwaitingConsultation ? (
@@ -1182,17 +1147,18 @@ export default function PatientPortal({ onClose, themeProps }) {
                       </div>
                       {isPatientCompleted && (
                         <span style={{
-                          background: "#10b981",
+                          background: "linear-gradient(135deg, #10b981, #059669)",
                           color: "#ffffff",
-                          padding: "4px 10px",
-                          borderRadius: "12px",
+                          padding: "5px 12px",
+                          borderRadius: "999px",
                           fontSize: "11px",
                           fontWeight: "900",
-                          letterSpacing: "0.5px",
+                          letterSpacing: "0.4px",
                           display: "inline-flex",
                           alignItems: "center",
                           gap: "4px",
-                          boxShadow: "0 2px 6px rgba(16, 185, 129, 0.4)"
+                          border: "1px solid rgba(255,255,255,0.4)",
+                          boxShadow: "0 2px 8px rgba(16, 185, 129, 0.35)"
                         }}>
                           ✓ COMPLETED &amp; RECOVERED
                         </span>
@@ -1200,93 +1166,6 @@ export default function PatientPortal({ onClose, themeProps }) {
                     </div>
                   </div>
                 </div>
-
-                {/* SLEEK, COMPACT & PROFESSIONAL RECOVERY CELEBRATION CARD */}
-                {isPatientCompleted && (
-                  <div
-                    className="patient-treatment-completed-banner"
-                    style={{
-                      background: "linear-gradient(135deg, #064e3b 0%, #065f46 50%, #047857 100%)",
-                      borderRadius: "16px",
-                      padding: "16px 18px",
-                      color: "#ffffff",
-                      margin: "10px 12px 14px 12px",
-                      boxShadow: "0 6px 20px -3px rgba(4, 120, 87, 0.35)",
-                      border: "1.5px solid #34d399",
-                      textAlign: "center",
-                      boxSizing: "border-box"
-                    }}
-                  >
-                    <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", marginBottom: "6px" }}>
-                      <span style={{ fontSize: "22px" }}>🎉</span>
-                      <h3 style={{ fontSize: "17px", fontWeight: "900", margin: 0, color: "#ffffff", letterSpacing: "-0.3px", textShadow: "0 1px 3px rgba(0,0,0,0.5)" }}>
-                        Treatment Completed &amp; Recovered!
-                      </h3>
-                      <span style={{ fontSize: "22px" }}>🏆</span>
-                    </div>
-
-                    <p style={{ fontSize: "13.5px", lineHeight: "1.45", margin: "0 0 10px 0", color: "#ecfdf5", fontWeight: "600", textShadow: "0 1px 2px rgba(0,0,0,0.4)" }}>
-                      Congratulations <strong>{patientDisplayName}</strong>! Your physiotherapy treatment course is officially completed.
-                    </p>
-
-                    <div style={{
-                      display: "inline-block",
-                      background: "rgba(255, 255, 255, 0.16)",
-                      backdropFilter: "blur(6px)",
-                      padding: "4px 14px",
-                      borderRadius: "20px",
-                      fontSize: "12px",
-                      fontWeight: "700",
-                      color: "#ffffff",
-                      border: "1px solid rgba(255, 255, 255, 0.3)",
-                      marginBottom: "12px"
-                    }}>
-                      🩺 Certified Recovered by Dr. Satyam Vishwakarma (D.P.T., B.P.T.)
-                    </div>
-
-                    <div style={{ display: "flex", gap: "8px", justifyContent: "center", flexWrap: "wrap" }}>
-                      <button
-                        type="button"
-                        onClick={() => setActiveTab("receipts")}
-                        style={{
-                          background: "#ffffff",
-                          color: "#065f46",
-                          border: "none",
-                          padding: "8px 14px",
-                          borderRadius: "8px",
-                          fontWeight: "800",
-                          fontSize: "12.5px",
-                          cursor: "pointer",
-                          boxShadow: "0 2px 8px rgba(0, 0, 0, 0.15)",
-                          display: "inline-flex",
-                          alignItems: "center",
-                          gap: "5px"
-                        }}
-                      >
-                        🧾 All Receipts ({recordsData?.visits?.length || 0})
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setActiveTab("visits")}
-                        style={{
-                          background: "rgba(255, 255, 255, 0.2)",
-                          color: "#ffffff",
-                          border: "1px solid rgba(255, 255, 255, 0.6)",
-                          padding: "8px 14px",
-                          borderRadius: "8px",
-                          fontWeight: "800",
-                          fontSize: "12.5px",
-                          cursor: "pointer",
-                          display: "inline-flex",
-                          alignItems: "center",
-                          gap: "5px"
-                        }}
-                      >
-                        📅 Recovery Calendar
-                      </button>
-                    </div>
-                  </div>
-                )}
 
                 {/* 2. Desktop Only: Status / Next Appointment Highlight */}
                 <div className="app-status-highlight-card desktop-only-widget">
@@ -1413,6 +1292,110 @@ export default function PatientPortal({ onClose, themeProps }) {
                     <span className="card-caption">Call & WhatsApp</span>
                   </button>
                 </div>
+
+                {/* 4. SLEEK HIGH-CONTRAST RECOVERY CERTIFICATE SUMMARY CARD (BELOW 6-BOX GRID) */}
+                {isPatientCompleted && (
+                  <div
+                    className="patient-treatment-completed-banner"
+                    style={{
+                      background: "linear-gradient(135deg, #ffffff 0%, #ecfdf5 100%)",
+                      borderRadius: "18px",
+                      padding: "16px 18px",
+                      margin: "12px 14px 16px 14px",
+                      boxShadow: "0 8px 24px rgba(5, 150, 105, 0.12)",
+                      border: "1.5px solid #6ee7b7",
+                      textAlign: "left",
+                      boxSizing: "border-box"
+                    }}
+                  >
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", marginBottom: "8px", flexWrap: "wrap" }}>
+                      <span style={{
+                        background: "#059669",
+                        color: "#ffffff",
+                        padding: "4px 10px",
+                        borderRadius: "999px",
+                        fontSize: "10.5px",
+                        fontWeight: "900",
+                        letterSpacing: "0.04em",
+                        textTransform: "uppercase"
+                      }}>
+                        🏆 Discharged &amp; Recovered
+                      </span>
+                      <span style={{ fontSize: "11.5px", fontWeight: "700", color: "#047857" }}>
+                        {recordsData?.visits?.length || 0} Sessions • Permanent Records
+                      </span>
+                    </div>
+
+                    <h3 style={{ fontSize: "16px", fontWeight: "900", margin: "0 0 4px 0", color: "#064e3b", letterSpacing: "-0.2px" }}>
+                      Treatment Completed Successfully
+                    </h3>
+
+                    <p style={{ fontSize: "12.5px", lineHeight: "1.5", margin: "0 0 10px 0", color: "#1e293b", fontWeight: "600" }}>
+                      Congratulations <strong>{patientDisplayName}</strong>! All your visits, receipts, recovery calendar, exercises, and follow-up booking remain permanently accessible anytime.
+                    </p>
+
+                    <div style={{
+                      background: "#ffffff",
+                      border: "1px solid #a7f3d0",
+                      borderRadius: "10px",
+                      padding: "7px 12px",
+                      fontSize: "11.5px",
+                      fontWeight: "700",
+                      color: "#065f46",
+                      marginBottom: "12px",
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "6px"
+                    }}>
+                      <span>🩺</span>
+                      <span>Certified by Dr. Satyam Vishwakarma (D.P.T., B.P.T.)</span>
+                    </div>
+
+                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
+                      <button
+                        type="button"
+                        onClick={() => selectTab("receipts")}
+                        style={{
+                          background: "#059669",
+                          color: "#ffffff",
+                          border: "none",
+                          padding: "10px 12px",
+                          borderRadius: "10px",
+                          fontWeight: "800",
+                          fontSize: "12.5px",
+                          cursor: "pointer",
+                          boxShadow: "0 3px 10px rgba(5, 150, 105, 0.25)",
+                          display: "inline-flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          gap: "5px"
+                        }}
+                      >
+                        🧾 All Receipts ({recordsData?.visits?.length || 0})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => selectTab("visits")}
+                        style={{
+                          background: "#ffffff",
+                          color: "#065f46",
+                          border: "1.5px solid #34d399",
+                          padding: "10px 12px",
+                          borderRadius: "10px",
+                          fontWeight: "800",
+                          fontSize: "12.5px",
+                          cursor: "pointer",
+                          display: "inline-flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          gap: "5px"
+                        }}
+                      >
+                        📅 Recovery Calendar
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 
@@ -1732,10 +1715,6 @@ export default function PatientPortal({ onClose, themeProps }) {
                 {(() => {
                   const allAppointments = (recordsData?.appointments || []).filter((appt) => {
                     if (appt.status === "Hidden" || appt.status === "Hidden / Spam") return false;
-                    // If patient treatment is completed, remove pending requests not confirmed by doctor
-                    if (isPatientCompleted && (appt.status === "Pending" || appt.status === "Requested" || !appt.status)) {
-                      return false;
-                    }
                     return true;
                   });
 

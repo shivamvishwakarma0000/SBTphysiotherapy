@@ -408,7 +408,7 @@ export default function DoctorPortal({ onClose, themeProps }) {
       if (activeTab) {
         sessionStorage.setItem("vindhy_doctor_active_tab", activeTab);
       }
-    } catch (e) {}
+    } catch (e) { }
   }, [activeTab]);
 
   useEffect(() => {
@@ -418,7 +418,7 @@ export default function DoctorPortal({ onClose, themeProps }) {
       } else {
         sessionStorage.removeItem("vindhy_doctor_selected_patient");
       }
-    } catch (e) {}
+    } catch (e) { }
   }, [selectedPatient]);
   const [patientVisits, setPatientVisits] = useState([]);
   const [followupFilter, setFollowupFilter] = useState("all"); // "all", "pending", "doctor", "self-booked", "attended"
@@ -1065,7 +1065,7 @@ export default function DoctorPortal({ onClose, themeProps }) {
         const now = Date.now();
         if (getWebhookUrl() && (force || now - lastSheetSyncAt > 2500)) {
           lastSheetSyncAt = now;
-          await restoreFromGoogleSheets().catch(() => {});
+          await restoreFromGoogleSheets().catch(() => { });
         }
         await Promise.all([fetchStats(), fetchPatients(), fetchTodayVisits(), fetchAllVisits(), fetchEnquiries()]);
         fetchReviewQueue();
@@ -1097,9 +1097,9 @@ export default function DoctorPortal({ onClose, themeProps }) {
     const driveBackupTimer = setInterval(() => {
       maybeRunScheduled1140PMBackup().then(r => {
         if (r && r.ran) setDriveBackupConfig(getDriveBackupConfig());
-      }).catch(() => {});
+      }).catch(() => { });
     }, 60000);
-    maybeRunScheduled1140PMBackup().catch(() => {});
+    maybeRunScheduled1140PMBackup().catch(() => { });
 
     return () => {
       clearInterval(syncInterval);
@@ -1116,7 +1116,7 @@ export default function DoctorPortal({ onClose, themeProps }) {
     if (token && activeTab === "settings") {
       fetchGoogleDriveBackupStatus().then(res => {
         if (res && res.config) setDriveBackupConfig(res.config);
-      }).catch(() => {});
+      }).catch(() => { });
     }
   }, [token, activeTab]);
 
@@ -1142,8 +1142,8 @@ export default function DoctorPortal({ onClose, themeProps }) {
 
             // 2. Non-blocking cloud sync & Sheet reconcile in parallel
             Promise.all([
-              fastCloudSync().catch(() => {}),
-              getWebhookUrl() ? restoreFromGoogleSheets().catch(() => {}) : Promise.resolve()
+              fastCloudSync().catch(() => { }),
+              getWebhookUrl() ? restoreFromGoogleSheets().catch(() => { }) : Promise.resolve()
             ]).then(() => {
               fetchStats();
               fetchPatients();
@@ -1151,7 +1151,7 @@ export default function DoctorPortal({ onClose, themeProps }) {
               fetchAllVisits();
               fetchEnquiries();
               fetchReviewQueue();
-            }).catch(() => {});
+            }).catch(() => { });
           }
         })
         .catch(() => {
@@ -1201,38 +1201,22 @@ export default function DoctorPortal({ onClose, themeProps }) {
     return true;
   };
 
-  const handleShareReviewWithLogo = async (item) => {
+  const [copiedReviewId, setCopiedReviewId] = useState("");
+  const handleCopyReviewLink = async (item) => {
     if (!item) return;
     const targetName = item.patientName || item.name || "Patient";
     const msg = generateReviewWhatsAppMessage(targetName, reviewUrlInput);
     try {
-      const resp = await fetch("/vindhy-wa-card.jpg");
-      const blob = resp.ok ? await resp.blob() : null;
-      if (blob && typeof File !== "undefined" && navigator.canShare) {
-        const file = new File([blob], "Vindhy_Physio_Review_Card.jpg", { type: "image/jpeg" });
-        if (navigator.canShare({ files: [file] })) {
-          await navigator.share({
-            files: [file],
-            title: "Vindhy Physiotherapy & Rehab Center",
-            text: msg
-          });
-          markPatientReviewSent(item);
-          fetchReviewQueue();
-          setShareFeedback(`🖼️ Logo + Review message shared for ${targetName}!`);
-          setTimeout(() => setShareFeedback(""), 4000);
-          return;
-        }
-      }
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        await navigator.clipboard.writeText(msg).catch(() => {});
+        await navigator.clipboard.writeText(msg);
       }
-      window.open(getReviewWhatsAppUrl(item.phone, targetName, reviewUrlInput), "_blank", "noopener,noreferrer");
-      handleSendReviewWhatsApp(item);
-    } catch (err) {
-      if (err?.name !== "AbortError") {
-        window.open(getReviewWhatsAppUrl(item.phone, targetName, reviewUrlInput), "_blank", "noopener,noreferrer");
-        handleSendReviewWhatsApp(item);
-      }
+      setCopiedReviewId(item.queueId || targetName);
+      setTimeout(() => setCopiedReviewId(""), 2200);
+      setShareFeedback(`📋 Review link & message copied for ${targetName}!`);
+      setTimeout(() => setShareFeedback(""), 3200);
+    } catch (_) {
+      setShareFeedback("⚠️ Unable to copy — use Send Review button.");
+      setTimeout(() => setShareFeedback(""), 3000);
     }
   };
 
@@ -1266,7 +1250,7 @@ export default function DoctorPortal({ onClose, themeProps }) {
     setDisableReviewAlerts(val);
     try {
       localStorage.setItem("vindhy_disable_review_alerts", String(val));
-    } catch {}
+    } catch { }
     if (val) {
       dismissAllReviews();
       fetchReviewQueue();
@@ -1419,8 +1403,8 @@ export default function DoctorPortal({ onClose, themeProps }) {
       reviewFilterTab === "sent"
         ? alreadySentList
         : reviewFilterTab === "two_hour"
-        ? twoHourAndNewList
-        : haveToSendList;
+          ? twoHourAndNewList
+          : haveToSendList;
 
     const q = String(reviewSearchQuery || "").trim().toLowerCase();
     if (!q) return baseList;
@@ -1616,7 +1600,7 @@ export default function DoctorPortal({ onClose, themeProps }) {
         (v) =>
           normalizeDateStr(v.date) === todayKey &&
           ((item.patientId && item.patientId !== "New Booking" && v.patientId === item.patientId) ||
-          (cleanItemPhone && v.phone && String(v.phone).replace(/\D/g, "").slice(-10) === cleanItemPhone))
+            (cleanItemPhone && v.phone && String(v.phone).replace(/\D/g, "").slice(-10) === cleanItemPhone))
       );
 
       if (attendedVisit) {
@@ -1823,20 +1807,20 @@ export default function DoctorPortal({ onClose, themeProps }) {
       try {
         window.dispatchEvent(new CustomEvent("check-app-update"));
         if ("serviceWorker" in navigator) {
-          navigator.serviceWorker.getRegistration().then(r => r && r.update().catch(() => {})).catch(() => {});
+          navigator.serviceWorker.getRegistration().then(r => r && r.update().catch(() => { })).catch(() => { });
         }
-      } catch (_) {}
+      } catch (_) { }
 
       await Promise.all([
         (async () => {
           // 2. Fast single-round-trip authoritative Google Sheet sync (syncing reviews too so all devices stay identical)
           if (isGoogleSheetsPrimaryMode() && getWebhookUrl()) {
             await Promise.all([
-              restoreFromGoogleSheets().catch(() => {}),
+              restoreFromGoogleSheets().catch(() => { }),
               syncPublicReviewsFromCloud().catch(() => [])
             ]);
           } else {
-            await fastCloudSync().catch(() => {});
+            await fastCloudSync().catch(() => { });
           }
 
           // 3. Refresh active UI state immediately
@@ -1928,7 +1912,7 @@ export default function DoctorPortal({ onClose, themeProps }) {
       if (window.location.hash === "#doctor") {
         history.replaceState(null, "", window.location.pathname);
       }
-    } catch (e) {}
+    } catch (e) { }
     setDoctorInfo(null);
     setSelectedPatient(null);
     setActiveReceipt(null);
@@ -2235,7 +2219,7 @@ export default function DoctorPortal({ onClose, themeProps }) {
       const d = String(nextDate.getDate()).padStart(2, "0");
       const tomorrowStr = `${d}/${m}/${y}`;
 
-      const finalPkgPrice = packagePrice !== null && packagePrice !== undefined 
+      const finalPkgPrice = packagePrice !== null && packagePrice !== undefined
         ? (parseInt(packagePrice, 10) || (totalDays * 200))
         : (selectedPlanPrice || (totalDays * 200));
       const perSessionRate = totalDays > 0 ? Math.round(finalPkgPrice / totalDays) : 200;
@@ -2324,7 +2308,7 @@ export default function DoctorPortal({ onClose, themeProps }) {
         fetchTodayVisits(),
         fetchAllVisits(),
         fetchReviewQueue()
-      ]).catch(() => {});
+      ]).catch(() => { });
     } catch (err) {
       alert("Error finalizing consultation: " + err.message);
     } finally {
@@ -2419,7 +2403,7 @@ export default function DoctorPortal({ onClose, themeProps }) {
       if (data.ok) {
         if (data.patient?.registrationDate && (data.patient.registrationDate.includes("2000") || data.patient.registrationDate.includes("1899"))) {
           data.patient.registrationDate = data.patient.registrationDate.replace(/2000/g, "2026").replace(/1899/g, "2026");
-          api.updatePatient(data.patient.patientId, { registrationDate: data.patient.registrationDate }).catch(() => {});
+          api.updatePatient(data.patient.patientId, { registrationDate: data.patient.registrationDate }).catch(() => { });
         }
         setSelectedPatient(data.patient);
         setPatientVisits(data.visits);
@@ -2786,7 +2770,7 @@ export default function DoctorPortal({ onClose, themeProps }) {
       let delPromise = Promise.resolve();
       if (leadId) {
         setEnquiries(prev => prev.filter(item => String(item.id || item.enquiryId) !== String(leadId)));
-        delPromise = api.deleteEnquiry(leadId, { phone: leadPhone, altId: leadAltId }).catch(() => {});
+        delPromise = api.deleteEnquiry(leadId, { phone: leadPhone, altId: leadAltId }).catch(() => { });
       }
 
       // Close modal & switch to Waiting Queue immediately (<50ms) so UI never stalls
@@ -2803,7 +2787,7 @@ export default function DoctorPortal({ onClose, themeProps }) {
           fetchPatients(),
           fetchEnquiries(),
           fetchReviewQueue()
-        ]).catch(() => {})
+        ]).catch(() => { })
       );
     } catch (err) {
       setConvertLoading(false);
@@ -2821,7 +2805,7 @@ export default function DoctorPortal({ onClose, themeProps }) {
 
     try {
       await api.updateEnquiryStatus(enquiry.id, status, targetPatient.patientId);
-      await api.deleteEnquiry(enquiry.id, { phone: enquiry.phone, altId: enquiry.enquiryId }).catch(() => {});
+      await api.deleteEnquiry(enquiry.id, { phone: enquiry.phone, altId: enquiry.enquiryId }).catch(() => { });
       fetchEnquiries();
       alert(`✓ Enquiry linked successfully to ${targetPatient.name} (${targetPatient.patientId}) without creating duplicate records.`);
     } catch (err) {
@@ -2864,7 +2848,7 @@ export default function DoctorPortal({ onClose, themeProps }) {
 
       const data = await api.createVisit(selectedPatient.patientId, payload);
       if (!data.ok) throw new Error("Failed to add visit");
-      
+
       setShowAddVisitModal(false);
       await openPatientProfile(selectedPatient.patientId);
       await fetchStats();
@@ -2883,7 +2867,7 @@ export default function DoctorPortal({ onClose, themeProps }) {
             (cleanPtPhone && e.phone && String(e.phone).replace(/\D/g, "").slice(-10) === cleanPtPhone);
           const eDate = cleanDateOnly(e.appointmentDate || e.date);
           if (matchPatient && (eDate === visitDateClean || e.status === "Approved" || e.status === "Confirmed")) {
-            api.updateEnquiryStatus(e.id || e.enquiryId, "Completed", selectedPatient.patientId).catch(() => {});
+            api.updateEnquiryStatus(e.id || e.enquiryId, "Completed", selectedPatient.patientId).catch(() => { });
             return { ...e, status: "Completed" };
           }
           return e;
@@ -2926,7 +2910,7 @@ export default function DoctorPortal({ onClose, themeProps }) {
             e.patientId === targetPatient.patientId ||
             (cleanPhone && e.phone && String(e.phone).replace(/\D/g, "").slice(-10) === cleanPhone);
           if (match && e.status !== "Completed") {
-            api.updateEnquiryStatus(e.id || e.enquiryId, "Completed", targetPatient.patientId).catch(() => {});
+            api.updateEnquiryStatus(e.id || e.enquiryId, "Completed", targetPatient.patientId).catch(() => { });
             return { ...e, status: "Completed" };
           }
           return e;
@@ -3266,8 +3250,8 @@ export default function DoctorPortal({ onClose, themeProps }) {
     const cleanFeeDisplay = `₹${String(visit.fee || "200").replace(/[^0-9]/g, "")}`;
 
     // Clean, highly professional WhatsApp receipt message
-    const receiptSummary = 
-`🏥 *VINDHY PHYSIOTHERAPY & REHAB CENTER*
+    const receiptSummary =
+      `🏥 *VINDHY PHYSIOTHERAPY & REHAB CENTER*
 *Official Patient Consultation & Clinical Receipt*
 --------------------------------------------
 👤 *Patient Name:* ${patient.name}
@@ -3299,8 +3283,8 @@ _(Saved in patient clinic records)_`;
     }
 
     try {
-      navigator.clipboard?.writeText(receiptSummary).catch(() => {});
-    } catch (e) {}
+      navigator.clipboard?.writeText(receiptSummary).catch(() => { });
+    } catch (e) { }
   };
 
   const handleCopyPhoneNumber = async (phone) => {
@@ -3381,7 +3365,7 @@ _(Saved in patient clinic records)_`;
 
           <form onSubmit={handleLogin} className="login-form">
             {authError && <div className="auth-alert error">{authError}</div>}
-            
+
             <label>
               Authorized Email
               <input
@@ -3430,7 +3414,7 @@ _(Saved in patient clinic records)_`;
               <div className="inner-modal-card doctor-inner-modal-dark" data-theme="dark">
                 <h3>Reset Doctor Password</h3>
                 <p>Verify authorized doctor email to generate a secure reset token.</p>
-                
+
                 <form onSubmit={handleForgotSubmit}>
                   <label>
                     Authorized Email
@@ -3658,7 +3642,7 @@ _(Saved in patient clinic records)_`;
 
 
       <main className="doctor-main-content">
-        
+
         {/* ================= 1. DASHBOARD VIEW ================= */}
         {activeTab === "dashboard" && (
           <div className="dashboard-view mobile-app-home-view">
@@ -4349,218 +4333,218 @@ _(Saved in patient clinic records)_`;
           const wq = waitingSearchQuery.trim().toLowerCase();
           const filteredWaitingList = (allWaitingList.length > 5 && wq)
             ? allWaitingList.filter(p =>
-                (p.name || "").toLowerCase().includes(wq) ||
-                (p.patientId || "").toLowerCase().includes(wq) ||
-                (p.phone || "").includes(wq) ||
-                (p.firstVisitReason || "").toLowerCase().includes(wq)
-              )
+              (p.name || "").toLowerCase().includes(wq) ||
+              (p.patientId || "").toLowerCase().includes(wq) ||
+              (p.phone || "").includes(wq) ||
+              (p.firstVisitReason || "").toLowerCase().includes(wq)
+            )
             : allWaitingList;
 
           return (
-          <div className="waiting-queue-view">
-            <div className="section-header-row">
-              <div>
-                <h2 style={{ color: "#ffffff", fontWeight: "800", fontSize: "20px", margin: 0, textShadow: "0 2px 8px rgba(0,0,0,0.5)" }}>
-                  ⏳ Clinic Waiting Room ({allWaitingList.length})
-                </h2>
-              </div>
-              <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
-                <button
-                  type="button"
-                  className={`secondary-btn vindhy-refresh-btn ${isDoctorRefreshing ? "is-syncing" : ""} ${doctorRefreshDone ? "is-refresh-done" : ""}`}
-                  onClick={handleDoctorFullRefresh}
-                  disabled={isDoctorRefreshing}
-                  style={{
-                    padding: "8px 13px",
-                    fontSize: "12.5px",
-                    fontWeight: "800",
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "6px",
-                    background: doctorRefreshDone ? "linear-gradient(135deg, #10b981 0%, #059669 100%)" : undefined,
-                    color: doctorRefreshDone ? "#ffffff" : undefined,
-                    borderColor: doctorRefreshDone ? "#6EE7B7" : undefined
-                  }}
-                >
-                  <RefreshCircleIcon syncing={isDoctorRefreshing} done={doctorRefreshDone} size={15} />
-                  <span>{doctorRefreshDone ? "Synced!" : isDoctorRefreshing ? "Syncing..." : "Refresh"}</span>
-                </button>
-                <button className="primary-btn" onClick={() => setActiveTab("new-patient")}>
-                  ➕ Intake Patient
-                </button>
-              </div>
-            </div>
-
-            {allWaitingList.length > 5 && (
-              <div
-                className="waiting-search-bar"
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "8px",
-                  background: "#ffffff",
-                  border: "1.5px solid #cbd5e1",
-                  borderRadius: "12px",
-                  padding: "6px 12px",
-                  boxSizing: "border-box",
-                  boxShadow: "0 2px 8px rgba(15, 23, 42, 0.06)"
-                }}
-              >
-                <span style={{ fontSize: "16px", flexShrink: 0 }}>🔍</span>
-                <input
-                  type="search"
-                  value={waitingSearchQuery}
-                  onChange={(e) => setWaitingSearchQuery(e.target.value)}
-                  placeholder={`Search ${allWaitingList.length} waiting patients by name, phone, VPR ID...`}
-                  style={{
-                    flex: 1,
-                    minWidth: 0,
-                    border: "none",
-                    outline: "none",
-                    background: "transparent",
-                    color: "#0f172a",
-                    fontSize: "16px",
-                    fontWeight: "600",
-                    height: "36px"
-                  }}
-                />
-                {waitingSearchQuery && (
+            <div className="waiting-queue-view">
+              <div className="section-header-row">
+                <div>
+                  <h2 style={{ color: "#ffffff", fontWeight: "800", fontSize: "20px", margin: 0, textShadow: "0 2px 8px rgba(0,0,0,0.5)" }}>
+                    ⏳ Clinic Waiting Room ({allWaitingList.length})
+                  </h2>
+                </div>
+                <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
                   <button
                     type="button"
-                    onClick={() => setWaitingSearchQuery("")}
+                    className={`secondary-btn vindhy-refresh-btn ${isDoctorRefreshing ? "is-syncing" : ""} ${doctorRefreshDone ? "is-refresh-done" : ""}`}
+                    onClick={handleDoctorFullRefresh}
+                    disabled={isDoctorRefreshing}
                     style={{
-                      background: "#f1f5f9",
-                      color: "#475569",
-                      border: "1px solid #cbd5e1",
-                      borderRadius: "8px",
-                      padding: "4px 10px",
-                      fontSize: "12px",
+                      padding: "8px 13px",
+                      fontSize: "12.5px",
                       fontWeight: "800",
-                      cursor: "pointer",
-                      flexShrink: 0
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "6px",
+                      background: doctorRefreshDone ? "linear-gradient(135deg, #10b981 0%, #059669 100%)" : undefined,
+                      color: doctorRefreshDone ? "#ffffff" : undefined,
+                      borderColor: doctorRefreshDone ? "#6EE7B7" : undefined
                     }}
                   >
-                    ✕ Clear
+                    <RefreshCircleIcon syncing={isDoctorRefreshing} done={doctorRefreshDone} size={15} />
+                    <span>{doctorRefreshDone ? "Synced!" : isDoctorRefreshing ? "Syncing..." : "Refresh"}</span>
                   </button>
-                )}
+                  <button className="primary-btn" onClick={() => setActiveTab("new-patient")}>
+                    ➕ Intake Patient
+                  </button>
+                </div>
               </div>
-            )}
 
-            <div className="waiting-patients-grid">
-              {filteredWaitingList.map(p => (
-                <div className="waiting-patient-card" key={p.patientId}>
-                  <div className="waiting-card-header">
-                    <div className="waiting-badge-row">
-                      <span className="status-pill warning">⏳ Waiting</span>
-                      <span className="patient-id-badge">{p.patientId}</span>
-                    </div>
-                    <span className="waiting-time-tag" style={{ background: "#e0f2fe", color: "#0369a1", border: "1px solid #7dd3fc", fontWeight: "700" }}>
-                      🕒 {cleanTimeOnly(p.intakeTime || p.visitTime) || "Just now"}
-                    </span>
-                  </div>
-
-                  <div className="waiting-card-body" style={{ cursor: "pointer" }} onClick={() => openPatientProfile(p.patientId)} title="Tap to open patient overview">
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
-                      <h3 className="waiting-patient-name" style={{ margin: 0 }}>{p.name}</h3>
-                      <span style={{ fontSize: "11.5px", fontWeight: "800", color: "#1D4ED8", background: "#EFF6FF", border: "1px solid #BFDBFE", padding: "2px 8px", borderRadius: "999px", whiteSpace: "nowrap" }}>
-                        👁️ Overview
-                      </span>
-                    </div>
-                    <p className="waiting-patient-sub">
-                      {p.age} Yrs • {p.gender} • <strong>Phone:</strong> +91 {p.phone}
-                    </p>
-
-                    <div className="waiting-problem-box">
-                      <strong>🩺 Concern:</strong> {p.firstVisitReason || "Physiotherapy Consultation"}
-                      {p.duration && <span> • ⏱️ {p.duration}</span>}
-                      {p.isFirstTime && <span className="first-time-tag"> • First Visit</span>}
-                    </div>
-
-                    <div style={{ marginTop: "8px" }}>
-                      <PaymentModeSlider
-                        compact
-                        label={`💳 Fee ${p.lastFee || (p.fee ? `₹${String(p.fee).replace(/[^\d]/g, "")}` : "₹200")}`}
-                        value={p.paymentMode || "Cash"}
-                        onChange={(mode) => handleUpdatePatientPaymentMode(p, mode)}
-                      />
-                    </div>
-
-                    {p.complaint && (
-                      <p className="waiting-complaint-snippet">
-                        <em>"{p.complaint}"</em>
-                      </p>
-                    )}
-                  </div>
-
-                  <div className="waiting-card-actions" style={{ display: "flex", flexDirection: "column", gap: "10px", marginTop: "14px", width: "100%" }}>
+              {allWaitingList.length > 5 && (
+                <div
+                  className="waiting-search-bar"
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "8px",
+                    background: "#ffffff",
+                    border: "1.5px solid #cbd5e1",
+                    borderRadius: "12px",
+                    padding: "6px 12px",
+                    boxSizing: "border-box",
+                    boxShadow: "0 2px 8px rgba(15, 23, 42, 0.06)"
+                  }}
+                >
+                  <span style={{ fontSize: "16px", flexShrink: 0 }}>🔍</span>
+                  <input
+                    type="search"
+                    value={waitingSearchQuery}
+                    onChange={(e) => setWaitingSearchQuery(e.target.value)}
+                    placeholder={`Search ${allWaitingList.length} waiting patients by name, phone, VPR ID...`}
+                    style={{
+                      flex: 1,
+                      minWidth: 0,
+                      border: "none",
+                      outline: "none",
+                      background: "transparent",
+                      color: "#0f172a",
+                      fontSize: "16px",
+                      fontWeight: "600",
+                      height: "36px"
+                    }}
+                  />
+                  {waitingSearchQuery && (
                     <button
                       type="button"
-                      className="primary-btn consult-start-btn"
-                      disabled={processingQueuePatientId === p.patientId}
-                      style={{ width: "100%", minHeight: "44px", height: "auto", padding: "11px 16px", fontSize: "13.5px", fontWeight: "800", display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", borderRadius: "10px" }}
-                      onClick={() => handleOpenConsultationModal(p)}
+                      onClick={() => setWaitingSearchQuery("")}
+                      style={{
+                        background: "#f1f5f9",
+                        color: "#475569",
+                        border: "1px solid #cbd5e1",
+                        borderRadius: "8px",
+                        padding: "4px 10px",
+                        fontSize: "12px",
+                        fontWeight: "800",
+                        cursor: "pointer",
+                        flexShrink: 0
+                      }}
                     >
-                      🩺 Consult &amp; Issue Receipt
+                      ✕ Clear
                     </button>
-                    <div className="waiting-secondary-row" style={{ display: "flex", gap: "8px", width: "100%", alignItems: "stretch" }}>
+                  )}
+                </div>
+              )}
+
+              <div className="waiting-patients-grid">
+                {filteredWaitingList.map(p => (
+                  <div className="waiting-patient-card" key={p.patientId}>
+                    <div className="waiting-card-header">
+                      <div className="waiting-badge-row">
+                        <span className="status-pill warning">⏳ Waiting</span>
+                        <span className="patient-id-badge">{p.patientId}</span>
+                      </div>
+                      <span className="waiting-time-tag" style={{ background: "#e0f2fe", color: "#0369a1", border: "1px solid #7dd3fc", fontWeight: "700" }}>
+                        🕒 {cleanTimeOnly(p.intakeTime || p.visitTime) || "Just now"}
+                      </span>
+                    </div>
+
+                    <div className="waiting-card-body" style={{ cursor: "pointer" }} onClick={() => openPatientProfile(p.patientId)} title="Tap to open patient overview">
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
+                        <h3 className="waiting-patient-name" style={{ margin: 0 }}>{p.name}</h3>
+                        <span style={{ fontSize: "11.5px", fontWeight: "800", color: "#1D4ED8", background: "#EFF6FF", border: "1px solid #BFDBFE", padding: "2px 8px", borderRadius: "999px", whiteSpace: "nowrap" }}>
+                          👁️ Overview
+                        </span>
+                      </div>
+                      <p className="waiting-patient-sub">
+                        {p.age} Yrs • {p.gender} • <strong>Phone:</strong> +91 {p.phone}
+                      </p>
+
+                      <div className="waiting-problem-box">
+                        <strong>🩺 Concern:</strong> {p.firstVisitReason || "Physiotherapy Consultation"}
+                        {p.duration && <span> • ⏱️ {p.duration}</span>}
+                        {p.isFirstTime && <span className="first-time-tag"> • First Visit</span>}
+                      </div>
+
+                      <div style={{ marginTop: "8px" }}>
+                        <PaymentModeSlider
+                          compact
+                          label={`💳 Fee ${p.lastFee || (p.fee ? `₹${String(p.fee).replace(/[^\d]/g, "")}` : "₹200")}`}
+                          value={p.paymentMode || "Cash"}
+                          onChange={(mode) => handleUpdatePatientPaymentMode(p, mode)}
+                        />
+                      </div>
+
+                      {p.complaint && (
+                        <p className="waiting-complaint-snippet">
+                          <em>"{p.complaint}"</em>
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="waiting-card-actions" style={{ display: "flex", flexDirection: "column", gap: "10px", marginTop: "14px", width: "100%" }}>
                       <button
                         type="button"
-                        className="secondary-btn"
+                        className="primary-btn consult-start-btn"
                         disabled={processingQueuePatientId === p.patientId}
-                        style={{ flex: "1 1 auto", minWidth: 0, minHeight: "42px", height: "auto", background: "#EFF6FF", color: "#1D4ED8", border: "1.5px solid #93C5FD", fontSize: "12.5px", fontWeight: "800", padding: "9px 10px", borderRadius: "10px", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "4px" }}
-                        onClick={() => openPatientProfile(p.patientId)}
-                        title="View Waiting Patient Overview & Payment Mode"
+                        style={{ width: "100%", minHeight: "44px", height: "auto", padding: "11px 16px", fontSize: "13.5px", fontWeight: "800", display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", borderRadius: "10px" }}
+                        onClick={() => handleOpenConsultationModal(p)}
                       >
-                        👁️ Overview
+                        🩺 Consult &amp; Issue Receipt
                       </button>
-                      <button
-                        type="button"
-                        className="secondary-btn"
-                        disabled={processingQueuePatientId === p.patientId}
-                        style={{ flex: "1.4 1 auto", minWidth: 0, minHeight: "42px", height: "auto", background: "#ecfdf5", color: "#047857", border: "1.5px solid #86efac", fontSize: "12.5px", fontWeight: "800", padding: "9px 10px", borderRadius: "10px", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "5px", opacity: processingQueuePatientId === p.patientId ? 0.6 : 1 }}
-                        onClick={() => handleDirectEnrollFromQueue(p)}
-                        title="Directly mark enrolled & active"
-                      >
-                        {processingQueuePatientId === p.patientId ? "⏳..." : "✅ Active"}
-                      </button>
-                      <button
-                        type="button"
-                        className="secondary-btn delete-action"
-                        disabled={processingQueuePatientId === p.patientId}
-                        style={{ flex: "0 0 42px", width: "42px", minHeight: "42px", height: "auto", background: "#dc2626", color: "#ffffff", border: "1.5px solid #b91c1c", fontSize: "16px", fontWeight: "800", padding: "0", borderRadius: "10px", display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}
-                        onClick={() => handleDeletePatient(p.patientId, p.name)}
-                        title="Cancel / Delete Intake"
-                      >
-                        ✕
-                      </button>
+                      <div className="waiting-secondary-row" style={{ display: "flex", gap: "8px", width: "100%", alignItems: "stretch" }}>
+                        <button
+                          type="button"
+                          className="secondary-btn"
+                          disabled={processingQueuePatientId === p.patientId}
+                          style={{ flex: "1 1 auto", minWidth: 0, minHeight: "42px", height: "auto", background: "#EFF6FF", color: "#1D4ED8", border: "1.5px solid #93C5FD", fontSize: "12.5px", fontWeight: "800", padding: "9px 10px", borderRadius: "10px", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "4px" }}
+                          onClick={() => openPatientProfile(p.patientId)}
+                          title="View Waiting Patient Overview & Payment Mode"
+                        >
+                          👁️ Overview
+                        </button>
+                        <button
+                          type="button"
+                          className="secondary-btn"
+                          disabled={processingQueuePatientId === p.patientId}
+                          style={{ flex: "1.4 1 auto", minWidth: 0, minHeight: "42px", height: "auto", background: "#ecfdf5", color: "#047857", border: "1.5px solid #86efac", fontSize: "12.5px", fontWeight: "800", padding: "9px 10px", borderRadius: "10px", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "5px", opacity: processingQueuePatientId === p.patientId ? 0.6 : 1 }}
+                          onClick={() => handleDirectEnrollFromQueue(p)}
+                          title="Directly mark enrolled & active"
+                        >
+                          {processingQueuePatientId === p.patientId ? "⏳..." : "✅ Active"}
+                        </button>
+                        <button
+                          type="button"
+                          className="secondary-btn delete-action"
+                          disabled={processingQueuePatientId === p.patientId}
+                          style={{ flex: "0 0 42px", width: "42px", minHeight: "42px", height: "auto", background: "#dc2626", color: "#ffffff", border: "1.5px solid #b91c1c", fontSize: "16px", fontWeight: "800", padding: "0", borderRadius: "10px", display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}
+                          onClick={() => handleDeletePatient(p.patientId, p.name)}
+                          title="Cancel / Delete Intake"
+                        >
+                          ✕
+                        </button>
+                      </div>
                     </div>
                   </div>
-                </div>
-              ))}
+                ))}
 
-              {allWaitingList.length === 0 && (
-                <div className="empty-waiting-card">
-                  <span style={{ fontSize: "40px" }}>🎉</span>
-                  <h3>Waiting Room is Empty!</h3>
-                  <p>All enrolled patients have completed their doctor consultations.</p>
-                  <button className="primary-btn" onClick={() => setActiveTab("new-patient")} style={{ marginTop: "12px" }}>
-                    ➕ Intake New Patient
-                  </button>
-                </div>
-              )}
+                {allWaitingList.length === 0 && (
+                  <div className="empty-waiting-card">
+                    <span style={{ fontSize: "40px" }}>🎉</span>
+                    <h3>Waiting Room is Empty!</h3>
+                    <p>All enrolled patients have completed their doctor consultations.</p>
+                    <button className="primary-btn" onClick={() => setActiveTab("new-patient")} style={{ marginTop: "12px" }}>
+                      ➕ Intake New Patient
+                    </button>
+                  </div>
+                )}
 
-              {allWaitingList.length > 0 && filteredWaitingList.length === 0 && (
-                <div className="empty-waiting-card">
-                  <span style={{ fontSize: "34px" }}>🔍</span>
-                  <h3>No Matching Patient in Waiting Queue</h3>
-                  <p>No waiting patient matched "{waitingSearchQuery}".</p>
-                  <button type="button" className="secondary-btn" onClick={() => setWaitingSearchQuery("")} style={{ marginTop: "10px" }}>
-                    Show All {allWaitingList.length} Waiting Patients
-                  </button>
-                </div>
-              )}
+                {allWaitingList.length > 0 && filteredWaitingList.length === 0 && (
+                  <div className="empty-waiting-card">
+                    <span style={{ fontSize: "34px" }}>🔍</span>
+                    <h3>No Matching Patient in Waiting Queue</h3>
+                    <p>No waiting patient matched "{waitingSearchQuery}".</p>
+                    <button type="button" className="secondary-btn" onClick={() => setWaitingSearchQuery("")} style={{ marginTop: "10px" }}>
+                      Show All {allWaitingList.length} Waiting Patients
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
-          </div>
           );
         })()}
 
@@ -4841,17 +4825,17 @@ _(Saved in patient clinic records)_`;
                     {reviewSearchQuery
                       ? `No patient matching "${reviewSearchQuery}"`
                       : reviewFilterTab === "sent"
-                      ? "No Reviews Sent Yet"
-                      : reviewFilterTab === "two_hour"
-                      ? "No 2h Ready or New Patients Right Now"
-                      : "All Patients Sent!"}
+                        ? "No Reviews Sent Yet"
+                        : reviewFilterTab === "two_hour"
+                          ? "No 2h Ready or New Patients Right Now"
+                          : "All Patients Sent!"}
                   </h4>
                   <p style={{ margin: 0, fontSize: "12px", color: "#64748b" }}>
                     {reviewFilterTab === "sent"
                       ? "Patients you tap Send on will appear here automatically."
                       : reviewFilterTab === "two_hour"
-                      ? "Newly registered patients and patients completing 2 hours after consult appear here automatically."
-                      : "Register or consult patients to see them listed here."}
+                        ? "Newly registered patients and patients completing 2 hours after consult appear here automatically."
+                        : "Register or consult patients to see them listed here."}
                   </p>
                 </div>
               ) : (
@@ -4948,23 +4932,23 @@ _(Saved in patient clinic records)_`;
 
                           <button
                             type="button"
-                            className="review-share-logo-btn"
-                            onClick={() => handleShareReviewWithLogo(q)}
-                            title="Share Clinic Logo Image + Review Link on WhatsApp"
+                            className="review-copy-msg-btn"
+                            onClick={() => handleCopyReviewLink(q)}
+                            title="Copy personalized review link & message"
                             style={{
                               minHeight: "34px",
-                              padding: "6px 9px",
+                              padding: "6px 10px",
                               borderRadius: "8px",
-                              background: "#eff6ff",
-                              color: "#1d4ed8",
-                              border: "1px solid #93c5fd",
+                              background: copiedReviewId === q.queueId ? "#dcfce7" : "#f1f5f9",
+                              color: copiedReviewId === q.queueId ? "#15803d" : "#334155",
+                              border: copiedReviewId === q.queueId ? "1px solid #86efac" : "1px solid #cbd5e1",
                               fontSize: "11.5px",
                               fontWeight: "800",
                               cursor: "pointer",
                               whiteSpace: "nowrap"
                             }}
                           >
-                            🖼️ +Logo
+                            {copiedReviewId === q.queueId ? "✅ Copied" : "📋 Copy"}
                           </button>
 
                           {!isSent && (
@@ -5052,18 +5036,18 @@ _(Saved in patient clinic records)_`;
                   onClick={() => setActiveTab("new-patient")}
                   style={{
                     background: "linear-gradient(135deg, #2E6CF6 0%, #1D56E0 100%)",
-                  color: "#ffffff",
-                  fontWeight: "800",
-                  padding: "8px 16px",
-                  borderRadius: "10px",
-                  border: "1px solid rgba(255,255,255,0.22)",
-                  boxShadow: "0 4px 12px rgba(29, 86, 224, 0.3)",
-                  whiteSpace: "nowrap",
-                  fontSize: "13px"
-                }}
-              >
-                ➕ Intake New Patient
-              </button>
+                    color: "#ffffff",
+                    fontWeight: "800",
+                    padding: "8px 16px",
+                    borderRadius: "10px",
+                    border: "1px solid rgba(255,255,255,0.22)",
+                    boxShadow: "0 4px 12px rgba(29, 86, 224, 0.3)",
+                    whiteSpace: "nowrap",
+                    fontSize: "13px"
+                  }}
+                >
+                  ➕ Intake New Patient
+                </button>
               </div>
             </div>
 
@@ -5278,23 +5262,23 @@ _(Saved in patient clinic records)_`;
                               >
                                 🧾 Receipts
                               </button>
-                              <button 
+                              <button
                                 className="table-action-btn"
                                 style={{ background: "#ecfdf5", color: "#059669", border: "1px solid #a7f3d0", fontWeight: "800" }}
-                                onClick={() => openQuickDailyVisitModal(p)} 
+                                onClick={() => openQuickDailyVisitModal(p)}
                                 title="1-Tap Quick Daily Session Entry"
                               >
                                 ⚡ +1 Daily Visit
                               </button>
-                              <button 
-                                className="table-action-btn btn-consult" 
-                                onClick={() => openQuickDailyVisitModal(p)} 
+                              <button
+                                className="table-action-btn btn-consult"
+                                onClick={() => openQuickDailyVisitModal(p)}
                                 title="Record Consultation / Visit"
                               >
                                 ➕ Consult
                               </button>
-                              <button 
-                                className="table-action-btn btn-whatsapp" 
+                              <button
+                                className="table-action-btn btn-whatsapp"
                                 onClick={() => {
                                   const latestV = getLatestVisitForPatient(p);
                                   handleWhatsAppDirectShare({ patient: p, visit: latestV });
@@ -5303,8 +5287,8 @@ _(Saved in patient clinic records)_`;
                               >
                                 💬 WhatsApp
                               </button>
-                              <button 
-                                className="table-action-btn btn-delete" 
+                              <button
+                                className="table-action-btn btn-delete"
                                 onClick={() => handleDeletePatient(p.patientId, p.name)}
                                 title="Permanently delete patient record"
                               >
@@ -5424,15 +5408,15 @@ _(Saved in patient clinic records)_`;
                           </button>
                         </div>
                         <div className="mobile-actions-row">
-                          <button 
+                          <button
                             className="table-action-btn btn-daily"
                             style={{ background: "#bae6fd", color: "#0c4a6e", border: "1.5px solid #38bdf8", fontWeight: "800" }}
                             onClick={() => openQuickDailyVisitModal(p)}
                           >
                             ⚡ +1 New Receipt
                           </button>
-                          <button 
-                            className="table-action-btn btn-whatsapp" 
+                          <button
+                            className="table-action-btn btn-whatsapp"
                             onClick={() => setSendReceiptPickerPatient(p)}
                           >
                             💬 Send Receipt
@@ -5725,10 +5709,10 @@ _(Saved in patient clinic records)_`;
                       {enquirySubTab === "hidden"
                         ? "No Hidden Leads"
                         : enquirySubTab === "converted"
-                        ? "No Converted Leads Yet"
-                        : enquirySearchQuery
-                        ? "No matching leads found"
-                        : "No active website consultation requests"}
+                          ? "No Converted Leads Yet"
+                          : enquirySearchQuery
+                            ? "No matching leads found"
+                            : "No active website consultation requests"}
                     </h3>
                     <p style={{ margin: 0, color: "var(--text-secondary)", fontSize: "14px" }}>
                       {enquirySubTab === "hidden"
@@ -5794,16 +5778,16 @@ _(Saved in patient clinic records)_`;
                             {isApptRejected
                               ? "❌ Rejected"
                               : isApptApproved
-                              ? "✅ Approved Appointment"
-                              : isApptPending
-                              ? `⏳ ${matchedExistingPt ? `Existing (${matchedExistingPt.patientId})` : "Appointment"} • Pending`
-                              : isHidden
-                              ? "👁️ Hidden"
-                              : isConverted
-                              ? "✅ Converted"
-                              : isLinked
-                              ? e.status
-                              : "⚡ New Lead"}
+                                ? "✅ Approved Appointment"
+                                : isApptPending
+                                  ? `⏳ ${matchedExistingPt ? `Existing (${matchedExistingPt.patientId})` : "Appointment"} • Pending`
+                                  : isHidden
+                                    ? "👁️ Hidden"
+                                    : isConverted
+                                      ? "✅ Converted"
+                                      : isLinked
+                                        ? e.status
+                                        : "⚡ New Lead"}
                           </span>
                         </div>
 
@@ -6215,10 +6199,10 @@ _(Saved in patient clinic records)_`;
                       if (!q) return true;
                       return (p.name || "").toLowerCase().includes(q) || (p.patientId || "").toLowerCase().includes(q) || (p.phone && String(p.phone).includes(q));
                     }).length === 0 && (
-                      <div style={{ textAlign: "center", padding: "20px", color: "#64748b", fontSize: "13.5px" }}>
-                        No patients matching "<strong>{linkSearchQuery}</strong>".
-                      </div>
-                    )}
+                        <div style={{ textAlign: "center", padding: "20px", color: "#64748b", fontSize: "13.5px" }}>
+                          No patients matching "<strong>{linkSearchQuery}</strong>".
+                        </div>
+                      )}
                   </div>
 
                   <div className="submodal-actions" style={{ marginTop: "16px", display: "flex", justifyContent: "flex-end" }}>
@@ -6459,13 +6443,12 @@ _(Saved in patient clinic records)_`;
                         {item.types.map((t, tIdx) => (
                           <span
                             key={tIdx}
-                            className={`followup-type-tag ${
-                              t.includes("Self-Booked")
-                                ? "self-booked"
-                                : t.includes("Daily")
+                            className={`followup-type-tag ${t.includes("Self-Booked")
+                              ? "self-booked"
+                              : t.includes("Daily")
                                 ? "daily"
                                 : "doctor"
-                            }`}
+                              }`}
                           >
                             {t}
                           </span>
@@ -7188,7 +7171,7 @@ _(Saved in patient clinic records)_`;
       {selectedPatient && (
         <div className="patient-profile-modal-overlay" style={{ overflowX: "hidden", boxSizing: "border-box" }}>
           <div className="patient-profile-card boxy-profile-card" style={{ maxWidth: "920px", width: "100%", maxHeight: "92vh", overflowY: "auto", overflowX: "hidden", borderRadius: "16px", boxSizing: "border-box" }}>
-            
+
             {/* 1. MASTER TOP HEADER BOX (Clean Cobalt-Navy Hero + 2x2 Action Grid) */}
             <div className="profile-master-header-box" style={{
               position: "relative",
@@ -7248,11 +7231,11 @@ _(Saved in patient clinic records)_`;
                       {selectedPatient.status === "Waiting for Doctor" ? "⏳ Waiting Queue" : (selectedPatient.status || "Active")}
                     </span>
                   </div>
-                  
+
                   <h2 style={{ margin: "2px 0 4px 0", fontSize: "21px", fontWeight: "900", color: "#ffffff", letterSpacing: "-0.3px", wordBreak: "break-word" }}>
                     {selectedPatient.name}
                   </h2>
-                  
+
                   <div style={{ fontSize: "13px", color: "#dbeafe", display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
                     <span>{[selectedPatient.age ? `${selectedPatient.age} Yrs` : "", selectedPatient.gender || ""].filter(Boolean).join(" • ")}</span>
                     {selectedPatient.phone && (
@@ -7455,7 +7438,7 @@ _(Saved in patient clinic records)_`;
                 gap: "12px",
                 marginBottom: "16px"
               }}>
-                
+
                 {/* Box A: Clinical Diagnosis & Condition */}
                 <div style={{
                   background: "#ffffff",
@@ -7580,12 +7563,12 @@ _(Saved in patient clinic records)_`;
               <div
                 id="doctor-receipts-hub"
                 style={{
-                background: "linear-gradient(135deg, rgba(37, 211, 102, 0.08), rgba(2, 132, 199, 0.08))",
-                border: "1.5px solid rgba(37, 211, 102, 0.35)",
-                borderRadius: "14px",
-                padding: "16px",
-                marginBottom: "16px"
-              }}>
+                  background: "linear-gradient(135deg, rgba(37, 211, 102, 0.08), rgba(2, 132, 199, 0.08))",
+                  border: "1.5px solid rgba(37, 211, 102, 0.35)",
+                  borderRadius: "14px",
+                  padding: "16px",
+                  marginBottom: "16px"
+                }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px", marginBottom: "12px" }}>
                   <div>
                     <strong style={{ color: "#15803d", fontSize: "14.5px", display: "flex", alignItems: "center", gap: "6px", fontWeight: "800" }}>
@@ -8032,502 +8015,502 @@ _(Saved in patient clinic records)_`;
                     </span>
                     <span style={{ fontSize: "11.5px", color: "#0284c7", fontWeight: "700" }}>Tap to configure ▾</span>
                   </summary>
-                <div
-                  className="daily-course-control-card"
-                  style={{
-                    background: selectedPatient.isDailyCourse
-                      ? "linear-gradient(135deg, rgba(16, 185, 129, 0.12), rgba(6, 95, 70, 0.08))"
-                      : "linear-gradient(135deg, rgba(2, 132, 199, 0.08), rgba(248, 250, 252, 0.9))",
-                    border: selectedPatient.isDailyCourse ? "1.5px solid #10b981" : "1.5px solid #cbd5e1",
-                    borderRadius: "14px",
-                    padding: "16px 18px",
-                    marginTop: "10px"
-                  }}
-                >
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "10px" }}>
-                    <div>
-                      <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-                        <span
-                          style={{
-                            background: selectedPatient.isDailyCourse ? "#dcfce7" : "#f1f5f9",
-                            color: selectedPatient.isDailyCourse ? "#15803d" : "#475569",
-                            fontWeight: "800",
-                            fontSize: "12px",
-                            padding: "3px 10px",
-                            borderRadius: "999px",
-                            border: selectedPatient.isDailyCourse ? "1px solid #86efac" : "1px solid #cbd5e1"
-                          }}
-                        >
-                          {selectedPatient.isDailyCourse ? "🔄 Active Daily Therapy Protocol" : "⚡ Regular Daily Rehab Plan"}
-                        </span>
-                        {selectedPatient.isDailyCourse && (
-                          <span style={{ fontSize: "12px", fontWeight: "700", color: "#065f46" }}>
-                            Protocol: <strong>{selectedPatient.dailyCourseDuration || "Ongoing Daily Rehab"}</strong>
+                  <div
+                    className="daily-course-control-card"
+                    style={{
+                      background: selectedPatient.isDailyCourse
+                        ? "linear-gradient(135deg, rgba(16, 185, 129, 0.12), rgba(6, 95, 70, 0.08))"
+                        : "linear-gradient(135deg, rgba(2, 132, 199, 0.08), rgba(248, 250, 252, 0.9))",
+                      border: selectedPatient.isDailyCourse ? "1.5px solid #10b981" : "1.5px solid #cbd5e1",
+                      borderRadius: "14px",
+                      padding: "16px 18px",
+                      marginTop: "10px"
+                    }}
+                  >
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "10px" }}>
+                      <div>
+                        <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                          <span
+                            style={{
+                              background: selectedPatient.isDailyCourse ? "#dcfce7" : "#f1f5f9",
+                              color: selectedPatient.isDailyCourse ? "#15803d" : "#475569",
+                              fontWeight: "800",
+                              fontSize: "12px",
+                              padding: "3px 10px",
+                              borderRadius: "999px",
+                              border: selectedPatient.isDailyCourse ? "1px solid #86efac" : "1px solid #cbd5e1"
+                            }}
+                          >
+                            {selectedPatient.isDailyCourse ? "🔄 Active Daily Therapy Protocol" : "⚡ Regular Daily Rehab Plan"}
                           </span>
-                        )}
-                      </div>
-                      <h4 style={{ margin: "6px 0 2px 0", color: "#0f172a", fontSize: "15px", fontWeight: "800" }}>
-                        Auto-Consecutive Daily Follow-Ups &amp; Attendance Tracking
-                      </h4>
-                      <p style={{ margin: "0 0 8px 0", color: "#475569", fontSize: "12.5px", lineHeight: "1.4" }}>
-                        {selectedPatient.isDailyCourse
-                          ? "Patient comes per day. All consecutive daily slots are reserved on the calendar. Skipped days automatically flag as Missed."
-                          : "For patients coming daily for therapy. Select duration below to auto-reserve all consecutive calendar slots."}
-                      </p>
-
-                      {selectedPatient.isDailyCourse && (
-                        <div
-                          style={{
-                            background: "#ffffff",
-                            border: "1px solid #a7f3d0",
-                            borderRadius: "8px",
-                            padding: "8px 12px",
-                            fontSize: "12.5px",
-                            color: "#065f46",
-                            display: "flex",
-                            alignItems: "center",
-                            gap: "12px",
-                            flexWrap: "wrap"
-                          }}
-                        >
-                          <span>
-                            📅 <strong>Course Period:</strong> From <strong>{selectedPatient.dailyCourseStartDate || "Start Date"}</strong> to <strong>{selectedPatient.dailyCourseEndDate || "End Date"}</strong>
-                          </span>
-                          <span>
-                            ✅ <strong>Attended:</strong> {patientVisits.length} visits
-                          </span>
-                          <span>
-                            ⏳ <strong>Remaining:</strong> {Math.max(0, (selectedPatient.dailyCourseTotalDays || 10) - patientVisits.length)} sessions
-                          </span>
+                          {selectedPatient.isDailyCourse && (
+                            <span style={{ fontSize: "12px", fontWeight: "700", color: "#065f46" }}>
+                              Protocol: <strong>{selectedPatient.dailyCourseDuration || "Ongoing Daily Rehab"}</strong>
+                            </span>
+                          )}
                         </div>
-                      )}
-                    </div>
+                        <h4 style={{ margin: "6px 0 2px 0", color: "#0f172a", fontSize: "15px", fontWeight: "800" }}>
+                          Auto-Consecutive Daily Follow-Ups &amp; Attendance Tracking
+                        </h4>
+                        <p style={{ margin: "0 0 8px 0", color: "#475569", fontSize: "12.5px", lineHeight: "1.4" }}>
+                          {selectedPatient.isDailyCourse
+                            ? "Patient comes per day. All consecutive daily slots are reserved on the calendar. Skipped days automatically flag as Missed."
+                            : "For patients coming daily for therapy. Select duration below to auto-reserve all consecutive calendar slots."}
+                        </p>
 
-                    <div style={{ width: "100%", marginTop: "6px" }}>
-                      {selectedPatient.isDailyCourse ? (
-                        planJustConfirmed ? (
-                          <div style={{ display: "flex", flexDirection: "column", gap: "8px", width: "100%" }}>
-                            <div style={{
-                              background: "#ecfdf5",
-                              border: "1.5px solid #86efac",
-                              borderRadius: "10px",
-                              padding: "10px 14px",
+                        {selectedPatient.isDailyCourse && (
+                          <div
+                            style={{
+                              background: "#ffffff",
+                              border: "1px solid #a7f3d0",
+                              borderRadius: "8px",
+                              padding: "8px 12px",
+                              fontSize: "12.5px",
+                              color: "#065f46",
                               display: "flex",
                               alignItems: "center",
-                              justifyContent: "space-between",
-                              gap: "10px",
+                              gap: "12px",
                               flexWrap: "wrap"
-                            }}>
-                              <div>
-                                <span style={{ fontWeight: "800", color: "#15803d", fontSize: "13px" }}>
-                                  ✅ Plan Confirmed &amp; Slots Locked: {selectedPatient.dailyCourseDuration || selectedPlanLabel}
-                                </span>
-                                <div style={{ fontSize: "12px", color: "#065f46" }}>
-                                  Total Package: <strong>₹{selectedPatient.packageTotalPrice || selectedPlanPrice}</strong> (₹{selectedPatient.packagePerSessionFee || Math.round((selectedPatient.packageTotalPrice || selectedPlanPrice) / (selectedPatient.dailyCourseTotalDays || selectedPlanDays || 7))}/session)
-                                </div>
-                              </div>
-                              <span style={{ fontSize: "11.5px", background: "#dcfce7", color: "#166534", padding: "3px 8px", borderRadius: "6px", fontWeight: "700" }}>
-                                Locked in Calendar
-                              </span>
-                            </div>
+                            }}
+                          >
+                            <span>
+                              📅 <strong>Course Period:</strong> From <strong>{selectedPatient.dailyCourseStartDate || "Start Date"}</strong> to <strong>{selectedPatient.dailyCourseEndDate || "End Date"}</strong>
+                            </span>
+                            <span>
+                              ✅ <strong>Attended:</strong> {patientVisits.length} visits
+                            </span>
+                            <span>
+                              ⏳ <strong>Remaining:</strong> {Math.max(0, (selectedPatient.dailyCourseTotalDays || 10) - patientVisits.length)} sessions
+                            </span>
+                          </div>
+                        )}
+                      </div>
 
-                            {/* 2nd step: Send on WhatsApp in the place of confirm button */}
-                            <button
-                              type="button"
-                              onClick={handleSendDailyScheduleWhatsApp}
-                              style={{
-                                width: "100%",
-                                minHeight: "46px",
-                                background: "linear-gradient(135deg, #25d366, #16a34a)",
-                                color: "#ffffff",
-                                border: "none",
+                      <div style={{ width: "100%", marginTop: "6px" }}>
+                        {selectedPatient.isDailyCourse ? (
+                          planJustConfirmed ? (
+                            <div style={{ display: "flex", flexDirection: "column", gap: "8px", width: "100%" }}>
+                              <div style={{
+                                background: "#ecfdf5",
+                                border: "1.5px solid #86efac",
                                 borderRadius: "10px",
-                                padding: "10px 16px",
-                                fontSize: "14px",
-                                fontWeight: "800",
-                                cursor: "pointer",
+                                padding: "10px 14px",
                                 display: "flex",
                                 alignItems: "center",
-                                justifyContent: "center",
-                                gap: "8px",
-                                boxShadow: "0 4px 14px rgba(37, 211, 102, 0.45)"
-                              }}
-                            >
-                              <span>💬 Send Schedule on WhatsApp (+91 {String(selectedPatient.phone || "").replace(/\D/g, "").slice(-10)})</span>
-                            </button>
+                                justifyContent: "space-between",
+                                gap: "10px",
+                                flexWrap: "wrap"
+                              }}>
+                                <div>
+                                  <span style={{ fontWeight: "800", color: "#15803d", fontSize: "13px" }}>
+                                    ✅ Plan Confirmed &amp; Slots Locked: {selectedPatient.dailyCourseDuration || selectedPlanLabel}
+                                  </span>
+                                  <div style={{ fontSize: "12px", color: "#065f46" }}>
+                                    Total Package: <strong>₹{selectedPatient.packageTotalPrice || selectedPlanPrice}</strong> (₹{selectedPatient.packagePerSessionFee || Math.round((selectedPatient.packageTotalPrice || selectedPlanPrice) / (selectedPatient.dailyCourseTotalDays || selectedPlanDays || 7))}/session)
+                                  </div>
+                                </div>
+                                <span style={{ fontSize: "11.5px", background: "#dcfce7", color: "#166534", padding: "3px 8px", borderRadius: "6px", fontWeight: "700" }}>
+                                  Locked in Calendar
+                                </span>
+                              </div>
 
-                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "6px" }}>
-                              <span style={{ fontSize: "11.5px", color: "#64748b" }}>
-                                📅 Slots reserved through <strong>{selectedPatient.dailyCourseEndDate || "completion"}</strong>.
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => handleToggleDailyCourse(false)}
-                                style={{
-                                  background: "#fee2e2",
-                                  color: "#b91c1c",
-                                  border: "1px solid #fca5a5",
-                                  padding: "5px 12px",
-                                  borderRadius: "6px",
-                                  fontSize: "11.5px",
-                                  fontWeight: "700",
-                                  cursor: "pointer"
-                                }}
-                              >
-                                ⏹️ End Course / Change Plan
-                              </button>
-                            </div>
-                          </div>
-                        ) : (
-                          <div>
-                            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center", marginBottom: isEditingActivePlan ? "12px" : "0" }}>
+                              {/* 2nd step: Send on WhatsApp in the place of confirm button */}
                               <button
                                 type="button"
                                 onClick={handleSendDailyScheduleWhatsApp}
                                 style={{
-                                  background: "#25d366",
+                                  width: "100%",
+                                  minHeight: "46px",
+                                  background: "linear-gradient(135deg, #25d366, #16a34a)",
                                   color: "#ffffff",
                                   border: "none",
-                                  padding: "9px 15px",
-                                  borderRadius: "8px",
-                                  fontSize: "12.5px",
+                                  borderRadius: "10px",
+                                  padding: "10px 16px",
+                                  fontSize: "14px",
                                   fontWeight: "800",
                                   cursor: "pointer",
-                                  display: "inline-flex",
+                                  display: "flex",
                                   alignItems: "center",
-                                  gap: "6px",
-                                  boxShadow: "0 2px 8px rgba(37, 211, 102, 0.3)"
+                                  justifyContent: "center",
+                                  gap: "8px",
+                                  boxShadow: "0 4px 14px rgba(37, 211, 102, 0.45)"
                                 }}
                               >
-                                💬 Send Schedule on WhatsApp
+                                <span>💬 Send Schedule on WhatsApp (+91 {String(selectedPatient.phone || "").replace(/\D/g, "").slice(-10)})</span>
                               </button>
-                              <button
-                                type="button"
-                                onClick={() => setIsEditingActivePlan(prev => !prev)}
-                                style={{
-                                  background: isEditingActivePlan ? "#0284c7" : "#e0f2fe",
-                                  color: isEditingActivePlan ? "#ffffff" : "#0369a1",
-                                  border: "1.5px solid #0284c7",
-                                  padding: "9px 15px",
-                                  borderRadius: "8px",
-                                  fontSize: "12.5px",
-                                  fontWeight: "800",
-                                  cursor: "pointer",
-                                  display: "inline-flex",
-                                  alignItems: "center",
-                                  gap: "6px"
-                                }}
-                              >
-                                <span>{isEditingActivePlan ? "▲ Close Editor" : "✏️ Modify Rehab Plan & Dates"}</span>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleToggleDailyCourse(false)}
-                                style={{
-                                  background: "#fee2e2",
-                                  color: "#b91c1c",
-                                  border: "1px solid #fca5a5",
-                                  padding: "9px 14px",
-                                  borderRadius: "8px",
-                                  fontSize: "12px",
-                                  fontWeight: "700",
-                                  cursor: "pointer"
-                                }}
-                              >
-                                ⏹️ End Course
-                              </button>
-                            </div>
 
-                            {/* IN-PLACE PLAN MODIFICATION EDITOR (30 Days, Custom Days, Dates, Price) */}
-                            {isEditingActivePlan && (
-                              <div style={{
-                                marginTop: "12px",
-                                background: "linear-gradient(135deg, #ffffff 0%, #f0fdfa 100%)",
-                                border: "2px solid #0d9488",
-                                borderRadius: "14px",
-                                padding: "16px 18px",
-                                boxShadow: "0 4px 14px rgba(13, 148, 136, 0.15)"
-                              }}>
-                                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px", flexWrap: "wrap", gap: "6px" }}>
-                                  <strong style={{ fontSize: "13.5px", color: "#0f766e" }}>
-                                    ✏️ Edit Rehabilitation Duration, Calendar Dates &amp; Fees
-                                  </strong>
-                                  <span style={{ fontSize: "11px", color: "#0d9488", fontWeight: "700" }}>
-                                    Changes update active calendar &amp; slips immediately
-                                  </span>
-                                </div>
-
-                                {/* Quick Duration Preset Pills */}
-                                <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginBottom: "12px" }}>
-                                  {[
-                                    { days: 7, label: "7 Days (1 Wk)" },
-                                    { days: 14, label: "14 Days (2 Wks)" },
-                                    { days: 21, label: "21 Days (3 Wks)" },
-                                    { days: 30, label: "30 Days (1 Month)" },
-                                    { days: 60, label: "60 Days (2 Months)" }
-                                  ].map((pill) => (
-                                    <button
-                                      key={pill.days}
-                                      type="button"
-                                      onClick={() => handleSelectPlanPill(pill.days, pill.label)}
-                                      style={{
-                                        padding: "6px 12px",
-                                        borderRadius: "8px",
-                                        border: calculatedPlanDays === pill.days ? "2px solid #0d9488" : "1px solid #cbd5e1",
-                                        background: calculatedPlanDays === pill.days ? "#ccfbf1" : "#ffffff",
-                                        color: calculatedPlanDays === pill.days ? "#0f766e" : "#334155",
-                                        fontSize: "12px",
-                                        fontWeight: calculatedPlanDays === pill.days ? "800" : "600",
-                                        cursor: "pointer"
-                                      }}
-                                    >
-                                      {pill.label}
-                                    </button>
-                                  ))}
-                                </div>
-
-                                {/* Start and End Date Inputs */}
-                                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "10px", marginBottom: "12px" }}>
-                                  <div style={{ background: "#ffffff", border: "1.5px solid #0284c7", borderRadius: "10px", padding: "8px 12px" }}>
-                                    <label style={{ display: "block", fontSize: "11.5px", fontWeight: "800", color: "#0369a1", marginBottom: "4px" }}>
-                                      📅 Start Date
-                                    </label>
-                                    <input
-                                      type="date"
-                                      value={manualPlanStart}
-                                      onChange={(e) => setManualPlanStart(e.target.value)}
-                                      style={{ width: "100%", padding: "6px 8px", borderRadius: "6px", border: "1px solid #94a3b8", fontSize: "13px", fontWeight: "800", color: "#0f172a" }}
-                                    />
-                                  </div>
-                                  <div style={{ background: "#ffffff", border: "1.5px solid #0284c7", borderRadius: "10px", padding: "8px 12px" }}>
-                                    <label style={{ display: "block", fontSize: "11.5px", fontWeight: "800", color: "#0369a1", marginBottom: "4px" }}>
-                                      🏁 End Date
-                                    </label>
-                                    <input
-                                      type="date"
-                                      value={manualPlanEnd}
-                                      onChange={(e) => setManualPlanEnd(e.target.value)}
-                                      style={{ width: "100%", padding: "6px 8px", borderRadius: "6px", border: "1px solid #94a3b8", fontSize: "13px", fontWeight: "800", color: "#0f172a" }}
-                                    />
-                                  </div>
-                                </div>
-
-                                {/* Fee summary & Rate per session */}
-                                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "8px", background: "#ecfdf5", border: "1.5px solid #10b981", padding: "10px 14px", borderRadius: "10px", marginBottom: "12px" }}>
-                                  <div>
-                                    <strong style={{ fontSize: "13px", color: "#065f46", display: "block" }}>
-                                      Duration: {calculatedPlanDays} Days
-                                    </strong>
-                                    <span style={{ fontSize: "11.5px", color: "#047857" }}>
-                                      {formatInputDateToDisplay(manualPlanStart)} ➔ {formatInputDateToDisplay(manualPlanEnd)}
-                                    </span>
-                                  </div>
-                                  <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-                                    <span style={{ fontSize: "12px", color: "#065f46", fontWeight: "800" }}>Total: ₹</span>
-                                    <input
-                                      type="number"
-                                      min="0"
-                                      step="50"
-                                      value={selectedPlanPrice}
-                                      onChange={(e) => setSelectedPlanPrice(parseInt(e.target.value, 10) || 0)}
-                                      style={{ width: "88px", padding: "5px 8px", borderRadius: "6px", border: "1.5px solid #059669", fontWeight: "900", fontSize: "13px", color: "#065f46", background: "#ffffff" }}
-                                    />
-                                    <span style={{ fontSize: "11px", background: "#059669", color: "#ffffff", padding: "3px 6px", borderRadius: "4px", fontWeight: "800" }}>
-                                      ₹{calculatedPlanDays > 0 ? Math.round(selectedPlanPrice / calculatedPlanDays) : 200}/session
-                                    </span>
-                                  </div>
-                                </div>
-
-                                {/* Save & Cancel Buttons */}
-                                <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-                                  <button
-                                    type="button"
-                                    onClick={async () => {
-                                      await handleToggleDailyCourse(
-                                        true,
-                                        `${calculatedPlanDays} Days Treatment Plan`,
-                                        calculatedPlanDays,
-                                        selectedPlanPrice,
-                                        formatInputDateToDisplay(manualPlanStart),
-                                        formatInputDateToDisplay(manualPlanEnd)
-                                      );
-                                      setIsEditingActivePlan(false);
-                                    }}
-                                    style={{
-                                      flex: "1 1 180px",
-                                      minHeight: "42px",
-                                      background: "linear-gradient(135deg, #0d9488, #0f766e)",
-                                      color: "#ffffff",
-                                      border: "none",
-                                      borderRadius: "10px",
-                                      padding: "10px 16px",
-                                      fontSize: "13.5px",
-                                      fontWeight: "800",
-                                      cursor: "pointer",
-                                      boxShadow: "0 2px 8px rgba(13, 148, 136, 0.3)"
-                                    }}
-                                  >
-                                    💾 Save &amp; Update {calculatedPlanDays} Days Plan
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => setIsEditingActivePlan(false)}
-                                    style={{
-                                      background: "#f1f5f9",
-                                      color: "#475569",
-                                      border: "1px solid #cbd5e1",
-                                      borderRadius: "10px",
-                                      padding: "10px 14px",
-                                      fontSize: "12.5px",
-                                      fontWeight: "700",
-                                      cursor: "pointer"
-                                    }}
-                                  >
-                                    Cancel
-                                  </button>
-                                </div>
-                              </div>
-                            )}
-                          </div>
-                        )
-                      ) : (
-                        <div style={{ display: "flex", flexDirection: "column", gap: "12px", width: "100%" }}>
-                          <div style={{
-                            background: "linear-gradient(135deg, #ffffff 0%, #f0fdfa 100%)",
-                            border: "2px solid #0d9488",
-                            borderRadius: "16px",
-                            padding: "18px 20px",
-                            boxShadow: "0 6px 20px rgba(13, 148, 136, 0.12)"
-                          }}>
-                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px", flexWrap: "wrap", gap: "8px" }}>
-                              <span style={{ fontSize: "12px", fontWeight: "800", background: "#ccfbf1", color: "#0f766e", padding: "4px 10px", borderRadius: "8px", textTransform: "uppercase", letterSpacing: "0.5px" }}>
-                                🗓️ Treatment Course Plan (Select Start &amp; End Dates)
-                              </span>
-                              <span style={{ fontSize: "11.5px", color: "#0f766e", fontWeight: "700" }}>Live Calendar Tracking</span>
-                            </div>
-                            <p style={{ fontSize: "12.5px", color: "#334155", margin: "0 0 14px 0", lineHeight: "1.5" }}>
-                              Set the treatment date span manually. The calendar tracks attendance automatically: if an assessment or receipt is created on that date, it is marked <strong style={{ color: "#16a34a" }}>Green (Present)</strong>; otherwise <strong style={{ color: "#dc2626" }}>Red (Absent)</strong>.
-                            </p>
-
-                            {/* Quick Presets for New Plan Setup */}
-                            <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginBottom: "12px" }}>
-                              {[
-                                { days: 7, label: "7 Days (1 Wk)" },
-                                { days: 14, label: "14 Days (2 Wks)" },
-                                { days: 21, label: "21 Days (3 Wks)" },
-                                { days: 30, label: "30 Days (1 Month)" },
-                                { days: 60, label: "60 Days (2 Months)" }
-                              ].map((pill) => (
+                              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "6px" }}>
+                                <span style={{ fontSize: "11.5px", color: "#64748b" }}>
+                                  📅 Slots reserved through <strong>{selectedPatient.dailyCourseEndDate || "completion"}</strong>.
+                                </span>
                                 <button
-                                  key={pill.days}
                                   type="button"
-                                  onClick={() => handleSelectPlanPill(pill.days, pill.label)}
+                                  onClick={() => handleToggleDailyCourse(false)}
                                   style={{
-                                    padding: "6px 12px",
-                                    borderRadius: "8px",
-                                    border: calculatedPlanDays === pill.days ? "2px solid #0d9488" : "1px solid #cbd5e1",
-                                    background: calculatedPlanDays === pill.days ? "#ccfbf1" : "#ffffff",
-                                    color: calculatedPlanDays === pill.days ? "#0f766e" : "#334155",
-                                    fontSize: "12px",
-                                    fontWeight: calculatedPlanDays === pill.days ? "800" : "600",
+                                    background: "#fee2e2",
+                                    color: "#b91c1c",
+                                    border: "1px solid #fca5a5",
+                                    padding: "5px 12px",
+                                    borderRadius: "6px",
+                                    fontSize: "11.5px",
+                                    fontWeight: "700",
                                     cursor: "pointer"
                                   }}
                                 >
-                                  {pill.label}
+                                  ⏹️ End Course / Change Plan
                                 </button>
-                              ))}
-                            </div>
-
-                            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "14px", marginBottom: "14px" }}>
-                              <div style={{ background: "#ffffff", border: "1.5px solid #0284c7", borderRadius: "12px", padding: "10px 14px", boxShadow: "0 2px 6px rgba(2, 132, 199, 0.08)" }}>
-                                <label style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "12.5px", fontWeight: "800", color: "#0369a1", marginBottom: "6px" }}>
-                                  <span>📅 Start Date *</span>
-                                </label>
-                                <input
-                                  type="date"
-                                  value={manualPlanStart}
-                                  onChange={(e) => setManualPlanStart(e.target.value)}
-                                  style={{ width: "100%", padding: "8px 10px", borderRadius: "8px", border: "1.5px solid #94a3b8", fontSize: "14px", fontWeight: "800", color: "#0f172a", background: "#f8fafc", boxSizing: "border-box" }}
-                                />
-                              </div>
-
-                              <div style={{ background: "#ffffff", border: "1.5px solid #0284c7", borderRadius: "12px", padding: "10px 14px", boxShadow: "0 2px 6px rgba(2, 132, 199, 0.08)" }}>
-                                <label style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "12.5px", fontWeight: "800", color: "#0369a1", marginBottom: "6px" }}>
-                                  <span>🏁 End Date *</span>
-                                </label>
-                                <input
-                                  type="date"
-                                  value={manualPlanEnd}
-                                  onChange={(e) => setManualPlanEnd(e.target.value)}
-                                  style={{ width: "100%", padding: "8px 10px", borderRadius: "8px", border: "1.5px solid #94a3b8", fontSize: "14px", fontWeight: "800", color: "#0f172a", background: "#f8fafc", boxSizing: "border-box" }}
-                                />
                               </div>
                             </div>
-
-                            {/* Duration & Fee Summary Banner */}
-                            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "10px", background: "linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%)", border: "2px solid #10b981", padding: "12px 16px", borderRadius: "12px", marginBottom: "14px", boxShadow: "0 2px 8px rgba(16, 185, 129, 0.15)" }}>
-                              <div>
-                                <strong style={{ fontSize: "14px", color: "#065f46", display: "block", fontWeight: "900" }}>
-                                  Total Course: {calculatedPlanDays} Consecutive Days
-                                </strong>
-                                <span style={{ fontSize: "12px", color: "#047857", fontWeight: "700" }}>
-                                  {formatInputDateToDisplay(manualPlanStart)} ➔ {formatInputDateToDisplay(manualPlanEnd)}
-                                </span>
+                          ) : (
+                            <div>
+                              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center", marginBottom: isEditingActivePlan ? "12px" : "0" }}>
+                                <button
+                                  type="button"
+                                  onClick={handleSendDailyScheduleWhatsApp}
+                                  style={{
+                                    background: "#25d366",
+                                    color: "#ffffff",
+                                    border: "none",
+                                    padding: "9px 15px",
+                                    borderRadius: "8px",
+                                    fontSize: "12.5px",
+                                    fontWeight: "800",
+                                    cursor: "pointer",
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    gap: "6px",
+                                    boxShadow: "0 2px 8px rgba(37, 211, 102, 0.3)"
+                                  }}
+                                >
+                                  💬 Send Schedule on WhatsApp
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setIsEditingActivePlan(prev => !prev)}
+                                  style={{
+                                    background: isEditingActivePlan ? "#0284c7" : "#e0f2fe",
+                                    color: isEditingActivePlan ? "#ffffff" : "#0369a1",
+                                    border: "1.5px solid #0284c7",
+                                    padding: "9px 15px",
+                                    borderRadius: "8px",
+                                    fontSize: "12.5px",
+                                    fontWeight: "800",
+                                    cursor: "pointer",
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    gap: "6px"
+                                  }}
+                                >
+                                  <span>{isEditingActivePlan ? "▲ Close Editor" : "✏️ Modify Rehab Plan & Dates"}</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleToggleDailyCourse(false)}
+                                  style={{
+                                    background: "#fee2e2",
+                                    color: "#b91c1c",
+                                    border: "1px solid #fca5a5",
+                                    padding: "9px 14px",
+                                    borderRadius: "8px",
+                                    fontSize: "12px",
+                                    fontWeight: "700",
+                                    cursor: "pointer"
+                                  }}
+                                >
+                                  ⏹️ End Course
+                                </button>
                               </div>
 
-                              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                                <span style={{ fontSize: "13px", color: "#065f46", fontWeight: "800" }}>Total Fee: ₹</span>
-                                <input
-                                  type="number"
-                                  min="0"
-                                  step="50"
-                                  value={selectedPlanPrice}
-                                  onChange={(e) => setSelectedPlanPrice(parseInt(e.target.value, 10) || 0)}
-                                  style={{ width: "96px", padding: "6px 10px", borderRadius: "8px", border: "2px solid #059669", fontWeight: "900", fontSize: "14px", color: "#065f46", background: "#ffffff" }}
-                                />
-                                <span style={{ fontSize: "11.5px", background: "#059669", color: "#ffffff", padding: "4px 8px", borderRadius: "6px", fontWeight: "800" }}>
-                                  ₹{calculatedPlanDays > 0 ? Math.round(selectedPlanPrice / calculatedPlanDays) : 200}/session
-                                </span>
-                              </div>
-                            </div>
+                              {/* IN-PLACE PLAN MODIFICATION EDITOR (30 Days, Custom Days, Dates, Price) */}
+                              {isEditingActivePlan && (
+                                <div style={{
+                                  marginTop: "12px",
+                                  background: "linear-gradient(135deg, #ffffff 0%, #f0fdfa 100%)",
+                                  border: "2px solid #0d9488",
+                                  borderRadius: "14px",
+                                  padding: "16px 18px",
+                                  boxShadow: "0 4px 14px rgba(13, 148, 136, 0.15)"
+                                }}>
+                                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px", flexWrap: "wrap", gap: "6px" }}>
+                                    <strong style={{ fontSize: "13.5px", color: "#0f766e" }}>
+                                      ✏️ Edit Rehabilitation Duration, Calendar Dates &amp; Fees
+                                    </strong>
+                                    <span style={{ fontSize: "11px", color: "#0d9488", fontWeight: "700" }}>
+                                      Changes update active calendar &amp; slips immediately
+                                    </span>
+                                  </div>
 
-                            <button
-                              type="button"
-                              onClick={() => handleToggleDailyCourse(
-                                true,
-                                `${calculatedPlanDays} Days Treatment Plan`,
-                                calculatedPlanDays,
-                                selectedPlanPrice,
-                                formatInputDateToDisplay(manualPlanStart),
-                                formatInputDateToDisplay(manualPlanEnd)
+                                  {/* Quick Duration Preset Pills */}
+                                  <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginBottom: "12px" }}>
+                                    {[
+                                      { days: 7, label: "7 Days (1 Wk)" },
+                                      { days: 14, label: "14 Days (2 Wks)" },
+                                      { days: 21, label: "21 Days (3 Wks)" },
+                                      { days: 30, label: "30 Days (1 Month)" },
+                                      { days: 60, label: "60 Days (2 Months)" }
+                                    ].map((pill) => (
+                                      <button
+                                        key={pill.days}
+                                        type="button"
+                                        onClick={() => handleSelectPlanPill(pill.days, pill.label)}
+                                        style={{
+                                          padding: "6px 12px",
+                                          borderRadius: "8px",
+                                          border: calculatedPlanDays === pill.days ? "2px solid #0d9488" : "1px solid #cbd5e1",
+                                          background: calculatedPlanDays === pill.days ? "#ccfbf1" : "#ffffff",
+                                          color: calculatedPlanDays === pill.days ? "#0f766e" : "#334155",
+                                          fontSize: "12px",
+                                          fontWeight: calculatedPlanDays === pill.days ? "800" : "600",
+                                          cursor: "pointer"
+                                        }}
+                                      >
+                                        {pill.label}
+                                      </button>
+                                    ))}
+                                  </div>
+
+                                  {/* Start and End Date Inputs */}
+                                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "10px", marginBottom: "12px" }}>
+                                    <div style={{ background: "#ffffff", border: "1.5px solid #0284c7", borderRadius: "10px", padding: "8px 12px" }}>
+                                      <label style={{ display: "block", fontSize: "11.5px", fontWeight: "800", color: "#0369a1", marginBottom: "4px" }}>
+                                        📅 Start Date
+                                      </label>
+                                      <input
+                                        type="date"
+                                        value={manualPlanStart}
+                                        onChange={(e) => setManualPlanStart(e.target.value)}
+                                        style={{ width: "100%", padding: "6px 8px", borderRadius: "6px", border: "1px solid #94a3b8", fontSize: "13px", fontWeight: "800", color: "#0f172a" }}
+                                      />
+                                    </div>
+                                    <div style={{ background: "#ffffff", border: "1.5px solid #0284c7", borderRadius: "10px", padding: "8px 12px" }}>
+                                      <label style={{ display: "block", fontSize: "11.5px", fontWeight: "800", color: "#0369a1", marginBottom: "4px" }}>
+                                        🏁 End Date
+                                      </label>
+                                      <input
+                                        type="date"
+                                        value={manualPlanEnd}
+                                        onChange={(e) => setManualPlanEnd(e.target.value)}
+                                        style={{ width: "100%", padding: "6px 8px", borderRadius: "6px", border: "1px solid #94a3b8", fontSize: "13px", fontWeight: "800", color: "#0f172a" }}
+                                      />
+                                    </div>
+                                  </div>
+
+                                  {/* Fee summary & Rate per session */}
+                                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "8px", background: "#ecfdf5", border: "1.5px solid #10b981", padding: "10px 14px", borderRadius: "10px", marginBottom: "12px" }}>
+                                    <div>
+                                      <strong style={{ fontSize: "13px", color: "#065f46", display: "block" }}>
+                                        Duration: {calculatedPlanDays} Days
+                                      </strong>
+                                      <span style={{ fontSize: "11.5px", color: "#047857" }}>
+                                        {formatInputDateToDisplay(manualPlanStart)} ➔ {formatInputDateToDisplay(manualPlanEnd)}
+                                      </span>
+                                    </div>
+                                    <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                                      <span style={{ fontSize: "12px", color: "#065f46", fontWeight: "800" }}>Total: ₹</span>
+                                      <input
+                                        type="number"
+                                        min="0"
+                                        step="50"
+                                        value={selectedPlanPrice}
+                                        onChange={(e) => setSelectedPlanPrice(parseInt(e.target.value, 10) || 0)}
+                                        style={{ width: "88px", padding: "5px 8px", borderRadius: "6px", border: "1.5px solid #059669", fontWeight: "900", fontSize: "13px", color: "#065f46", background: "#ffffff" }}
+                                      />
+                                      <span style={{ fontSize: "11px", background: "#059669", color: "#ffffff", padding: "3px 6px", borderRadius: "4px", fontWeight: "800" }}>
+                                        ₹{calculatedPlanDays > 0 ? Math.round(selectedPlanPrice / calculatedPlanDays) : 200}/session
+                                      </span>
+                                    </div>
+                                  </div>
+
+                                  {/* Save & Cancel Buttons */}
+                                  <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                                    <button
+                                      type="button"
+                                      onClick={async () => {
+                                        await handleToggleDailyCourse(
+                                          true,
+                                          `${calculatedPlanDays} Days Treatment Plan`,
+                                          calculatedPlanDays,
+                                          selectedPlanPrice,
+                                          formatInputDateToDisplay(manualPlanStart),
+                                          formatInputDateToDisplay(manualPlanEnd)
+                                        );
+                                        setIsEditingActivePlan(false);
+                                      }}
+                                      style={{
+                                        flex: "1 1 180px",
+                                        minHeight: "42px",
+                                        background: "linear-gradient(135deg, #0d9488, #0f766e)",
+                                        color: "#ffffff",
+                                        border: "none",
+                                        borderRadius: "10px",
+                                        padding: "10px 16px",
+                                        fontSize: "13.5px",
+                                        fontWeight: "800",
+                                        cursor: "pointer",
+                                        boxShadow: "0 2px 8px rgba(13, 148, 136, 0.3)"
+                                      }}
+                                    >
+                                      💾 Save &amp; Update {calculatedPlanDays} Days Plan
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setIsEditingActivePlan(false)}
+                                      style={{
+                                        background: "#f1f5f9",
+                                        color: "#475569",
+                                        border: "1px solid #cbd5e1",
+                                        borderRadius: "10px",
+                                        padding: "10px 14px",
+                                        fontSize: "12.5px",
+                                        fontWeight: "700",
+                                        cursor: "pointer"
+                                      }}
+                                    >
+                                      Cancel
+                                    </button>
+                                  </div>
+                                </div>
                               )}
-                              style={{
-                                width: "100%",
-                                minHeight: "46px",
-                                background: "linear-gradient(135deg, #0d9488, #0f766e)",
-                                color: "#ffffff",
-                                border: "none",
-                                borderRadius: "12px",
-                                padding: "12px 18px",
-                                fontSize: "14px",
-                                fontWeight: "900",
-                                cursor: "pointer",
-                                display: "flex",
-                                alignItems: "center",
-                                justifyContent: "center",
-                                gap: "8px",
-                                boxShadow: "0 4px 14px rgba(13, 148, 136, 0.4)",
-                                transition: "all 0.2s ease"
-                              }}
-                            >
-                              <span>🔒 Lock &amp; Activate {calculatedPlanDays} Days Rehab Plan</span>
-                            </button>
+                            </div>
+                          )
+                        ) : (
+                          <div style={{ display: "flex", flexDirection: "column", gap: "12px", width: "100%" }}>
+                            <div style={{
+                              background: "linear-gradient(135deg, #ffffff 0%, #f0fdfa 100%)",
+                              border: "2px solid #0d9488",
+                              borderRadius: "16px",
+                              padding: "18px 20px",
+                              boxShadow: "0 6px 20px rgba(13, 148, 136, 0.12)"
+                            }}>
+                              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px", flexWrap: "wrap", gap: "8px" }}>
+                                <span style={{ fontSize: "12px", fontWeight: "800", background: "#ccfbf1", color: "#0f766e", padding: "4px 10px", borderRadius: "8px", textTransform: "uppercase", letterSpacing: "0.5px" }}>
+                                  🗓️ Treatment Course Plan (Select Start &amp; End Dates)
+                                </span>
+                                <span style={{ fontSize: "11.5px", color: "#0f766e", fontWeight: "700" }}>Live Calendar Tracking</span>
+                              </div>
+                              <p style={{ fontSize: "12.5px", color: "#334155", margin: "0 0 14px 0", lineHeight: "1.5" }}>
+                                Set the treatment date span manually. The calendar tracks attendance automatically: if an assessment or receipt is created on that date, it is marked <strong style={{ color: "#16a34a" }}>Green (Present)</strong>; otherwise <strong style={{ color: "#dc2626" }}>Red (Absent)</strong>.
+                              </p>
+
+                              {/* Quick Presets for New Plan Setup */}
+                              <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginBottom: "12px" }}>
+                                {[
+                                  { days: 7, label: "7 Days (1 Wk)" },
+                                  { days: 14, label: "14 Days (2 Wks)" },
+                                  { days: 21, label: "21 Days (3 Wks)" },
+                                  { days: 30, label: "30 Days (1 Month)" },
+                                  { days: 60, label: "60 Days (2 Months)" }
+                                ].map((pill) => (
+                                  <button
+                                    key={pill.days}
+                                    type="button"
+                                    onClick={() => handleSelectPlanPill(pill.days, pill.label)}
+                                    style={{
+                                      padding: "6px 12px",
+                                      borderRadius: "8px",
+                                      border: calculatedPlanDays === pill.days ? "2px solid #0d9488" : "1px solid #cbd5e1",
+                                      background: calculatedPlanDays === pill.days ? "#ccfbf1" : "#ffffff",
+                                      color: calculatedPlanDays === pill.days ? "#0f766e" : "#334155",
+                                      fontSize: "12px",
+                                      fontWeight: calculatedPlanDays === pill.days ? "800" : "600",
+                                      cursor: "pointer"
+                                    }}
+                                  >
+                                    {pill.label}
+                                  </button>
+                                ))}
+                              </div>
+
+                              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "14px", marginBottom: "14px" }}>
+                                <div style={{ background: "#ffffff", border: "1.5px solid #0284c7", borderRadius: "12px", padding: "10px 14px", boxShadow: "0 2px 6px rgba(2, 132, 199, 0.08)" }}>
+                                  <label style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "12.5px", fontWeight: "800", color: "#0369a1", marginBottom: "6px" }}>
+                                    <span>📅 Start Date *</span>
+                                  </label>
+                                  <input
+                                    type="date"
+                                    value={manualPlanStart}
+                                    onChange={(e) => setManualPlanStart(e.target.value)}
+                                    style={{ width: "100%", padding: "8px 10px", borderRadius: "8px", border: "1.5px solid #94a3b8", fontSize: "14px", fontWeight: "800", color: "#0f172a", background: "#f8fafc", boxSizing: "border-box" }}
+                                  />
+                                </div>
+
+                                <div style={{ background: "#ffffff", border: "1.5px solid #0284c7", borderRadius: "12px", padding: "10px 14px", boxShadow: "0 2px 6px rgba(2, 132, 199, 0.08)" }}>
+                                  <label style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "12.5px", fontWeight: "800", color: "#0369a1", marginBottom: "6px" }}>
+                                    <span>🏁 End Date *</span>
+                                  </label>
+                                  <input
+                                    type="date"
+                                    value={manualPlanEnd}
+                                    onChange={(e) => setManualPlanEnd(e.target.value)}
+                                    style={{ width: "100%", padding: "8px 10px", borderRadius: "8px", border: "1.5px solid #94a3b8", fontSize: "14px", fontWeight: "800", color: "#0f172a", background: "#f8fafc", boxSizing: "border-box" }}
+                                  />
+                                </div>
+                              </div>
+
+                              {/* Duration & Fee Summary Banner */}
+                              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "10px", background: "linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%)", border: "2px solid #10b981", padding: "12px 16px", borderRadius: "12px", marginBottom: "14px", boxShadow: "0 2px 8px rgba(16, 185, 129, 0.15)" }}>
+                                <div>
+                                  <strong style={{ fontSize: "14px", color: "#065f46", display: "block", fontWeight: "900" }}>
+                                    Total Course: {calculatedPlanDays} Consecutive Days
+                                  </strong>
+                                  <span style={{ fontSize: "12px", color: "#047857", fontWeight: "700" }}>
+                                    {formatInputDateToDisplay(manualPlanStart)} ➔ {formatInputDateToDisplay(manualPlanEnd)}
+                                  </span>
+                                </div>
+
+                                <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                                  <span style={{ fontSize: "13px", color: "#065f46", fontWeight: "800" }}>Total Fee: ₹</span>
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    step="50"
+                                    value={selectedPlanPrice}
+                                    onChange={(e) => setSelectedPlanPrice(parseInt(e.target.value, 10) || 0)}
+                                    style={{ width: "96px", padding: "6px 10px", borderRadius: "8px", border: "2px solid #059669", fontWeight: "900", fontSize: "14px", color: "#065f46", background: "#ffffff" }}
+                                  />
+                                  <span style={{ fontSize: "11.5px", background: "#059669", color: "#ffffff", padding: "4px 8px", borderRadius: "6px", fontWeight: "800" }}>
+                                    ₹{calculatedPlanDays > 0 ? Math.round(selectedPlanPrice / calculatedPlanDays) : 200}/session
+                                  </span>
+                                </div>
+                              </div>
+
+                              <button
+                                type="button"
+                                onClick={() => handleToggleDailyCourse(
+                                  true,
+                                  `${calculatedPlanDays} Days Treatment Plan`,
+                                  calculatedPlanDays,
+                                  selectedPlanPrice,
+                                  formatInputDateToDisplay(manualPlanStart),
+                                  formatInputDateToDisplay(manualPlanEnd)
+                                )}
+                                style={{
+                                  width: "100%",
+                                  minHeight: "46px",
+                                  background: "linear-gradient(135deg, #0d9488, #0f766e)",
+                                  color: "#ffffff",
+                                  border: "none",
+                                  borderRadius: "12px",
+                                  padding: "12px 18px",
+                                  fontSize: "14px",
+                                  fontWeight: "900",
+                                  cursor: "pointer",
+                                  display: "flex",
+                                  alignItems: "center",
+                                  justifyContent: "center",
+                                  gap: "8px",
+                                  boxShadow: "0 4px 14px rgba(13, 148, 136, 0.4)",
+                                  transition: "all 0.2s ease"
+                                }}
+                              >
+                                <span>🔒 Lock &amp; Activate {calculatedPlanDays} Days Rehab Plan</span>
+                              </button>
+                            </div>
                           </div>
-                        </div>
-                      )}
+                        )}
+                      </div>
                     </div>
                   </div>
-                </div>
                 </details>
               )}
 
@@ -10368,1212 +10351,1217 @@ _(Saved in patient clinic records)_`;
               }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px", flexWrap: "wrap", gap: "6px" }}>
                   <label style={{ margin: 0, fontSize: "12.5px", fontWeight: "800", color: "#1e293b" }}>
-                    🗓️ Next Follow-Up Date & Timing
+                    🗓️ Next Follow-Up Date &amp; Timing
                   </label>
                   <span style={{ fontSize: "11.5px", color: "#0284c7", fontWeight: "700" }}>1-Tap Presets:</span>
                 </div>
 
-                {/* 1-Tap Follow-Up Presets */}
-                <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginBottom: "10px" }}>
-                  {(() => {
-                    const today = new Date();
-                    const getOffsetDate = (offsetDays) => {
-                      const d = new Date();
-                      d.setDate(today.getDate() + offsetDays);
-                      return d.toISOString().slice(0, 10);
-                    };
+              {/* 1-Tap Follow-Up Presets */}
+              <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginBottom: "10px" }}>
+                {(() => {
+                  const today = new Date();
+                  const getOffsetDate = (offsetDays) => {
+                    const d = new Date();
+                    d.setDate(today.getDate() + offsetDays);
+                    return d.toISOString().slice(0, 10);
+                  };
 
-                    const tomStr = getOffsetDate(1);
-                    const in2Str = getOffsetDate(2);
-                    const in3Str = getOffsetDate(3);
-                    const in7Str = getOffsetDate(7);
-                    const in15Str = getOffsetDate(15);
+                  const tomStr = getOffsetDate(1);
+                  const in2Str = getOffsetDate(2);
+                  const in3Str = getOffsetDate(3);
+                  const in7Str = getOffsetDate(7);
+                  const in15Str = getOffsetDate(15);
 
-                    return [
-                      { label: "Tomorrow", date: tomStr },
-                      { label: "+2 Days", date: in2Str },
-                      { label: "+3 Days", date: in3Str },
-                      { label: "+7 Days (1 Wk)", date: in7Str },
-                      { label: "+15 Days", date: in15Str },
-                      { label: "None / SOS (Clear)", date: "" }
-                    ].map((p) => {
-                      const isSel = (editReceiptForm.followUpDate || "") === p.date;
-                      return (
-                        <button
-                          key={p.label}
-                          type="button"
-                          onClick={() => setEditReceiptForm({
-                            ...editReceiptForm,
-                            followUpDate: p.date,
-                            followUpTime: p.date ? (editReceiptForm.followUpTime || "10:30 AM") : ""
-                          })}
-                          style={{
-                            padding: "5px 10px",
-                            borderRadius: "6px",
-                            fontSize: "11.5px",
-                            fontWeight: "700",
-                            cursor: "pointer",
-                            background: isSel ? "#0284c7" : "#ffffff",
-                            color: isSel ? "#ffffff" : "#334155",
-                            border: isSel ? "1.5px solid #0284c7" : "1.5px solid #cbd5e1"
-                          }}
-                        >
-                          {p.label}
-                        </button>
-                      );
-                    });
-                  })()}
-                </div>
-
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
-                  <div>
-                    <label style={{ display: "block", fontSize: "11.5px", fontWeight: "700", color: "#475569", marginBottom: "4px" }}>
-                      Follow-Up Date
-                    </label>
-                    <input
-                      type="date"
-                      style={{
-                        width: "100%",
-                        padding: "8px 10px",
-                        borderRadius: "8px",
-                        border: "1.5px solid #cbd5e1",
-                        fontSize: "13px",
-                        background: "#ffffff",
-                        boxSizing: "border-box"
-                      }}
-                      value={editReceiptForm.followUpDate || ""}
-                      onChange={(e) => setEditReceiptForm({ ...editReceiptForm, followUpDate: e.target.value })}
-                    />
-                  </div>
-                  <div>
-                    <label style={{ display: "block", fontSize: "11.5px", fontWeight: "700", color: "#475569", marginBottom: "4px" }}>
-                      Follow-Up Timing
-                    </label>
-                    <input
-                      type="text"
-                      style={{
-                        width: "100%",
-                        padding: "8px 10px",
-                        borderRadius: "8px",
-                        border: "1.5px solid #cbd5e1",
-                        fontSize: "13px",
-                        background: "#ffffff",
-                        boxSizing: "border-box"
-                      }}
-                      value={editReceiptForm.followUpTime || ""}
-                      placeholder="10:30 AM"
-                      onChange={(e) => setEditReceiptForm({ ...editReceiptForm, followUpTime: e.target.value })}
-                    />
-                  </div>
-                </div>
+                  return [
+                    { label: "Tomorrow", date: tomStr },
+                    { label: "+2 Days", date: in2Str },
+                    { label: "+3 Days", date: in3Str },
+                    { label: "+7 Days (1 Wk)", date: in7Str },
+                    { label: "+15 Days", date: in15Str },
+                    { label: "None / SOS (Clear)", date: "" }
+                  ].map((p) => {
+                    const isSel = (editReceiptForm.followUpDate || "") === p.date;
+                    return (
+                      <button
+                        key={p.label}
+                        type="button"
+                        onClick={() => setEditReceiptForm({
+                          ...editReceiptForm,
+                          followUpDate: p.date,
+                          followUpTime: p.date ? (editReceiptForm.followUpTime || "10:30 AM") : ""
+                        })}
+                        style={{
+                          padding: "5px 10px",
+                          borderRadius: "6px",
+                          fontSize: "11.5px",
+                          fontWeight: "700",
+                          cursor: "pointer",
+                          background: isSel ? "#0284c7" : "#ffffff",
+                          color: isSel ? "#ffffff" : "#334155",
+                          border: isSel ? "1.5px solid #0284c7" : "1.5px solid #cbd5e1"
+                        }}
+                      >
+                        {p.label}
+                      </button>
+                    );
+                  });
+                })()}
               </div>
 
-              {/* Action Buttons */}
-              <div style={{ display: "flex", gap: "10px", justifyContent: "flex-end", marginTop: "10px" }}>
-                <button
-                  type="button"
-                  onClick={() => setEditingReceiptVisit(null)}
-                  style={{
-                    padding: "9px 16px",
-                    borderRadius: "8px",
-                    border: "1.5px solid #cbd5e1",
-                    background: "#ffffff",
-                    color: "#475569",
-                    fontWeight: "700",
-                    fontSize: "13px",
-                    cursor: "pointer"
-                  }}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={editReceiptSaving}
-                  style={{
-                    padding: "9px 18px",
-                    borderRadius: "8px",
-                    border: "none",
-                    background: "linear-gradient(135deg, #0284c7, #0369a1)",
-                    color: "#ffffff",
-                    fontWeight: "800",
-                    fontSize: "13px",
-                    cursor: "pointer",
-                    boxShadow: "0 2px 8px rgba(2, 132, 199, 0.3)"
-                  }}
-                >
-                  {editReceiptSaving ? "Saving..." : "💾 Save Receipt Changes"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* ================= STEP 2: DOCTOR CONSULTATION & FEE DIALOG MODAL ================= */}
-      {activeConsultPatient && (
-        <div className="add-visit-modal-overlay">
-          <div className="add-visit-card consultation-premium-card" style={{ maxWidth: "680px", width: "100%", background: "#ffffff", borderRadius: "18px", border: "1.5px solid #cbd5e1", boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.25)", padding: "22px 24px", boxSizing: "border-box", color: "#0f172a" }}>
-            
-            {/* Modal Header */}
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "16px", paddingBottom: "14px", borderBottom: "1.5px solid #f1f5f9", gap: "10px" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: "12px", flex: 1, minWidth: 0 }}>
-                <div style={{ flexShrink: 0 }}>
-                  <PatientAvatar patient={activeConsultPatient} size={48} />
-                </div>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: "6px", marginBottom: "4px", flexWrap: "wrap" }}>
-                    <span style={{ fontSize: "11px", fontWeight: "800", background: "#fef3c7", color: "#92400e", padding: "3px 9px", borderRadius: "6px", letterSpacing: "0.3px", textTransform: "uppercase" }}>
-                      🩺 Doctor Consultation &amp; Slip
-                    </span>
-                  </div>
-                  <h3 style={{ margin: "2px 0", color: "#0f172a", fontSize: "18px", fontWeight: "800", letterSpacing: "-0.3px", wordBreak: "break-word" }}>
-                    {activeConsultPatient.name}
-                  </h3>
-                  <p style={{ margin: 0, color: "#475569", fontSize: "12.5px", fontWeight: "500", wordBreak: "break-word", lineHeight: 1.4 }}>
-                    ID: <strong style={{ color: "#0284c7" }}>{activeConsultPatient.patientId}</strong> • {activeConsultPatient.age}y/{activeConsultPatient.gender} • <strong style={{ color: "#0f172a" }}>+91 {activeConsultPatient.phone}</strong>
-                  </p>
-                </div>
-              </div>
-              <button 
-                type="button"
-                className="secondary-btn close-btn" 
-                onClick={() => setActiveConsultPatient(null)} 
-                style={{ fontSize: "16px", padding: "6px 11px", borderRadius: "8px", background: "#f1f5f9", color: "#475569", border: "1px solid #cbd5e1", cursor: "pointer", flexShrink: 0 }}
-                title="Close"
-              >
-                ✕
-              </button>
-            </div>
-
-            {/* Quick Patient Intake Problem Banner */}
-            <div style={{ background: "#f0fdfa", border: "1.5px solid #99f6e4", borderRadius: "12px", padding: "12px 14px", marginBottom: "16px" }}>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(135px, 1fr))", gap: "8px 12px", fontSize: "13px" }}>
-                <div><span style={{ color: "#0f766e", fontWeight: "700" }}>Chief Concern:</span> <strong style={{ color: "#134e4a", marginLeft: "4px" }}>{activeConsultPatient.firstVisitReason || "General Rehabilitation"}</strong></div>
-                <div><span style={{ color: "#0f766e", fontWeight: "700" }}>Duration:</span> <strong style={{ color: "#b45309", marginLeft: "4px" }}>{activeConsultPatient.duration || "1 to 2 Weeks"}</strong></div>
-              </div>
-              {activeConsultPatient.complaint && (
-                <div style={{ color: "#334155", marginTop: "6px", fontSize: "12.5px", paddingTop: "6px", borderTop: "1px dashed #ccfbf1" }}>
-                  <span style={{ color: "#0f766e", fontWeight: "700" }}>Reported Symptoms:</span> <em style={{ color: "#1e293b" }}>"{activeConsultPatient.complaint}"</em>
-                </div>
-              )}
-            </div>
-
-            <form onSubmit={handleFinalizeConsultationSubmit} style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
-              {/* Consultation Date & Time */}
-              <div className="form-row-2">
-                <label style={{ margin: 0, fontWeight: "800", color: "#0f172a", fontSize: "13px", display: "flex", flexDirection: "column", gap: "6px" }}>
-                  <span>📅 Consultation Date <span style={{ color: "#e11d48" }}>*</span></span>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
+                <div>
+                  <label style={{ display: "block", fontSize: "11.5px", fontWeight: "700", color: "#475569", marginBottom: "4px" }}>
+                    Follow-Up Date
+                  </label>
                   <input
                     type="date"
-                    required
-                    value={consultForm.visitDate}
-                    onChange={(e) => setConsultForm({ ...consultForm, visitDate: e.target.value })}
-                    style={{ height: "44px", width: "100%", padding: "8px 12px", borderRadius: "8px", border: "1.5px solid #cbd5e1", fontSize: "13.5px", color: "#0f172a", background: "#ffffff", fontWeight: "600", boxSizing: "border-box" }}
-                  />
-                </label>
-
-                <label style={{ margin: 0, fontWeight: "800", color: "#0f172a", fontSize: "13px", display: "flex", flexDirection: "column", gap: "6px" }}>
-                  <span>🕒 Consultation Time <span style={{ color: "#e11d48" }}>*</span></span>
-                  <select
-                    value={consultForm.visitTimeSelect || "10:30 AM"}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setConsultForm({
-                        ...consultForm,
-                        visitTimeSelect: val,
-                        visitTime: val === "Custom" ? "" : val
-                      });
-                    }}
-                    style={{ height: "44px", width: "100%", padding: "8px 12px", borderRadius: "8px", border: "1.5px solid #cbd5e1", fontSize: "13.5px", color: "#0f172a", background: "#ffffff", fontWeight: "700", boxSizing: "border-box" }}
-                  >
-                    <option value="09:00 AM">09:00 AM</option>
-                    <option value="09:30 AM">09:30 AM</option>
-                    <option value="10:00 AM">10:00 AM</option>
-                    <option value="10:30 AM">10:30 AM</option>
-                    <option value="11:00 AM">11:00 AM</option>
-                    <option value="11:30 AM">11:30 AM</option>
-                    <option value="12:00 PM">12:00 PM</option>
-                    <option value="12:30 PM">12:30 PM</option>
-                    <option value="01:00 PM">01:00 PM</option>
-                    <option value="04:00 PM">04:00 PM</option>
-                    <option value="04:30 PM">04:30 PM</option>
-                    <option value="05:00 PM">05:00 PM</option>
-                    <option value="05:30 PM">05:30 PM</option>
-                    <option value="06:00 PM">06:00 PM</option>
-                    <option value="06:30 PM">06:30 PM</option>
-                    <option value="07:00 PM">07:00 PM</option>
-                    <option value="07:30 PM">07:30 PM</option>
-                    <option value="08:00 PM">08:00 PM</option>
-                    <option value="08:30 PM">08:30 PM</option>
-                    <option value="Custom">✏️ Custom / Other Time...</option>
-                  </select>
-                </label>
-              </div>
-
-              {consultForm.visitTimeSelect === "Custom" && (
-                <div className="form-row-1">
-                  <label style={{ margin: 0, fontWeight: "800", color: "#0f172a", fontSize: "13px", display: "flex", flexDirection: "column", gap: "6px" }}>
-                    <span>Enter Specific Consultation Time <span style={{ color: "#e11d48" }}>*</span></span>
-                    <input
-                      type="text"
-                      required
-                      value={consultForm.visitTime}
-                      onChange={(e) => setConsultForm({ ...consultForm, visitTime: e.target.value })}
-                      placeholder="e.g. 09:45 PM"
-                      style={{ height: "44px", width: "100%", padding: "8px 12px", borderRadius: "8px", border: "1.5px solid #cbd5e1", fontSize: "13.5px", color: "#0f172a", background: "#ffffff", fontWeight: "600", boxSizing: "border-box" }}
-                    />
-                  </label>
-                </div>
-              )}
-
-              {/* Diagnosis Field */}
-              <div>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px", flexWrap: "wrap", gap: "6px" }}>
-                  <label style={{ margin: 0, fontWeight: "800", color: "#0f172a", fontSize: "13px", display: "block" }}>
-                    <span>🩺 Final Clinical Diagnosis &amp; Assessment <span style={{ color: "#e11d48" }}>*</span></span>
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (!consultForm.diagnosis.trim()) return;
-                      const translated = translateSymptomsToEnglish(consultForm.diagnosis);
-                      setConsultForm({ ...consultForm, diagnosis: translated });
-                    }}
-                    disabled={!consultForm.diagnosis}
                     style={{
-                      background: "linear-gradient(135deg, #7c3aed, #6d28d9)",
-                      color: "#ffffff",
-                      border: "none",
-                      borderRadius: "6px",
-                      padding: "5px 12px",
-                      fontSize: "12px",
-                      fontWeight: "800",
-                      cursor: "pointer",
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: "4px",
-                      boxShadow: "0 2px 6px rgba(124, 58, 237, 0.25)"
+                      width: "100%",
+                      padding: "8px 10px",
+                      borderRadius: "8px",
+                      border: "1.5px solid #cbd5e1",
+                      fontSize: "13px",
+                      background: "#ffffff",
+                      boxSizing: "border-box"
                     }}
-                  >
-                    ✨ AI Convert to Medical English
-                  </button>
+                    value={editReceiptForm.followUpDate || ""}
+                    onChange={(e) => setEditReceiptForm({ ...editReceiptForm, followUpDate: e.target.value })}
+                  />
                 </div>
+                <div>
+                  <label style={{ display: "block", fontSize: "11.5px", fontWeight: "700", color: "#475569", marginBottom: "4px" }}>
+                    Follow-Up Timing
+                  </label>
+                  <input
+                    type="text"
+                    style={{
+                      width: "100%",
+                      padding: "8px 10px",
+                      borderRadius: "8px",
+                      border: "1.5px solid #cbd5e1",
+                      fontSize: "13px",
+                      background: "#ffffff",
+                      boxSizing: "border-box"
+                    }}
+                    value={editReceiptForm.followUpTime || ""}
+                    placeholder="10:30 AM"
+                    onChange={(e) => setEditReceiptForm({ ...editReceiptForm, followUpTime: e.target.value })}
+                  />
+                </div>
+              </div>
+          </div>
+
+          {/* Action Buttons */}
+          <div style={{ display: "flex", gap: "10px", justifyContent: "flex-end", marginTop: "10px" }}>
+            <button
+              type="button"
+              onClick={() => setEditingReceiptVisit(null)}
+              style={{
+                padding: "9px 16px",
+                borderRadius: "8px",
+                border: "1.5px solid #cbd5e1",
+                background: "#ffffff",
+                color: "#475569",
+                fontWeight: "700",
+                fontSize: "13px",
+                cursor: "pointer"
+              }}
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={editReceiptSaving}
+              style={{
+                padding: "9px 18px",
+                borderRadius: "8px",
+                border: "none",
+                background: "linear-gradient(135deg, #0284c7, #0369a1)",
+                color: "#ffffff",
+                fontWeight: "800",
+                fontSize: "13px",
+                cursor: "pointer",
+                boxShadow: "0 2px 8px rgba(2, 132, 199, 0.3)"
+              }}
+            >
+              {editReceiptSaving ? "Saving..." : "💾 Save Receipt Changes"}
+            </button>
+          </div>
+        </form>
+          </div>
+        </div >
+      )
+}
+
+{/* ================= STEP 2: DOCTOR CONSULTATION & FEE DIALOG MODAL ================= */ }
+{
+  activeConsultPatient && (
+    <div className="add-visit-modal-overlay">
+      <div className="add-visit-card consultation-premium-card" style={{ maxWidth: "680px", width: "100%", background: "#ffffff", borderRadius: "18px", border: "1.5px solid #cbd5e1", boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.25)", padding: "22px 24px", boxSizing: "border-box", color: "#0f172a" }}>
+
+        {/* Modal Header */}
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "16px", paddingBottom: "14px", borderBottom: "1.5px solid #f1f5f9", gap: "10px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "12px", flex: 1, minWidth: 0 }}>
+            <div style={{ flexShrink: 0 }}>
+              <PatientAvatar patient={activeConsultPatient} size={48} />
+            </div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "6px", marginBottom: "4px", flexWrap: "wrap" }}>
+                <span style={{ fontSize: "11px", fontWeight: "800", background: "#fef3c7", color: "#92400e", padding: "3px 9px", borderRadius: "6px", letterSpacing: "0.3px", textTransform: "uppercase" }}>
+                  🩺 Doctor Consultation &amp; Slip
+                </span>
+              </div>
+              <h3 style={{ margin: "2px 0", color: "#0f172a", fontSize: "18px", fontWeight: "800", letterSpacing: "-0.3px", wordBreak: "break-word" }}>
+                {activeConsultPatient.name}
+              </h3>
+              <p style={{ margin: 0, color: "#475569", fontSize: "12.5px", fontWeight: "500", wordBreak: "break-word", lineHeight: 1.4 }}>
+                ID: <strong style={{ color: "#0284c7" }}>{activeConsultPatient.patientId}</strong> • {activeConsultPatient.age}y/{activeConsultPatient.gender} • <strong style={{ color: "#0f172a" }}>+91 {activeConsultPatient.phone}</strong>
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            className="secondary-btn close-btn"
+            onClick={() => setActiveConsultPatient(null)}
+            style={{ fontSize: "16px", padding: "6px 11px", borderRadius: "8px", background: "#f1f5f9", color: "#475569", border: "1px solid #cbd5e1", cursor: "pointer", flexShrink: 0 }}
+            title="Close"
+          >
+            ✕
+          </button>
+        </div>
+
+        {/* Quick Patient Intake Problem Banner */}
+        <div style={{ background: "#f0fdfa", border: "1.5px solid #99f6e4", borderRadius: "12px", padding: "12px 14px", marginBottom: "16px" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(135px, 1fr))", gap: "8px 12px", fontSize: "13px" }}>
+            <div><span style={{ color: "#0f766e", fontWeight: "700" }}>Chief Concern:</span> <strong style={{ color: "#134e4a", marginLeft: "4px" }}>{activeConsultPatient.firstVisitReason || "General Rehabilitation"}</strong></div>
+            <div><span style={{ color: "#0f766e", fontWeight: "700" }}>Duration:</span> <strong style={{ color: "#b45309", marginLeft: "4px" }}>{activeConsultPatient.duration || "1 to 2 Weeks"}</strong></div>
+          </div>
+          {activeConsultPatient.complaint && (
+            <div style={{ color: "#334155", marginTop: "6px", fontSize: "12.5px", paddingTop: "6px", borderTop: "1px dashed #ccfbf1" }}>
+              <span style={{ color: "#0f766e", fontWeight: "700" }}>Reported Symptoms:</span> <em style={{ color: "#1e293b" }}>"{activeConsultPatient.complaint}"</em>
+            </div>
+          )}
+        </div>
+
+        <form onSubmit={handleFinalizeConsultationSubmit} style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+          {/* Consultation Date & Time */}
+          <div className="form-row-2">
+            <label style={{ margin: 0, fontWeight: "800", color: "#0f172a", fontSize: "13px", display: "flex", flexDirection: "column", gap: "6px" }}>
+              <span>📅 Consultation Date <span style={{ color: "#e11d48" }}>*</span></span>
+              <input
+                type="date"
+                required
+                value={consultForm.visitDate}
+                onChange={(e) => setConsultForm({ ...consultForm, visitDate: e.target.value })}
+                style={{ height: "44px", width: "100%", padding: "8px 12px", borderRadius: "8px", border: "1.5px solid #cbd5e1", fontSize: "13.5px", color: "#0f172a", background: "#ffffff", fontWeight: "600", boxSizing: "border-box" }}
+              />
+            </label>
+
+            <label style={{ margin: 0, fontWeight: "800", color: "#0f172a", fontSize: "13px", display: "flex", flexDirection: "column", gap: "6px" }}>
+              <span>🕒 Consultation Time <span style={{ color: "#e11d48" }}>*</span></span>
+              <select
+                value={consultForm.visitTimeSelect || "10:30 AM"}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setConsultForm({
+                    ...consultForm,
+                    visitTimeSelect: val,
+                    visitTime: val === "Custom" ? "" : val
+                  });
+                }}
+                style={{ height: "44px", width: "100%", padding: "8px 12px", borderRadius: "8px", border: "1.5px solid #cbd5e1", fontSize: "13.5px", color: "#0f172a", background: "#ffffff", fontWeight: "700", boxSizing: "border-box" }}
+              >
+                <option value="09:00 AM">09:00 AM</option>
+                <option value="09:30 AM">09:30 AM</option>
+                <option value="10:00 AM">10:00 AM</option>
+                <option value="10:30 AM">10:30 AM</option>
+                <option value="11:00 AM">11:00 AM</option>
+                <option value="11:30 AM">11:30 AM</option>
+                <option value="12:00 PM">12:00 PM</option>
+                <option value="12:30 PM">12:30 PM</option>
+                <option value="01:00 PM">01:00 PM</option>
+                <option value="04:00 PM">04:00 PM</option>
+                <option value="04:30 PM">04:30 PM</option>
+                <option value="05:00 PM">05:00 PM</option>
+                <option value="05:30 PM">05:30 PM</option>
+                <option value="06:00 PM">06:00 PM</option>
+                <option value="06:30 PM">06:30 PM</option>
+                <option value="07:00 PM">07:00 PM</option>
+                <option value="07:30 PM">07:30 PM</option>
+                <option value="08:00 PM">08:00 PM</option>
+                <option value="08:30 PM">08:30 PM</option>
+                <option value="Custom">✏️ Custom / Other Time...</option>
+              </select>
+            </label>
+          </div>
+
+          {consultForm.visitTimeSelect === "Custom" && (
+            <div className="form-row-1">
+              <label style={{ margin: 0, fontWeight: "800", color: "#0f172a", fontSize: "13px", display: "flex", flexDirection: "column", gap: "6px" }}>
+                <span>Enter Specific Consultation Time <span style={{ color: "#e11d48" }}>*</span></span>
                 <input
                   type="text"
                   required
-                  value={consultForm.diagnosis}
-                  onChange={(e) => setConsultForm({ ...consultForm, diagnosis: e.target.value })}
-                  placeholder="e.g. Spine & Back Pain (Active Rehabilitation)"
-                  style={{ height: "44px", width: "100%", padding: "8px 12px", borderRadius: "8px", border: "1.5px solid #cbd5e1", fontSize: "13.5px", color: "#0f172a", background: "#ffffff", fontWeight: "700", boxSizing: "border-box" }}
+                  value={consultForm.visitTime}
+                  onChange={(e) => setConsultForm({ ...consultForm, visitTime: e.target.value })}
+                  placeholder="e.g. 09:45 PM"
+                  style={{ height: "44px", width: "100%", padding: "8px 12px", borderRadius: "8px", border: "1.5px solid #cbd5e1", fontSize: "13.5px", color: "#0f172a", background: "#ffffff", fontWeight: "600", boxSizing: "border-box" }}
                 />
-              </div>
-
-              {/* Therapy & Treatment Notes */}
-              <div>
-                <label style={{ display: "block", marginBottom: "6px", fontWeight: "800", color: "#0f172a", fontSize: "13px" }}>
-                  ⚡ Therapy & Treatment Administered Today <span style={{ color: "#e11d48" }}>*</span>
-                </label>
-                <textarea
-                  rows="3"
-                  required
-                  value={consultForm.treatmentNotes}
-                  onChange={(e) => setConsultForm({ ...consultForm, treatmentNotes: e.target.value })}
-                  placeholder="e.g. Electrotherapy (IFT) + Targeted manual decompression + Isometric strengthening exercises."
-                  style={{ display: "block", width: "100%", minHeight: "80px", padding: "10px 12px", borderRadius: "8px", border: "1.5px solid #cbd5e1", fontSize: "13px", color: "#0f172a", background: "#ffffff", lineHeight: "1.45", fontWeight: "600", boxSizing: "border-box" }}
-                />
-              </div>
-
-              {/* Fee Entry with Quick 1-Tap Chips */}
-              <div style={{
-                background: "#f0fdf4",
-                border: "1.5px solid #86efac",
-                borderRadius: "12px",
-                padding: "14px 16px"
-              }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px", flexWrap: "wrap", gap: "6px" }}>
-                  <label style={{ margin: 0, color: "#065f46", fontWeight: "800", fontSize: "13.5px" }}>
-                    💰 Consultation & Therapy Fee (₹) <span style={{ color: "#e11d48" }}>*</span>
-                  </label>
-                  <span style={{ fontSize: "12px", color: "#047857", fontWeight: "700" }}>
-                    Tap amount to select in 1 tap
-                  </span>
-                </div>
-                <PaymentModeSlider
-                  value={consultForm.paymentMode || "Cash"}
-                  onChange={(mode) => setConsultForm({ ...consultForm, paymentMode: mode })}
-                />
-                <div style={{ display: "flex", gap: "8px", marginBottom: "10px", flexWrap: "wrap" }}>
-                  {[
-                    { val: "200", label: "₹200 (Default)" },
-                    { val: "300", label: "₹300" },
-                    { val: "500", label: "₹500" },
-                    { val: "700", label: "₹700" },
-                    { val: "1000", label: "₹1000" },
-                    { val: "0", label: "₹0 (Pkg / Free)" }
-                  ].map((chip) => {
-                    const isSelected = String(consultForm.fee) === chip.val;
-                    return (
-                      <button
-                        key={chip.val}
-                        type="button"
-                        onClick={() => setConsultForm({ ...consultForm, fee: chip.val })}
-                        style={{
-                          padding: "8px 14px",
-                          borderRadius: "8px",
-                          fontSize: "13px",
-                          fontWeight: "800",
-                          cursor: "pointer",
-                          border: isSelected ? "2px solid #047857" : "1.5px solid #94a3b8",
-                          background: isSelected ? "#059669" : "#ffffff",
-                          color: isSelected ? "#ffffff" : "#0f172a",
-                          boxShadow: isSelected ? "0 3px 8px rgba(5, 150, 105, 0.4)" : "0 1px 2px rgba(0,0,0,0.05)",
-                          transition: "all 0.15s ease"
-                        }}
-                      >
-                        {chip.label}
-                      </button>
-                    );
-                  })}
-                </div>
-                <div style={{
-                  display: "flex",
-                  alignItems: "center",
-                  maxWidth: "240px",
-                  background: "#ffffff",
-                  border: "2px solid #86efac",
-                  borderRadius: "10px",
-                  overflow: "hidden",
-                  boxShadow: "0 2px 5px rgba(0,0,0,0.04)"
-                }}>
-                  <span style={{
-                    padding: "9px 14px",
-                    background: "#ecfdf5",
-                    color: "#065f46",
-                    fontWeight: "900",
-                    fontSize: "17px",
-                    borderRight: "1.5px solid #86efac",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    userSelect: "none"
-                  }}>
-                    ₹
-                  </span>
-                  <input
-                    type="number"
-                    required
-                    min="0"
-                    step="50"
-                    value={String(consultForm.fee !== undefined ? consultForm.fee : "200").replace(/[^0-9]/g, "")}
-                    onChange={(e) => setConsultForm({ ...consultForm, fee: e.target.value })}
-                    placeholder="200"
-                    style={{
-                      flex: 1,
-                      border: "none",
-                      outline: "none",
-                      padding: "9px 12px",
-                      fontSize: "16px",
-                      fontWeight: "800",
-                      color: "#0f172a",
-                      background: "transparent",
-                      width: "100%",
-                      minWidth: 0
-                    }}
-                  />
-                </div>
-              </div>
-
-              {/* Next Follow-Up Session Section */}
-              <div style={{ background: "#f8fafc", border: "1.5px solid #cbd5e1", borderRadius: "12px", padding: "14px 16px" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px", flexWrap: "wrap", gap: "6px" }}>
-                  <label style={{ margin: 0, color: "#0f172a", fontWeight: "800", fontSize: "13px" }}>
-                    🗓️ Next Follow-Up Session <span style={{ color: "#64748b", fontSize: "12px", fontWeight: "600" }}>(Optional)</span>
-                  </label>
-                  {(() => {
-                    const tomStr = (() => {
-                      const d = new Date();
-                      d.setDate(d.getDate() + 1);
-                      return d.toISOString().slice(0, 10);
-                    })();
-                    const in2Str = (() => {
-                      const d = new Date();
-                      d.setDate(d.getDate() + 2);
-                      return d.toISOString().slice(0, 10);
-                    })();
-                    const isTom = consultForm.followUpDate === tomStr;
-                    const isIn2 = consultForm.followUpDate === in2Str;
-
-                    return (
-                      <div style={{ display: "inline-flex", gap: "6px", flexWrap: "wrap" }}>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setConsultForm({ ...consultForm, followUpDate: tomStr, followUpTime: consultForm.followUpTime || "10:30 AM" });
-                          }}
-                          style={{
-                            padding: "5px 10px",
-                            fontSize: "12px",
-                            fontWeight: "800",
-                            borderRadius: "6px",
-                            border: isTom ? "1.5px solid #10b981" : "1.5px solid #94a3b8",
-                            background: isTom ? "#ecfdf5" : "#ffffff",
-                            color: isTom ? "#065f46" : "#0f172a",
-                            cursor: "pointer",
-                            transition: "all 0.15s ease"
-                          }}
-                        >
-                          ⚡ Tomorrow (Daily)
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setConsultForm({ ...consultForm, followUpDate: in2Str, followUpTime: consultForm.followUpTime || "10:30 AM" });
-                          }}
-                          style={{
-                            padding: "5px 10px",
-                            fontSize: "12px",
-                            fontWeight: "800",
-                            borderRadius: "6px",
-                            border: isIn2 ? "1.5px solid #10b981" : "1.5px solid #94a3b8",
-                            background: isIn2 ? "#ecfdf5" : "#ffffff",
-                            color: isIn2 ? "#065f46" : "#0f172a",
-                            cursor: "pointer",
-                            transition: "all 0.15s ease"
-                          }}
-                        >
-                          In 2 Days
-                        </button>
-                        {consultForm.followUpDate && (
-                          <button
-                            type="button"
-                            onClick={() => setConsultForm({ ...consultForm, followUpDate: "", followUpTime: "" })}
-                            style={{
-                              padding: "5px 10px",
-                              fontSize: "12px",
-                              fontWeight: "800",
-                              borderRadius: "6px",
-                              border: "1.5px solid #fca5a5",
-                              background: "#fef2f2",
-                              color: "#dc2626",
-                              cursor: "pointer",
-                              transition: "all 0.15s ease"
-                            }}
-                          >
-                            ✕ Clear
-                          </button>
-                        )}
-                      </div>
-                    );
-                  })()}
-                </div>
-                <div className="form-row-2">
-                  <label style={{ margin: 0, fontWeight: "700", color: "#334155", fontSize: "12.5px", display: "flex", flexDirection: "column", gap: "6px" }}>
-                    <span>Follow-Up Date</span>
-                    <input
-                      type="date"
-                      value={consultForm.followUpDate}
-                      onChange={(e) => setConsultForm({ ...consultForm, followUpDate: e.target.value })}
-                      style={{ height: "40px", width: "100%", padding: "7px 10px", borderRadius: "6px", border: "1.5px solid #cbd5e1", fontSize: "13px", color: "#0f172a", background: "#ffffff", fontWeight: "600", boxSizing: "border-box" }}
-                    />
-                  </label>
-                  <label style={{ margin: 0, fontWeight: "700", color: "#334155", fontSize: "12.5px", display: "flex", flexDirection: "column", gap: "6px" }}>
-                    <span>Follow-Up Time</span>
-                    <select
-                      value={consultForm.followUpTime || "10:30 AM"}
-                      onChange={(e) => setConsultForm({ ...consultForm, followUpTime: e.target.value })}
-                      disabled={!consultForm.followUpDate}
-                      style={{ height: "40px", width: "100%", padding: "7px 10px", borderRadius: "6px", border: "1.5px solid #cbd5e1", fontSize: "13px", color: "#0f172a", background: "#ffffff", fontWeight: "600", boxSizing: "border-box" }}
-                    >
-                      <option value="10:00 AM">10:00 AM</option>
-                      <option value="10:30 AM">10:30 AM</option>
-                      <option value="11:00 AM">11:00 AM</option>
-                      <option value="11:30 AM">11:30 AM</option>
-                      <option value="12:00 PM">12:00 PM</option>
-                      <option value="04:00 PM">04:00 PM</option>
-                      <option value="04:30 PM">04:30 PM</option>
-                      <option value="05:00 PM">05:00 PM</option>
-                      <option value="05:30 PM">05:30 PM</option>
-                      <option value="06:00 PM">06:00 PM</option>
-                      <option value="07:00 PM">07:00 PM</option>
-                    </select>
-                  </label>
-                </div>
-              </div>
-
-              {/* Submit Button */}
-              <div className="form-actions-bar" style={{ marginTop: "10px" }}>
-                <button
-                  type="submit"
-                  className="primary-btn"
-                  disabled={consultLoading}
-                  style={{
-                    minHeight: "50px",
-                    fontSize: "15px",
-                    fontWeight: "800",
-                    width: "100%",
-                    background: "linear-gradient(135deg, #059669 0%, #047857 100%)",
-                    color: "#ffffff",
-                    border: "none",
-                    borderRadius: "10px",
-                    boxShadow: "0 6px 16px rgba(5, 150, 105, 0.4)",
-                    cursor: "pointer",
-                    letterSpacing: "0.2px"
-                  }}
-                >
-                  {consultLoading ? "⏳ Finalizing Consultation & Generating Slip..." : "🩺 Issue Slip & Finalize Receipt (WhatsApp PDF)"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* 4-Item Doctor Mobile Bottom Nav (Matching Image 3) */}
-      <nav className="mobile-bottom-nav-4 doctor-bottom-nav">
-        <button 
-          className={`nav-item-4 ${activeTab === "dashboard" && !showDoctorMore ? "active" : ""}`}
-          onClick={() => selectDoctorTab("dashboard")}
-        >
-          <span className="nav-icon-4">🏠</span>
-          <span className="nav-label-4">Home</span>
-        </button>
-
-        <button 
-          className={`nav-item-4 ${activeTab === "patients" && !showDoctorMore ? "active" : ""}`}
-          onClick={() => { selectDoctorTab("patients"); fetchPatients(); }}
-        >
-          <span className="nav-icon-4">👥</span>
-          <span className="nav-label-4">Patients</span>
-          {(() => {
-            const livePatientsBadge = patients.length > 0
-              ? patients.filter(p => isEnrolledPatient(p)).length
-              : (stats.totalPatients || 0);
-            return livePatientsBadge > 0 ? <span className="bottom-nav-badge">{livePatientsBadge}</span> : null;
-          })()}
-        </button>
-
-        <button 
-          className={`nav-item-4 ${activeTab === "today" && !showDoctorMore ? "active" : ""}`}
-          onClick={() => { selectDoctorTab("today"); fetchTodayVisits(); }}
-        >
-          <span className="nav-icon-4">📅</span>
-          <span className="nav-label-4">Today's Visits</span>
-          {todayVisits.length > 0 && <span className="bottom-nav-badge green">{todayVisits.length}</span>}
-        </button>
-
-        <button 
-          className={`nav-item-4 ${showDoctorMore ? "active" : ""}`}
-          onClick={toggleDoctorMore}
-        >
-          <span className="nav-icon-4">☰</span>
-          <span className="nav-label-4">More</span>
-          {(enquiries.filter(e => e.status !== "Hidden" && e.status !== "Hidden / Spam" && !isEnquiryEnrolled(e)).length + todayExpectedList.length) > 0 && (
-            <span className="bottom-nav-badge orange">{enquiries.filter(e => e.status !== "Hidden" && e.status !== "Hidden / Spam" && !isEnquiryEnrolled(e)).length + todayExpectedList.length}</span>
-          )}
-        </button>
-      </nav>
-
-      {/* Doctor More Action Sheet (Redesigned Cool Control Center) */}
-      {showDoctorMore && (
-        <div className="app-more-sheet-overlay" onClick={() => setShowDoctorMore(false)}>
-          <div className="app-more-sheet" onClick={(e) => e.stopPropagation()}>
-            <div className="more-sheet-handle"></div>
-            <div className="doctor-more-hero-header">
-              <div>
-                <h3>Doctor Control Center</h3>
-                <p>Dr. Satyam Vishwakarma • Vindhy Physio</p>
-              </div>
-              <button
-                className="close-sheet-btn"
-                onClick={() => setShowDoctorMore(false)}
-                style={{ background: "#dc2626", color: "#ffffff", border: "1.5px solid #f87171" }}
-              >
-                ✕
-              </button>
-            </div>
-
-            {/* 2 Featured Gradient Quick Tiles */}
-            <div className="doctor-more-featured-grid">
-              <a
-                href="https://shivamvishwakarma0000.github.io/vindhy-/"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="doctor-more-feature-tile mgmt"
-                onClick={() => setShowDoctorMore(false)}
-              >
-                <span className="tile-emoji">🗂️</span>
-                <div>
-                  <strong style={{ display: "block" }}>Management App</strong>
-                  <small>Open external portal</small>
-                </div>
-              </a>
-
-              <button
-                type="button"
-                className={`doctor-more-feature-tile refresh vindhy-refresh-btn ${isDoctorRefreshing ? "is-syncing" : ""} ${doctorRefreshDone ? "is-refresh-done" : ""}`}
-                disabled={isDoctorRefreshing}
-                onClick={async () => {
-                  await handleDoctorFullRefresh();
-                  setTimeout(() => setShowDoctorMore(false), 900);
-                }}
-              >
-                <span className="tile-emoji">
-                  <RefreshCircleIcon syncing={isDoctorRefreshing} done={doctorRefreshDone} size={22} />
-                </span>
-                <div>
-                  <strong style={{ display: "block" }}>
-                    {isDoctorRefreshing ? "Syncing..." : doctorRefreshDone ? "Synced!" : "Fast Refresh"}
-                  </strong>
-                  <small>Sync Sheet &amp; updates</small>
-                </div>
-              </button>
-            </div>
-
-            <div className="more-sheet-grid">
-              <button
-                type="button"
-                className="more-sheet-item"
-                onClick={() => {
-                  selectDoctorTab("reviews");
-                  fetchReviewQueue();
-                }}
-                style={{ padding: "12px 14px" }}
-              >
-                <span className="sheet-icon amber">⭐</span>
-                <div className="sheet-info">
-                  <strong style={{ fontSize: "14px" }}>
-                    Post-Consultation Reviews
-                    {pendingReviews && pendingReviews.length > 0 && (
-                      <span style={{ fontSize: "12px", fontWeight: "700", color: readyReviews.length > 0 ? "#10b981" : "#0284c7", marginLeft: "6px" }}>
-                        ({readyReviews.length > 0 ? `${readyReviews.length} Ready` : `${pendingReviews.length} Scheduled`})
-                      </span>
-                    )}
-                  </strong>
-                </div>
-                <span className="more-arrow">›</span>
-              </button>
-
-              <button className="more-sheet-item" onClick={() => selectDoctorTab("settings")} style={{ padding: "12px 14px" }}>
-                <span className="sheet-icon teal">⚙️</span>
-                <div className="sheet-info">
-                  <strong style={{ fontSize: "14px" }}>Cloud Settings &amp; 11:40 PM Drive Backup</strong>
-                </div>
-                <span className="more-arrow">›</span>
-              </button>
-
-              <button
-                type="button"
-                className="more-sheet-item exit-clinic-highlight-btn"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setShowDoctorMore(false);
-                  try {
-                    localStorage.setItem("active_portal", "closed");
-                    sessionStorage.removeItem("vindhy_doctor_active_tab");
-                    sessionStorage.removeItem("vindhy_doctor_selected_patient");
-                    if (window.location.hash === "#doctor") {
-                      history.replaceState(null, "", window.location.pathname);
-                    }
-                  } catch (err) {}
-                  if (onClose) onClose();
-                }}
-              >
-                <span className="exit-clinic-symbol">🌐</span>
-                <div className="sheet-info">
-                  <strong style={{ fontSize: "14.5px", color: "#9a3412", fontWeight: "800" }}>Exit to Clinic Website</strong>
-                  <small style={{ display: "block", fontSize: "11px", color: "#c2410c", fontWeight: "600" }}>Return to public Vindhy Physio homepage</small>
-                </div>
-                <span className="exit-clinic-arrow">↗</span>
-              </button>
-
-              {/* Vivid Red Lock Portal Button */}
-              <button
-                type="button"
-                className="more-sheet-logout-btn"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setShowDoctorMore(false);
-                  handleLogout();
-                }}
-                style={{
-                  marginTop: "6px",
-                  background: "#dc2626",
-                  color: "#ffffff",
-                  border: "1.5px solid #b91c1c",
-                  borderRadius: "14px",
-                  fontWeight: "800"
-                }}
-              >
-                <span className="logout-icon">🔒</span>
-                <span>Lock Doctor Portal (30d Session)</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Doctor Appointment Timing Selection Modal */}
-      {timingModalData && (
-        <div className="add-visit-modal-overlay" style={{ zIndex: 10000 }}>
-          <div
-            className="add-visit-card"
-            style={{
-              maxWidth: "520px",
-              width: "95%",
-              background: "#ffffff",
-              borderRadius: "18px",
-              border: "2px solid #0284c7",
-              boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.35)",
-              padding: "24px",
-              boxSizing: "border-box",
-              color: "#0f172a"
-            }}
-          >
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "16px", borderBottom: "1.5px solid #f1f5f9", paddingBottom: "12px" }}>
-              <div>
-                <span style={{ fontSize: "11px", fontWeight: "800", background: "#dcfce7", color: "#15803d", padding: "3px 9px", borderRadius: "6px", textTransform: "uppercase" }}>
-                  ⏱️ Schedule &amp; Confirm Timing
-                </span>
-                <h3 style={{ margin: "4px 0 2px 0", fontSize: "19px", fontWeight: "800", color: "#0f172a" }}>
-                  {timingModalData.patientName}
-                </h3>
-                <p style={{ margin: 0, fontSize: "12.5px", color: "#64748b" }}>
-                  Date: <strong style={{ color: "#0284c7" }}>{timingModalData.date}</strong> • Reason: {timingModalData.reason}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setTimingModalData(null)}
-                style={{ background: "#f1f5f9", border: "1px solid #cbd5e1", borderRadius: "8px", padding: "6px 12px", cursor: "pointer", fontSize: "15px" }}
-              >
-                ✕
-              </button>
-            </div>
-
-            <div style={{ marginBottom: "16px" }}>
-              <label style={{ display: "block", fontSize: "13px", fontWeight: "700", color: "#334155", marginBottom: "8px" }}>
-                Select Consultation / Therapy Time:
               </label>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "8px", marginBottom: "12px" }}>
-                {[
-                  "09:30 AM", "10:30 AM", "11:30 AM",
-                  "12:30 PM", "04:00 PM", "04:30 PM",
-                  "05:00 PM", "05:30 PM", "06:00 PM",
-                  "06:30 PM", "07:00 PM", "07:30 PM"
-                ].map((t) => (
+            </div>
+          )}
+
+          {/* Diagnosis Field */}
+          <div>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px", flexWrap: "wrap", gap: "6px" }}>
+              <label style={{ margin: 0, fontWeight: "800", color: "#0f172a", fontSize: "13px", display: "block" }}>
+                <span>🩺 Final Clinical Diagnosis &amp; Assessment <span style={{ color: "#e11d48" }}>*</span></span>
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!consultForm.diagnosis.trim()) return;
+                  const translated = translateSymptomsToEnglish(consultForm.diagnosis);
+                  setConsultForm({ ...consultForm, diagnosis: translated });
+                }}
+                disabled={!consultForm.diagnosis}
+                style={{
+                  background: "linear-gradient(135deg, #7c3aed, #6d28d9)",
+                  color: "#ffffff",
+                  border: "none",
+                  borderRadius: "6px",
+                  padding: "5px 12px",
+                  fontSize: "12px",
+                  fontWeight: "800",
+                  cursor: "pointer",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "4px",
+                  boxShadow: "0 2px 6px rgba(124, 58, 237, 0.25)"
+                }}
+              >
+                ✨ AI Convert to Medical English
+              </button>
+            </div>
+            <input
+              type="text"
+              required
+              value={consultForm.diagnosis}
+              onChange={(e) => setConsultForm({ ...consultForm, diagnosis: e.target.value })}
+              placeholder="e.g. Spine & Back Pain (Active Rehabilitation)"
+              style={{ height: "44px", width: "100%", padding: "8px 12px", borderRadius: "8px", border: "1.5px solid #cbd5e1", fontSize: "13.5px", color: "#0f172a", background: "#ffffff", fontWeight: "700", boxSizing: "border-box" }}
+            />
+          </div>
+
+          {/* Therapy & Treatment Notes */}
+          <div>
+            <label style={{ display: "block", marginBottom: "6px", fontWeight: "800", color: "#0f172a", fontSize: "13px" }}>
+              ⚡ Therapy & Treatment Administered Today <span style={{ color: "#e11d48" }}>*</span>
+            </label>
+            <textarea
+              rows="3"
+              required
+              value={consultForm.treatmentNotes}
+              onChange={(e) => setConsultForm({ ...consultForm, treatmentNotes: e.target.value })}
+              placeholder="e.g. Electrotherapy (IFT) + Targeted manual decompression + Isometric strengthening exercises."
+              style={{ display: "block", width: "100%", minHeight: "80px", padding: "10px 12px", borderRadius: "8px", border: "1.5px solid #cbd5e1", fontSize: "13px", color: "#0f172a", background: "#ffffff", lineHeight: "1.45", fontWeight: "600", boxSizing: "border-box" }}
+            />
+          </div>
+
+          {/* Fee Entry with Quick 1-Tap Chips */}
+          <div style={{
+            background: "#f0fdf4",
+            border: "1.5px solid #86efac",
+            borderRadius: "12px",
+            padding: "14px 16px"
+          }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px", flexWrap: "wrap", gap: "6px" }}>
+              <label style={{ margin: 0, color: "#065f46", fontWeight: "800", fontSize: "13.5px" }}>
+                💰 Consultation & Therapy Fee (₹) <span style={{ color: "#e11d48" }}>*</span>
+              </label>
+              <span style={{ fontSize: "12px", color: "#047857", fontWeight: "700" }}>
+                Tap amount to select in 1 tap
+              </span>
+            </div>
+            <PaymentModeSlider
+              value={consultForm.paymentMode || "Cash"}
+              onChange={(mode) => setConsultForm({ ...consultForm, paymentMode: mode })}
+            />
+            <div style={{ display: "flex", gap: "8px", marginBottom: "10px", flexWrap: "wrap" }}>
+              {[
+                { val: "200", label: "₹200 (Default)" },
+                { val: "300", label: "₹300" },
+                { val: "500", label: "₹500" },
+                { val: "700", label: "₹700" },
+                { val: "1000", label: "₹1000" },
+                { val: "0", label: "₹0 (Pkg / Free)" }
+              ].map((chip) => {
+                const isSelected = String(consultForm.fee) === chip.val;
+                return (
                   <button
-                    key={t}
+                    key={chip.val}
                     type="button"
-                    onClick={() => setTimingModalData(prev => ({ ...prev, time: t }))}
+                    onClick={() => setConsultForm({ ...consultForm, fee: chip.val })}
                     style={{
-                      padding: "8px 6px",
+                      padding: "8px 14px",
                       borderRadius: "8px",
-                      border: timingModalData.time === t ? "2px solid #0284c7" : "1.5px solid #cbd5e1",
-                      background: timingModalData.time === t ? "#e0f2fe" : "#ffffff",
-                      color: timingModalData.time === t ? "#0369a1" : "#1e293b",
-                      fontWeight: timingModalData.time === t ? "800" : "600",
-                      fontSize: "12.5px",
+                      fontSize: "13px",
+                      fontWeight: "800",
                       cursor: "pointer",
+                      border: isSelected ? "2px solid #047857" : "1.5px solid #94a3b8",
+                      background: isSelected ? "#059669" : "#ffffff",
+                      color: isSelected ? "#ffffff" : "#0f172a",
+                      boxShadow: isSelected ? "0 3px 8px rgba(5, 150, 105, 0.4)" : "0 1px 2px rgba(0,0,0,0.05)",
                       transition: "all 0.15s ease"
                     }}
                   >
-                    {t}
+                    {chip.label}
                   </button>
-                ))}
-              </div>
+                );
+              })}
+            </div>
+            <div style={{
+              display: "flex",
+              alignItems: "center",
+              maxWidth: "240px",
+              background: "#ffffff",
+              border: "2px solid #86efac",
+              borderRadius: "10px",
+              overflow: "hidden",
+              boxShadow: "0 2px 5px rgba(0,0,0,0.04)"
+            }}>
+              <span style={{
+                padding: "9px 14px",
+                background: "#ecfdf5",
+                color: "#065f46",
+                fontWeight: "900",
+                fontSize: "17px",
+                borderRight: "1.5px solid #86efac",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                userSelect: "none"
+              }}>
+                ₹
+              </span>
+              <input
+                type="number"
+                required
+                min="0"
+                step="50"
+                value={String(consultForm.fee !== undefined ? consultForm.fee : "200").replace(/[^0-9]/g, "")}
+                onChange={(e) => setConsultForm({ ...consultForm, fee: e.target.value })}
+                placeholder="200"
+                style={{
+                  flex: 1,
+                  border: "none",
+                  outline: "none",
+                  padding: "9px 12px",
+                  fontSize: "16px",
+                  fontWeight: "800",
+                  color: "#0f172a",
+                  background: "transparent",
+                  width: "100%",
+                  minWidth: 0
+                }}
+              />
+            </div>
+          </div>
 
-              <div style={{ marginTop: "10px" }}>
-                <label style={{ display: "block", fontSize: "11.5px", fontWeight: "700", color: "#64748b", marginBottom: "4px" }}>
-                  Or Custom Time Slot:
-                </label>
+          {/* Next Follow-Up Session Section */}
+          <div style={{ background: "#f8fafc", border: "1.5px solid #cbd5e1", borderRadius: "12px", padding: "14px 16px" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px", flexWrap: "wrap", gap: "6px" }}>
+              <label style={{ margin: 0, color: "#0f172a", fontWeight: "800", fontSize: "13px" }}>
+                🗓️ Next Follow-Up Session <span style={{ color: "#64748b", fontSize: "12px", fontWeight: "600" }}>(Optional)</span>
+              </label>
+              {(() => {
+                const tomStr = (() => {
+                  const d = new Date();
+                  d.setDate(d.getDate() + 1);
+                  return d.toISOString().slice(0, 10);
+                })();
+                const in2Str = (() => {
+                  const d = new Date();
+                  d.setDate(d.getDate() + 2);
+                  return d.toISOString().slice(0, 10);
+                })();
+                const isTom = consultForm.followUpDate === tomStr;
+                const isIn2 = consultForm.followUpDate === in2Str;
+
+                return (
+                  <div style={{ display: "inline-flex", gap: "6px", flexWrap: "wrap" }}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setConsultForm({ ...consultForm, followUpDate: tomStr, followUpTime: consultForm.followUpTime || "10:30 AM" });
+                      }}
+                      style={{
+                        padding: "5px 10px",
+                        fontSize: "12px",
+                        fontWeight: "800",
+                        borderRadius: "6px",
+                        border: isTom ? "1.5px solid #10b981" : "1.5px solid #94a3b8",
+                        background: isTom ? "#ecfdf5" : "#ffffff",
+                        color: isTom ? "#065f46" : "#0f172a",
+                        cursor: "pointer",
+                        transition: "all 0.15s ease"
+                      }}
+                    >
+                      ⚡ Tomorrow (Daily)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setConsultForm({ ...consultForm, followUpDate: in2Str, followUpTime: consultForm.followUpTime || "10:30 AM" });
+                      }}
+                      style={{
+                        padding: "5px 10px",
+                        fontSize: "12px",
+                        fontWeight: "800",
+                        borderRadius: "6px",
+                        border: isIn2 ? "1.5px solid #10b981" : "1.5px solid #94a3b8",
+                        background: isIn2 ? "#ecfdf5" : "#ffffff",
+                        color: isIn2 ? "#065f46" : "#0f172a",
+                        cursor: "pointer",
+                        transition: "all 0.15s ease"
+                      }}
+                    >
+                      In 2 Days
+                    </button>
+                    {consultForm.followUpDate && (
+                      <button
+                        type="button"
+                        onClick={() => setConsultForm({ ...consultForm, followUpDate: "", followUpTime: "" })}
+                        style={{
+                          padding: "5px 10px",
+                          fontSize: "12px",
+                          fontWeight: "800",
+                          borderRadius: "6px",
+                          border: "1.5px solid #fca5a5",
+                          background: "#fef2f2",
+                          color: "#dc2626",
+                          cursor: "pointer",
+                          transition: "all 0.15s ease"
+                        }}
+                      >
+                        ✕ Clear
+                      </button>
+                    )}
+                  </div>
+                );
+              })()}
+            </div>
+            <div className="form-row-2">
+              <label style={{ margin: 0, fontWeight: "700", color: "#334155", fontSize: "12.5px", display: "flex", flexDirection: "column", gap: "6px" }}>
+                <span>Follow-Up Date</span>
                 <input
-                  type="text"
-                  value={timingModalData.time || ""}
-                  onChange={(e) => setTimingModalData(prev => ({ ...prev, time: e.target.value }))}
-                  placeholder="e.g. 10:45 AM or 05:15 PM"
-                  style={{
-                    width: "100%",
-                    padding: "8px 12px",
-                    borderRadius: "8px",
-                    border: "1.5px solid #cbd5e1",
-                    fontSize: "13px",
-                    boxSizing: "border-box"
-                  }}
+                  type="date"
+                  value={consultForm.followUpDate}
+                  onChange={(e) => setConsultForm({ ...consultForm, followUpDate: e.target.value })}
+                  style={{ height: "40px", width: "100%", padding: "7px 10px", borderRadius: "6px", border: "1.5px solid #cbd5e1", fontSize: "13px", color: "#0f172a", background: "#ffffff", fontWeight: "600", boxSizing: "border-box" }}
                 />
-              </div>
-            </div>
-
-            <div style={{ background: "#f8fafc", border: "1.5px solid #cbd5e1", borderRadius: "12px", padding: "11px 14px", marginBottom: "16px", fontSize: "12.5px", color: "#334155" }}>
-              {timingModalData.approvedDone ? (
-                <div style={{ color: "#15803d", fontWeight: "800" }}>
-                  ✅ Appointment Approved for <strong>{timingModalData.date}</strong> at <strong>{timingModalData.time}</strong>! Now tap below to inform the patient on WhatsApp.
-                </div>
-              ) : (
-                <div>
-                  1️⃣ First click <strong>Confirm Approve</strong> below to save the approved slot. Then tap <strong>Inform on WhatsApp</strong> to notify the patient.
-                </div>
-              )}
-            </div>
-
-            {timingModalData.approvedDone ? (
-              <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
-                {timingModalData.phone && (
-                  <a
-                    href={getAppointmentWhatsAppUrl(timingModalData, "approved")}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="appt-modal-wa-btn"
-                    style={{
-                      flex: 2,
-                      minWidth: "200px",
-                      background: "linear-gradient(135deg, #16a34a, #15803d)",
-                      color: "#ffffff",
-                      border: "none",
-                      borderRadius: "11px",
-                      padding: "12px 16px",
-                      fontSize: "13.5px",
-                      fontWeight: "800",
-                      textDecoration: "none",
-                      display: "inline-flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      gap: "6px",
-                      boxShadow: "0 4px 12px rgba(22, 163, 74, 0.3)"
-                    }}
-                  >
-                    💬 Inform on WhatsApp ({timingModalData.time})
-                  </a>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setTimingModalData(null)}
-                  style={{
-                    flex: 1,
-                    background: "#EFF6FF",
-                    color: "#1D56E0",
-                    border: "1.5px solid #BFDBFE",
-                    borderRadius: "11px",
-                    padding: "12px 16px",
-                    fontSize: "13px",
-                    fontWeight: "800",
-                    cursor: "pointer"
-                  }}
+              </label>
+              <label style={{ margin: 0, fontWeight: "700", color: "#334155", fontSize: "12.5px", display: "flex", flexDirection: "column", gap: "6px" }}>
+                <span>Follow-Up Time</span>
+                <select
+                  value={consultForm.followUpTime || "10:30 AM"}
+                  onChange={(e) => setConsultForm({ ...consultForm, followUpTime: e.target.value })}
+                  disabled={!consultForm.followUpDate}
+                  style={{ height: "40px", width: "100%", padding: "7px 10px", borderRadius: "6px", border: "1.5px solid #cbd5e1", fontSize: "13px", color: "#0f172a", background: "#ffffff", fontWeight: "600", boxSizing: "border-box" }}
                 >
-                  Done
-                </button>
-              </div>
-            ) : (
-              <div style={{ display: "flex", gap: "10px" }}>
-                <button
-                  type="button"
-                  onClick={handleConfirmTimingApproval}
-                  className="appt-confirm-approve-btn"
+                  <option value="10:00 AM">10:00 AM</option>
+                  <option value="10:30 AM">10:30 AM</option>
+                  <option value="11:00 AM">11:00 AM</option>
+                  <option value="11:30 AM">11:30 AM</option>
+                  <option value="12:00 PM">12:00 PM</option>
+                  <option value="04:00 PM">04:00 PM</option>
+                  <option value="04:30 PM">04:30 PM</option>
+                  <option value="05:00 PM">05:00 PM</option>
+                  <option value="05:30 PM">05:30 PM</option>
+                  <option value="06:00 PM">06:00 PM</option>
+                  <option value="07:00 PM">07:00 PM</option>
+                </select>
+              </label>
+            </div>
+          </div>
+
+          {/* Submit Button */}
+          <div className="form-actions-bar" style={{ marginTop: "10px" }}>
+            <button
+              type="submit"
+              className="primary-btn"
+              disabled={consultLoading}
+              style={{
+                minHeight: "50px",
+                fontSize: "15px",
+                fontWeight: "800",
+                width: "100%",
+                background: "linear-gradient(135deg, #059669 0%, #047857 100%)",
+                color: "#ffffff",
+                border: "none",
+                borderRadius: "10px",
+                boxShadow: "0 6px 16px rgba(5, 150, 105, 0.4)",
+                cursor: "pointer",
+                letterSpacing: "0.2px"
+              }}
+            >
+              {consultLoading ? "⏳ Finalizing Consultation & Generating Slip..." : "🩺 Issue Slip & Finalize Receipt (WhatsApp PDF)"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  )
+}
+
+{/* 4-Item Doctor Mobile Bottom Nav (Matching Image 3) */ }
+<nav className="mobile-bottom-nav-4 doctor-bottom-nav">
+  <button
+    className={`nav-item-4 ${activeTab === "dashboard" && !showDoctorMore ? "active" : ""}`}
+    onClick={() => selectDoctorTab("dashboard")}
+  >
+    <span className="nav-icon-4">🏠</span>
+    <span className="nav-label-4">Home</span>
+  </button>
+
+  <button
+    className={`nav-item-4 ${activeTab === "patients" && !showDoctorMore ? "active" : ""}`}
+    onClick={() => { selectDoctorTab("patients"); fetchPatients(); }}
+  >
+    <span className="nav-icon-4">👥</span>
+    <span className="nav-label-4">Patients</span>
+    {(() => {
+      const livePatientsBadge = patients.length > 0
+        ? patients.filter(p => isEnrolledPatient(p)).length
+        : (stats.totalPatients || 0);
+      return livePatientsBadge > 0 ? <span className="bottom-nav-badge">{livePatientsBadge}</span> : null;
+    })()}
+  </button>
+
+  <button
+    className={`nav-item-4 ${activeTab === "today" && !showDoctorMore ? "active" : ""}`}
+    onClick={() => { selectDoctorTab("today"); fetchTodayVisits(); }}
+  >
+    <span className="nav-icon-4">📅</span>
+    <span className="nav-label-4">Today's Visits</span>
+    {todayVisits.length > 0 && <span className="bottom-nav-badge green">{todayVisits.length}</span>}
+  </button>
+
+  <button
+    className={`nav-item-4 ${showDoctorMore ? "active" : ""}`}
+    onClick={toggleDoctorMore}
+  >
+    <span className="nav-icon-4">☰</span>
+    <span className="nav-label-4">More</span>
+    {(enquiries.filter(e => e.status !== "Hidden" && e.status !== "Hidden / Spam" && !isEnquiryEnrolled(e)).length + todayExpectedList.length) > 0 && (
+      <span className="bottom-nav-badge orange">{enquiries.filter(e => e.status !== "Hidden" && e.status !== "Hidden / Spam" && !isEnquiryEnrolled(e)).length + todayExpectedList.length}</span>
+    )}
+  </button>
+</nav>
+
+{/* Doctor More Action Sheet (Redesigned Cool Control Center) */ }
+{
+  showDoctorMore && (
+    <div className="app-more-sheet-overlay" onClick={() => setShowDoctorMore(false)}>
+      <div className="app-more-sheet" onClick={(e) => e.stopPropagation()}>
+        <div className="more-sheet-handle"></div>
+        <div className="doctor-more-hero-header">
+          <div>
+            <h3>Doctor Control Center</h3>
+            <p>Dr. Satyam Vishwakarma • Vindhy Physio</p>
+          </div>
+          <button
+            className="close-sheet-btn"
+            onClick={() => setShowDoctorMore(false)}
+            style={{ background: "rgba(255, 255, 255, 0.16)", color: "#ffffff", border: "1px solid rgba(255, 255, 255, 0.3)", borderRadius: "10px" }}
+            aria-label="Close Doctor Control Center"
+          >
+            ✕
+          </button>
+        </div>
+
+        {/* 2 Featured Gradient Quick Tiles */}
+        <div className="doctor-more-featured-grid">
+          <a
+            href="https://shivamvishwakarma0000.github.io/vindhy-/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="doctor-more-feature-tile mgmt"
+            onClick={() => setShowDoctorMore(false)}
+          >
+            <span className="tile-emoji">🗂️</span>
+            <div>
+              <strong style={{ display: "block" }}>Management App</strong>
+              <small>Open external portal</small>
+            </div>
+          </a>
+
+          <button
+            type="button"
+            className={`doctor-more-feature-tile refresh vindhy-refresh-btn ${isDoctorRefreshing ? "is-syncing" : ""} ${doctorRefreshDone ? "is-refresh-done" : ""}`}
+            disabled={isDoctorRefreshing}
+            onClick={async () => {
+              await handleDoctorFullRefresh();
+              setTimeout(() => setShowDoctorMore(false), 900);
+            }}
+          >
+            <span className="tile-emoji">
+              <RefreshCircleIcon syncing={isDoctorRefreshing} done={doctorRefreshDone} size={22} />
+            </span>
+            <div>
+              <strong style={{ display: "block" }}>
+                {isDoctorRefreshing ? "Syncing..." : doctorRefreshDone ? "Synced!" : "Fast Refresh"}
+              </strong>
+              <small>Sync Sheet &amp; updates</small>
+            </div>
+          </button>
+        </div>
+
+        <div className="more-sheet-grid">
+          <button
+            type="button"
+            className="more-sheet-item"
+            onClick={() => {
+              selectDoctorTab("reviews");
+              fetchReviewQueue();
+            }}
+            style={{ padding: "12px 14px" }}
+          >
+            <span className="sheet-icon amber">⭐</span>
+            <div className="sheet-info">
+              <strong style={{ fontSize: "14px" }}>
+                Post-Consultation Reviews
+                {pendingReviews && pendingReviews.length > 0 && (
+                  <span style={{ fontSize: "12px", fontWeight: "700", color: readyReviews.length > 0 ? "#10b981" : "#0284c7", marginLeft: "6px" }}>
+                    ({readyReviews.length > 0 ? `${readyReviews.length} Ready` : `${pendingReviews.length} Scheduled`})
+                  </span>
+                )}
+              </strong>
+            </div>
+            <span className="more-arrow">›</span>
+          </button>
+
+          <button className="more-sheet-item" onClick={() => selectDoctorTab("settings")} style={{ padding: "12px 14px" }}>
+            <span className="sheet-icon teal">⚙️</span>
+            <div className="sheet-info">
+              <strong style={{ fontSize: "14px" }}>Cloud Settings &amp; 11:40 PM Drive Backup</strong>
+            </div>
+            <span className="more-arrow">›</span>
+          </button>
+
+          <button
+            type="button"
+            className="more-sheet-item exit-clinic-clean-btn"
+            onClick={(e) => {
+              e.stopPropagation();
+              setShowDoctorMore(false);
+              try {
+                localStorage.setItem("active_portal", "closed");
+                sessionStorage.removeItem("vindhy_doctor_active_tab");
+                sessionStorage.removeItem("vindhy_doctor_selected_patient");
+                if (window.location.hash === "#doctor") {
+                  history.replaceState(null, "", window.location.pathname);
+                }
+              } catch (err) { }
+              if (onClose) onClose();
+            }}
+            style={{ padding: "12px 14px" }}
+          >
+            <span className="sheet-icon" style={{ background: "#eff6ff", color: "#1d4ed8" }}>🌐</span>
+            <div className="sheet-info">
+              <strong style={{ fontSize: "14px", color: "#0f172a" }}>Exit to Clinic Website</strong>
+              <small style={{ display: "block", fontSize: "11px", color: "#64748b", fontWeight: "600" }}>Return to public Vindhy Physio homepage</small>
+            </div>
+            <span className="more-arrow">›</span>
+          </button>
+
+          {/* Subtle Professional Lock Portal Button */}
+          <button
+            type="button"
+            className="more-sheet-logout-btn doctor-control-lock-btn"
+            onClick={(e) => {
+              e.stopPropagation();
+              setShowDoctorMore(false);
+              handleLogout();
+            }}
+          >
+            <span className="logout-icon">🔒</span>
+            <span>Lock Doctor Portal (30d Session)</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+{/* Doctor Appointment Timing Selection Modal */ }
+{
+  timingModalData && (
+    <div className="add-visit-modal-overlay" style={{ zIndex: 10000 }}>
+      <div
+        className="add-visit-card"
+        style={{
+          maxWidth: "520px",
+          width: "95%",
+          background: "#ffffff",
+          borderRadius: "18px",
+          border: "2px solid #0284c7",
+          boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.35)",
+          padding: "24px",
+          boxSizing: "border-box",
+          color: "#0f172a"
+        }}
+      >
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "16px", borderBottom: "1.5px solid #f1f5f9", paddingBottom: "12px" }}>
+          <div>
+            <span style={{ fontSize: "11px", fontWeight: "800", background: "#dcfce7", color: "#15803d", padding: "3px 9px", borderRadius: "6px", textTransform: "uppercase" }}>
+              ⏱️ Schedule &amp; Confirm Timing
+            </span>
+            <h3 style={{ margin: "4px 0 2px 0", fontSize: "19px", fontWeight: "800", color: "#0f172a" }}>
+              {timingModalData.patientName}
+            </h3>
+            <p style={{ margin: 0, fontSize: "12.5px", color: "#64748b" }}>
+              Date: <strong style={{ color: "#0284c7" }}>{timingModalData.date}</strong> • Reason: {timingModalData.reason}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setTimingModalData(null)}
+            style={{ background: "#f1f5f9", border: "1px solid #cbd5e1", borderRadius: "8px", padding: "6px 12px", cursor: "pointer", fontSize: "15px" }}
+          >
+            ✕
+          </button>
+        </div>
+
+        <div style={{ marginBottom: "16px" }}>
+          <label style={{ display: "block", fontSize: "13px", fontWeight: "700", color: "#334155", marginBottom: "8px" }}>
+            Select Consultation / Therapy Time:
+          </label>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "8px", marginBottom: "12px" }}>
+            {[
+              "09:30 AM", "10:30 AM", "11:30 AM",
+              "12:30 PM", "04:00 PM", "04:30 PM",
+              "05:00 PM", "05:30 PM", "06:00 PM",
+              "06:30 PM", "07:00 PM", "07:30 PM"
+            ].map((t) => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => setTimingModalData(prev => ({ ...prev, time: t }))}
+                style={{
+                  padding: "8px 6px",
+                  borderRadius: "8px",
+                  border: timingModalData.time === t ? "2px solid #0284c7" : "1.5px solid #cbd5e1",
+                  background: timingModalData.time === t ? "#e0f2fe" : "#ffffff",
+                  color: timingModalData.time === t ? "#0369a1" : "#1e293b",
+                  fontWeight: timingModalData.time === t ? "800" : "600",
+                  fontSize: "12.5px",
+                  cursor: "pointer",
+                  transition: "all 0.15s ease"
+                }}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+
+          <div style={{ marginTop: "10px" }}>
+            <label style={{ display: "block", fontSize: "11.5px", fontWeight: "700", color: "#64748b", marginBottom: "4px" }}>
+              Or Custom Time Slot:
+            </label>
+            <input
+              type="text"
+              value={timingModalData.time || ""}
+              onChange={(e) => setTimingModalData(prev => ({ ...prev, time: e.target.value }))}
+              placeholder="e.g. 10:45 AM or 05:15 PM"
+              style={{
+                width: "100%",
+                padding: "8px 12px",
+                borderRadius: "8px",
+                border: "1.5px solid #cbd5e1",
+                fontSize: "13px",
+                boxSizing: "border-box"
+              }}
+            />
+          </div>
+        </div>
+
+        <div style={{ background: "#f8fafc", border: "1.5px solid #cbd5e1", borderRadius: "12px", padding: "11px 14px", marginBottom: "16px", fontSize: "12.5px", color: "#334155" }}>
+          {timingModalData.approvedDone ? (
+            <div style={{ color: "#15803d", fontWeight: "800" }}>
+              ✅ Appointment Approved for <strong>{timingModalData.date}</strong> at <strong>{timingModalData.time}</strong>! Now tap below to inform the patient on WhatsApp.
+            </div>
+          ) : (
+            <div>
+              1️⃣ First click <strong>Confirm Approve</strong> below to save the approved slot. Then tap <strong>Inform on WhatsApp</strong> to notify the patient.
+            </div>
+          )}
+        </div>
+
+        {timingModalData.approvedDone ? (
+          <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+            {timingModalData.phone && (
+              <a
+                href={getAppointmentWhatsAppUrl(timingModalData, "approved")}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="appt-modal-wa-btn"
+                style={{
+                  flex: 2,
+                  minWidth: "200px",
+                  background: "linear-gradient(135deg, #16a34a, #15803d)",
+                  color: "#ffffff",
+                  border: "none",
+                  borderRadius: "11px",
+                  padding: "12px 16px",
+                  fontSize: "13.5px",
+                  fontWeight: "800",
+                  textDecoration: "none",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: "6px",
+                  boxShadow: "0 4px 12px rgba(22, 163, 74, 0.3)"
+                }}
+              >
+                💬 Inform on WhatsApp ({timingModalData.time})
+              </a>
+            )}
+            <button
+              type="button"
+              onClick={() => setTimingModalData(null)}
+              style={{
+                flex: 1,
+                background: "#EFF6FF",
+                color: "#1D56E0",
+                border: "1.5px solid #BFDBFE",
+                borderRadius: "11px",
+                padding: "12px 16px",
+                fontSize: "13px",
+                fontWeight: "800",
+                cursor: "pointer"
+              }}
+            >
+              Done
+            </button>
+          </div>
+        ) : (
+          <div style={{ display: "flex", gap: "10px" }}>
+            <button
+              type="button"
+              onClick={handleConfirmTimingApproval}
+              className="appt-confirm-approve-btn"
+              style={{
+                flex: 2,
+                background: "linear-gradient(135deg, #16a34a, #15803d)",
+                color: "#ffffff",
+                border: "none",
+                borderRadius: "11px",
+                padding: "11px 16px",
+                fontSize: "13.5px",
+                fontWeight: "800",
+                cursor: "pointer",
+                boxShadow: "0 4px 12px rgba(22, 163, 74, 0.3)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: "6px"
+              }}
+            >
+              <span>✅ Confirm Approve ({timingModalData.time})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setTimingModalData(null)}
+              style={{
+                flex: 1,
+                background: "#f1f5f9",
+                color: "#475569",
+                border: "1px solid #cbd5e1",
+                borderRadius: "11px",
+                padding: "11px 16px",
+                fontSize: "13px",
+                fontWeight: "700",
+                cursor: "pointer"
+              }}
+            >
+              Cancel
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+{/* Doctor Appointment Rejection Reason Modal (Step 1: Save Reject + Reason -> Step 2: Inform on WhatsApp) */ }
+{
+  rejectModalData && (
+    <div className="add-visit-modal-overlay" style={{ zIndex: 10000 }} onClick={() => setRejectModalData(null)}>
+      <div
+        className="add-visit-card appt-reject-modal-card"
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          maxWidth: "520px",
+          width: "95%",
+          background: "#ffffff",
+          borderRadius: "20px",
+          border: "2px solid #ef4444",
+          boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.35)",
+          padding: "22px",
+          boxSizing: "border-box",
+          color: "#0f172a"
+        }}
+      >
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "14px", borderBottom: "1.5px solid #fee2e2", paddingBottom: "12px" }}>
+          <div>
+            <span style={{ fontSize: "11px", fontWeight: "800", background: "#fee2e2", color: "#b91c1c", padding: "3px 9px", borderRadius: "999px", textTransform: "uppercase" }}>
+              ❌ Reject Appointment
+            </span>
+            <h3 style={{ margin: "6px 0 2px 0", fontSize: "18px", fontWeight: "900", color: "#0f172a" }}>
+              {rejectModalData.patientName}
+            </h3>
+            <p style={{ margin: 0, fontSize: "12.5px", color: "#64748b" }}>
+              Requested Date: <strong style={{ color: "#b91c1c" }}>{rejectModalData.date}</strong> {rejectModalData.time ? `• ${rejectModalData.time}` : ""}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setRejectModalData(null)}
+            style={{ background: "#f1f5f9", border: "1px solid #cbd5e1", borderRadius: "8px", padding: "6px 12px", cursor: "pointer", fontSize: "15px", fontWeight: "800" }}
+          >
+            ✕
+          </button>
+        </div>
+
+        {rejectModalData.rejectedDone ? (
+          <div>
+            <div style={{ background: "#fef2f2", border: "1.5px solid #fca5a5", borderRadius: "12px", padding: "12px 14px", marginBottom: "16px", fontSize: "13px", color: "#991b1b", fontWeight: "700" }}>
+              ❌ Appointment marked <strong>Rejected</strong> in clinic records &amp; Google Sheet.<br />
+              <span style={{ display: "inline-block", marginTop: "4px" }}>📝 Reason: {rejectModalData.reason}</span>
+            </div>
+            <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+              {rejectModalData.phone && (
+                <a
+                  href={getAppointmentWhatsAppUrl(rejectModalData, "rejected")}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="appt-reject-wa-btn"
                   style={{
                     flex: 2,
+                    minWidth: "200px",
                     background: "linear-gradient(135deg, #16a34a, #15803d)",
                     color: "#ffffff",
-                    border: "none",
                     borderRadius: "11px",
-                    padding: "11px 16px",
+                    padding: "12px 16px",
                     fontSize: "13.5px",
                     fontWeight: "800",
-                    cursor: "pointer",
-                    boxShadow: "0 4px 12px rgba(22, 163, 74, 0.3)",
-                    display: "flex",
+                    textDecoration: "none",
+                    display: "inline-flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    gap: "6px"
+                    gap: "6px",
+                    boxShadow: "0 4px 12px rgba(22, 163, 74, 0.3)"
                   }}
                 >
-                  <span>✅ Confirm Approve ({timingModalData.time})</span>
-                </button>
+                  💬 Inform on WhatsApp Why Rejected
+                </a>
+              )}
+              <button
+                type="button"
+                onClick={() => setRejectModalData(null)}
+                style={{
+                  flex: 1,
+                  background: "#f1f5f9",
+                  color: "#334155",
+                  border: "1px solid #cbd5e1",
+                  borderRadius: "11px",
+                  padding: "12px 16px",
+                  fontSize: "13px",
+                  fontWeight: "800",
+                  cursor: "pointer"
+                }}
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div>
+            <label style={{ display: "block", fontSize: "13px", fontWeight: "800", color: "#1e293b", marginBottom: "8px" }}>
+              Select or Write Why Rejected:
+            </label>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "6px", marginBottom: "10px" }}>
+              {[
+                "Doctor Not Available on Selected Date",
+                "Clinic Closed / Holiday",
+                "Selected Time Slot Already Full — Choose Another Slot",
+                "Doctor Busy in Emergency Procedure"
+              ].map((rOpt) => (
                 <button
+                  key={rOpt}
                   type="button"
-                  onClick={() => setTimingModalData(null)}
+                  onClick={() => setRejectModalData(prev => ({ ...prev, reason: rOpt }))}
                   style={{
-                    flex: 1,
-                    background: "#f1f5f9",
-                    color: "#475569",
-                    border: "1px solid #cbd5e1",
-                    borderRadius: "11px",
-                    padding: "11px 16px",
-                    fontSize: "13px",
+                    padding: "6px 10px",
+                    borderRadius: "8px",
+                    border: rejectModalData.reason === rOpt ? "2px solid #dc2626" : "1px solid #cbd5e1",
+                    background: rejectModalData.reason === rOpt ? "#fef2f2" : "#f8fafc",
+                    color: rejectModalData.reason === rOpt ? "#b91c1c" : "#334155",
+                    fontSize: "11.5px",
                     fontWeight: "700",
                     cursor: "pointer"
                   }}
                 >
-                  Cancel
+                  {rOpt}
                 </button>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* Doctor Appointment Rejection Reason Modal (Step 1: Save Reject + Reason -> Step 2: Inform on WhatsApp) */}
-      {rejectModalData && (
-        <div className="add-visit-modal-overlay" style={{ zIndex: 10000 }} onClick={() => setRejectModalData(null)}>
-          <div
-            className="add-visit-card appt-reject-modal-card"
-            onClick={(e) => e.stopPropagation()}
-            style={{
-              maxWidth: "520px",
-              width: "95%",
-              background: "#ffffff",
-              borderRadius: "20px",
-              border: "2px solid #ef4444",
-              boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.35)",
-              padding: "22px",
-              boxSizing: "border-box",
-              color: "#0f172a"
-            }}
-          >
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "14px", borderBottom: "1.5px solid #fee2e2", paddingBottom: "12px" }}>
-              <div>
-                <span style={{ fontSize: "11px", fontWeight: "800", background: "#fee2e2", color: "#b91c1c", padding: "3px 9px", borderRadius: "999px", textTransform: "uppercase" }}>
-                  ❌ Reject Appointment
-                </span>
-                <h3 style={{ margin: "6px 0 2px 0", fontSize: "18px", fontWeight: "900", color: "#0f172a" }}>
-                  {rejectModalData.patientName}
-                </h3>
-                <p style={{ margin: 0, fontSize: "12.5px", color: "#64748b" }}>
-                  Requested Date: <strong style={{ color: "#b91c1c" }}>{rejectModalData.date}</strong> {rejectModalData.time ? `• ${rejectModalData.time}` : ""}
-                </p>
-              </div>
+              ))}
+            </div>
+            <textarea
+              rows={2}
+              value={rejectModalData.reason}
+              onChange={(e) => setRejectModalData(prev => ({ ...prev, reason: e.target.value }))}
+              placeholder="Write exact reason for rejecting..."
+              style={{
+                width: "100%",
+                boxSizing: "border-box",
+                padding: "10px 12px",
+                borderRadius: "10px",
+                border: "1.5px solid #cbd5e1",
+                fontSize: "13.5px",
+                fontWeight: "600",
+                marginBottom: "14px"
+              }}
+            />
+            <div style={{ display: "flex", gap: "10px" }}>
+              <button
+                type="button"
+                onClick={handleConfirmRejectAppointment}
+                className="appt-confirm-reject-btn"
+                style={{
+                  flex: 2,
+                  background: "linear-gradient(135deg, #dc2626, #b91c1c)",
+                  color: "#ffffff",
+                  border: "none",
+                  borderRadius: "11px",
+                  padding: "11px 16px",
+                  fontSize: "13.5px",
+                  fontWeight: "800",
+                  cursor: "pointer",
+                  boxShadow: "0 4px 12px rgba(220, 38, 38, 0.28)"
+                }}
+              >
+                ❌ Confirm Reject
+              </button>
               <button
                 type="button"
                 onClick={() => setRejectModalData(null)}
-                style={{ background: "#f1f5f9", border: "1px solid #cbd5e1", borderRadius: "8px", padding: "6px 12px", cursor: "pointer", fontSize: "15px", fontWeight: "800" }}
-              >
-                ✕
-              </button>
-            </div>
-
-            {rejectModalData.rejectedDone ? (
-              <div>
-                <div style={{ background: "#fef2f2", border: "1.5px solid #fca5a5", borderRadius: "12px", padding: "12px 14px", marginBottom: "16px", fontSize: "13px", color: "#991b1b", fontWeight: "700" }}>
-                  ❌ Appointment marked <strong>Rejected</strong> in clinic records &amp; Google Sheet.<br />
-                  <span style={{ display: "inline-block", marginTop: "4px" }}>📝 Reason: {rejectModalData.reason}</span>
-                </div>
-                <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
-                  {rejectModalData.phone && (
-                    <a
-                      href={getAppointmentWhatsAppUrl(rejectModalData, "rejected")}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="appt-reject-wa-btn"
-                      style={{
-                        flex: 2,
-                        minWidth: "200px",
-                        background: "linear-gradient(135deg, #16a34a, #15803d)",
-                        color: "#ffffff",
-                        borderRadius: "11px",
-                        padding: "12px 16px",
-                        fontSize: "13.5px",
-                        fontWeight: "800",
-                        textDecoration: "none",
-                        display: "inline-flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        gap: "6px",
-                        boxShadow: "0 4px 12px rgba(22, 163, 74, 0.3)"
-                      }}
-                    >
-                      💬 Inform on WhatsApp Why Rejected
-                    </a>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setRejectModalData(null)}
-                    style={{
-                      flex: 1,
-                      background: "#f1f5f9",
-                      color: "#334155",
-                      border: "1px solid #cbd5e1",
-                      borderRadius: "11px",
-                      padding: "12px 16px",
-                      fontSize: "13px",
-                      fontWeight: "800",
-                      cursor: "pointer"
-                    }}
-                  >
-                    Done
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <div>
-                <label style={{ display: "block", fontSize: "13px", fontWeight: "800", color: "#1e293b", marginBottom: "8px" }}>
-                  Select or Write Why Rejected:
-                </label>
-                <div style={{ display: "flex", flexWrap: "wrap", gap: "6px", marginBottom: "10px" }}>
-                  {[
-                    "Doctor Not Available on Selected Date",
-                    "Clinic Closed / Holiday",
-                    "Selected Time Slot Already Full — Choose Another Slot",
-                    "Doctor Busy in Emergency Procedure"
-                  ].map((rOpt) => (
-                    <button
-                      key={rOpt}
-                      type="button"
-                      onClick={() => setRejectModalData(prev => ({ ...prev, reason: rOpt }))}
-                      style={{
-                        padding: "6px 10px",
-                        borderRadius: "8px",
-                        border: rejectModalData.reason === rOpt ? "2px solid #dc2626" : "1px solid #cbd5e1",
-                        background: rejectModalData.reason === rOpt ? "#fef2f2" : "#f8fafc",
-                        color: rejectModalData.reason === rOpt ? "#b91c1c" : "#334155",
-                        fontSize: "11.5px",
-                        fontWeight: "700",
-                        cursor: "pointer"
-                      }}
-                    >
-                      {rOpt}
-                    </button>
-                  ))}
-                </div>
-                <textarea
-                  rows={2}
-                  value={rejectModalData.reason}
-                  onChange={(e) => setRejectModalData(prev => ({ ...prev, reason: e.target.value }))}
-                  placeholder="Write exact reason for rejecting..."
-                  style={{
-                    width: "100%",
-                    boxSizing: "border-box",
-                    padding: "10px 12px",
-                    borderRadius: "10px",
-                    border: "1.5px solid #cbd5e1",
-                    fontSize: "13.5px",
-                    fontWeight: "600",
-                    marginBottom: "14px"
-                  }}
-                />
-                <div style={{ display: "flex", gap: "10px" }}>
-                  <button
-                    type="button"
-                    onClick={handleConfirmRejectAppointment}
-                    className="appt-confirm-reject-btn"
-                    style={{
-                      flex: 2,
-                      background: "linear-gradient(135deg, #dc2626, #b91c1c)",
-                      color: "#ffffff",
-                      border: "none",
-                      borderRadius: "11px",
-                      padding: "11px 16px",
-                      fontSize: "13.5px",
-                      fontWeight: "800",
-                      cursor: "pointer",
-                      boxShadow: "0 4px 12px rgba(220, 38, 38, 0.28)"
-                    }}
-                  >
-                    ❌ Confirm Reject
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setRejectModalData(null)}
-                    style={{
-                      flex: 1,
-                      background: "#f1f5f9",
-                      color: "#475569",
-                      border: "1px solid #cbd5e1",
-                      borderRadius: "11px",
-                      padding: "11px 16px",
-                      fontSize: "13px",
-                      fontWeight: "700",
-                      cursor: "pointer"
-                    }}
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* In-App Confirmation Dialog (Works reliably on iPhone/Android PWA without window.confirm blocking) */}
-      {confirmActionModal && (
-        <div
-          className="inner-modal-overlay"
-          style={{ zIndex: 9999999 }}
-          onClick={() => !confirmActionLoading && setConfirmActionModal(null)}
-        >
-          <div
-            className="inner-modal-card"
-            style={{
-              maxWidth: "440px",
-              width: "calc(100% - 24px)",
-              background: "#ffffff",
-              color: "#0f172a",
-              borderRadius: "18px",
-              border: "1.5px solid #cbd5e1",
-              boxShadow: "0 24px 60px rgba(0, 0, 0, 0.45)",
-              padding: "20px",
-              boxSizing: "border-box"
-            }}
-            onClick={(e) => e.stopPropagation()}
-            role="dialog"
-            aria-modal="true"
-          >
-            <h3 style={{ margin: "0 0 8px 0", fontSize: "18px", fontWeight: "800", color: "#0f172a" }}>
-              {confirmActionModal.title}
-            </h3>
-            <p style={{ margin: "0 0 18px 0", fontSize: "13.5px", lineHeight: 1.5, color: "#334155", whiteSpace: "pre-line" }}>
-              {confirmActionModal.message}
-            </p>
-            <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
-              <button
-                type="button"
-                disabled={confirmActionLoading}
-                onClick={async () => {
-                  const fn = confirmActionModal.onConfirm;
-                  setConfirmActionLoading(true);
-                  try {
-                    await fn();
-                  } finally {
-                    setConfirmActionLoading(false);
-                    setConfirmActionModal(null);
-                  }
-                }}
                 style={{
-                  flex: "2 1 180px",
-                  minHeight: "44px",
-                  border: "none",
-                  borderRadius: "10px",
-                  background: confirmActionModal.confirmColor || "#0284c7",
-                  color: "#ffffff",
-                  fontSize: "13.5px",
-                  fontWeight: "800",
-                  cursor: confirmActionLoading ? "wait" : "pointer",
-                  padding: "10px 14px"
-                }}
-              >
-                {confirmActionLoading ? "⏳ Processing..." : confirmActionModal.confirmLabel}
-              </button>
-              <button
-                type="button"
-                disabled={confirmActionLoading}
-                onClick={() => setConfirmActionModal(null)}
-                style={{
-                  flex: "1 1 100px",
-                  minHeight: "44px",
-                  border: "1.5px solid #cbd5e1",
-                  borderRadius: "10px",
+                  flex: 1,
                   background: "#f1f5f9",
-                  color: "#334155",
+                  color: "#475569",
+                  border: "1px solid #cbd5e1",
+                  borderRadius: "11px",
+                  padding: "11px 16px",
                   fontSize: "13px",
                   fontWeight: "700",
-                  cursor: "pointer",
-                  padding: "10px 14px"
+                  cursor: "pointer"
                 }}
               >
                 Cancel
               </button>
             </div>
           </div>
-        </div>
-      )}
+        )}
       </div>
+    </div>
+  )
+}
+
+{/* In-App Confirmation Dialog (Works reliably on iPhone/Android PWA without window.confirm blocking) */ }
+{
+  confirmActionModal && (
+    <div
+      className="inner-modal-overlay"
+      style={{ zIndex: 9999999 }}
+      onClick={() => !confirmActionLoading && setConfirmActionModal(null)}
+    >
+      <div
+        className="inner-modal-card"
+        style={{
+          maxWidth: "440px",
+          width: "calc(100% - 24px)",
+          background: "#ffffff",
+          color: "#0f172a",
+          borderRadius: "18px",
+          border: "1.5px solid #cbd5e1",
+          boxShadow: "0 24px 60px rgba(0, 0, 0, 0.45)",
+          padding: "20px",
+          boxSizing: "border-box"
+        }}
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+      >
+        <h3 style={{ margin: "0 0 8px 0", fontSize: "18px", fontWeight: "800", color: "#0f172a" }}>
+          {confirmActionModal.title}
+        </h3>
+        <p style={{ margin: "0 0 18px 0", fontSize: "13.5px", lineHeight: 1.5, color: "#334155", whiteSpace: "pre-line" }}>
+          {confirmActionModal.message}
+        </p>
+        <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+          <button
+            type="button"
+            disabled={confirmActionLoading}
+            onClick={async () => {
+              const fn = confirmActionModal.onConfirm;
+              setConfirmActionLoading(true);
+              try {
+                await fn();
+              } finally {
+                setConfirmActionLoading(false);
+                setConfirmActionModal(null);
+              }
+            }}
+            style={{
+              flex: "2 1 180px",
+              minHeight: "44px",
+              border: "none",
+              borderRadius: "10px",
+              background: confirmActionModal.confirmColor || "#0284c7",
+              color: "#ffffff",
+              fontSize: "13.5px",
+              fontWeight: "800",
+              cursor: confirmActionLoading ? "wait" : "pointer",
+              padding: "10px 14px"
+            }}
+          >
+            {confirmActionLoading ? "⏳ Processing..." : confirmActionModal.confirmLabel}
+          </button>
+          <button
+            type="button"
+            disabled={confirmActionLoading}
+            onClick={() => setConfirmActionModal(null)}
+            style={{
+              flex: "1 1 100px",
+              minHeight: "44px",
+              border: "1.5px solid #cbd5e1",
+              borderRadius: "10px",
+              background: "#f1f5f9",
+              color: "#334155",
+              fontSize: "13px",
+              fontWeight: "700",
+              cursor: "pointer",
+              padding: "10px 14px"
+            }}
+          >
+            Cancel
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+      </div >
   );
 }

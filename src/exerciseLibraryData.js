@@ -317,28 +317,28 @@ export const EXERCISE_CATEGORIES = [
     similarGroupId: "08-knee-acl",
     cards: [
       {
-        title: "Single-Leg Balance Hold", focus: "Stability", level: "Intermediate", dosage: "3 rounds × 20–30 sec",
-        shortTip: "Stand near wall and balance steadily on one lightly softened knee.",
-        shortBenefit: "Rebuilds ankle & knee control", shortCaution: "Keep wall support handy",
-        thumbSrc: "/exercises/10-sports-trauma/thumb-01-single-leg-balance.webp", src: "/exercises/10-sports-trauma/01-single-leg-balance.webp", alt: "01 Single-Leg Balance Hold physiotherapy exercise chart"
+        title: "Side Lying Leg Raise", focus: "Strength", level: "Beginner", dosage: "2–3 sets × 10–15 reps",
+        shortTip: "Lift your top leg slowly.",
+        shortBenefit: "Strengthens hip and thigh", shortCaution: "Avoid jerky moves",
+        thumbSrc: "/exercises/10-sports-trauma/thumb-01-side-lying-leg-raise.webp", src: "/exercises/10-sports-trauma/01-side-lying-leg-raise.webp", alt: "01 Side Lying Leg Raise physiotherapy exercise chart"
       },
       {
-        title: "Isometric Wall Sit", focus: "Strength", level: "Intermediate", dosage: "2–3 sets × 20–30 sec",
-        shortTip: "Slide back down wall slightly with knees aligned above ankles.",
-        shortBenefit: "Builds safe quad endurance", shortCaution: "Stop if kneecap aches",
-        thumbSrc: "/exercises/10-sports-trauma/thumb-02-isometric-wall-sit.webp", src: "/exercises/10-sports-trauma/02-isometric-wall-sit.webp", alt: "02 Isometric Wall Sit physiotherapy exercise chart"
+        title: "Mini Squat", focus: "Strength", level: "Intermediate", dosage: "2–3 sets × 10–15 reps",
+        shortTip: "Bend knees slightly (half squat).",
+        shortBenefit: "Builds leg strength and stability", shortCaution: "Keep knees behind toes",
+        thumbSrc: "/exercises/10-sports-trauma/thumb-02-mini-squat.webp", src: "/exercises/10-sports-trauma/02-mini-squat.webp", alt: "02 Mini Squat physiotherapy exercise chart"
       },
       {
-        title: "Lateral Band Step", focus: "Strength", level: "Intermediate", dosage: "2–3 sets × 10 steps/side",
-        shortTip: "Place band above knees and take controlled sideways steps.",
-        shortBenefit: "Prevents lateral knee collapse", shortCaution: "Keep toes pointing forward",
-        thumbSrc: "/exercises/10-sports-trauma/thumb-03-lateral-band-step.webp", src: "/exercises/10-sports-trauma/03-lateral-band-step.webp", alt: "03 Lateral Band Step physiotherapy exercise chart"
+        title: "Calf Stretch", focus: "Flexibility", level: "Beginner", dosage: "2–3 sets × 10–15 reps",
+        shortTip: "Lean forward and press back heel.",
+        shortBenefit: "Relieves calf muscle tightness", shortCaution: "Keep back straight",
+        thumbSrc: "/exercises/10-sports-trauma/thumb-03-calf-stretch.webp", src: "/exercises/10-sports-trauma/03-calf-stretch.webp", alt: "03 Calf Stretch physiotherapy exercise chart"
       },
       {
-        title: "Supine Hamstring Stretch", focus: "Flexibility", level: "Beginner", dosage: "2 sets × 3 holds/side",
-        shortTip: "Loop towel under foot and gently lift straight leg cleanly.",
-        shortBenefit: "Releases tight back thigh", shortCaution: "Keep opposite knee relaxed",
-        thumbSrc: "/exercises/10-sports-trauma/thumb-04-hamstring-stretch.webp", src: "/exercises/10-sports-trauma/04-hamstring-stretch.webp", alt: "04 Supine Hamstring Stretch physiotherapy exercise chart"
+        title: "Balance on One Leg", focus: "Stability", level: "Intermediate", dosage: "2–3 sets × 10–30 sec",
+        shortTip: "Stand on one leg for balance.",
+        shortBenefit: "Improves balance and stability", shortCaution: "Use support if needed",
+        thumbSrc: "/exercises/10-sports-trauma/thumb-04-balance-on-one-leg.webp", src: "/exercises/10-sports-trauma/04-balance-on-one-leg.webp", alt: "04 Balance on One Leg physiotherapy exercise chart"
       }
     ]
   },

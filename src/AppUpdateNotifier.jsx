@@ -10,7 +10,8 @@ function isRunningInInstalledApp() {
   try {
     return Boolean(
       window.matchMedia("(display-mode: standalone)").matches ||
-      window.matchMedia("(display-mode: fullscreen)").matches ||
+      window.matchMedia("(display-mode: window-controls-overlay)").matches ||
+      window.matchMedia("(display-mode: minimal-ui)").matches ||
       window.navigator.standalone === true ||
       (typeof document !== "undefined" && String(document.referrer || "").startsWith("android-app://"))
     );
@@ -93,11 +94,15 @@ export default function AppUpdateNotifier() {
       }
     } catch (e) {}
 
-    // 1. Initial version check
-    checkForVersionUpdate(false);
+    // 1. Initial version check (only runs when opened inside the downloaded/installed app)
+    if (isRunningInInstalledApp()) {
+      checkForVersionUpdate(false);
+    }
 
-    // 2. Periodic poll every 25 seconds for background GitHub/Netlify deploy detection
-    const interval = setInterval(() => checkForVersionUpdate(false), 25000);
+    // 2. Periodic poll every 25 seconds for background GitHub/Netlify deploy detection (installed app only)
+    const interval = setInterval(() => {
+      if (isRunningInInstalledApp()) checkForVersionUpdate(false);
+    }, 25000);
 
     // 3. Check when user returns to tab / brings PWA from background
     const handleVisibilityChange = () => {
@@ -218,7 +223,7 @@ export default function AppUpdateNotifier() {
 
           if ("caches" in window) {
             const existingKeys = await caches.keys();
-            const activeKeys = [...new Set(["vindhy-physio-v13", ...existingKeys.filter((k) => k.startsWith("vindhy-physio-"))])];
+            const activeKeys = [...new Set(["vindhy-physio-v14", ...existingKeys.filter((k) => k.startsWith("vindhy-physio-"))])];
             await Promise.allSettled(
               activeKeys.map(async (cacheKey) => {
                 const cache = await caches.open(cacheKey);
@@ -231,10 +236,10 @@ export default function AppUpdateNotifier() {
                 );
               })
             );
-            // Delete legacy outdated caches while keeping v13 warm
+            // Delete legacy outdated caches while keeping v14 warm
             await Promise.allSettled(
               existingKeys
-                .filter((k) => k.startsWith("vindhy-physio-") && k !== "vindhy-physio-v13")
+                .filter((k) => k.startsWith("vindhy-physio-") && k !== "vindhy-physio-v14")
                 .map((k) => caches.delete(k))
             );
           }

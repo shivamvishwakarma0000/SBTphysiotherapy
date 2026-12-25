@@ -1,5 +1,5 @@
-// Vindhy Physio Official Service Worker (Instant Cache Boot + Single-Jump Latest Updates)
-const CACHE_NAME = 'vindhy-physio-v13';
+// Vindhy Physio Official Service Worker (Live Network-First Website + Instant Cache Installed App)
+const CACHE_NAME = 'vindhy-physio-v14';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -82,17 +82,13 @@ self.addEventListener('fetch', (event) => {
         return cached;
       }
 
-      if (isForceUpdate) {
-        const netResp = await netFetch;
-        if (netResp) return netResp;
+      // Network-First for online page loads so any opened website link gets the latest deploy automatically
+      const netResp = await netFetch;
+      if (netResp && netResp.status === 200) {
+        return netResp;
       }
 
-      if (cached) {
-        event.waitUntil(netFetch);
-        return cached;
-      }
-      const netResp = await netFetch;
-      return netResp || caches.match('/') || Response.error();
+      return cached || caches.match('/') || Response.error();
     })());
     return;
   }

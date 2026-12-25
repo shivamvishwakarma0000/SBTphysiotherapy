@@ -886,7 +886,9 @@ function handlePublicEnquiry(ss, data) {
   var today = Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd");
   var timeNow = Utilities.formatDate(new Date(), "Asia/Kolkata", "hh:mm a");
 
-  var metaNoteVal = data.rejectionReason || data.confirmedTime || "";
+  var metaNoteVal = data.rejectionReason
+    ? ("REASON:" + String(data.rejectionReason).trim())
+    : (data.confirmedTime || "");
   if (!metaNoteVal && (data.age || data.gender)) {
     metaNoteVal = "AGE:" + String(data.age || "").trim() + "|GEN:" + String(data.gender || "").trim();
   }

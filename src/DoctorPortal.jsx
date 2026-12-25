@@ -1051,7 +1051,79 @@ export default function DoctorPortal({ onClose, themeProps }) {
   });
 
   const [syncLoading, setSyncLoading] = useState(false);
+  const [showDoctorNotifModal, setShowDoctorNotifModal] = useState(false);
   const receiptPrintRef = useRef(null);
+
+  // Live Doctor Notification Alerts: Pending Existing-Patient Appointments + New Website Consultation Leads
+  const doctorNotifications = useMemo(() => {
+    const items = [];
+    const seenIds = new Set();
+
+    (enquiries || []).forEach((e) => {
+      if (!e) return;
+      const eid = String(e.id || e.enquiryId || "").trim();
+      const rawStatus = String(e.status || "").trim();
+      const normStatus = rawStatus.toLowerCase();
+      if (!eid || seenIds.has(eid)) return;
+      if (
+        normStatus === "hidden" ||
+        normStatus === "hidden / spam" ||
+        normStatus === "completed" ||
+        normStatus === "converted" ||
+        normStatus.startsWith("linked:") ||
+        normStatus === "approved" ||
+        normStatus === "confirmed" ||
+        normStatus === "booked" ||
+        normStatus === "rejected" ||
+        normStatus === "doctor not available" ||
+        normStatus === "cancelled"
+      ) {
+        return;
+      }
+
+      const cleanPhone = String(e.phone || "").replace(/\D/g, "").slice(-10);
+      const matchedPt = (patients || []).find(
+        (p) =>
+          (e.patientId && p.patientId === e.patientId) ||
+          (e.linkedPatientId && p.patientId === e.linkedPatientId) ||
+          (cleanPhone.length === 10 && p.phone && String(p.phone).replace(/\D/g, "").slice(-10) === cleanPhone)
+      );
+
+      const isApptReq =
+        isExistingPatientBooking(e) ||
+        normStatus === "pending approval" ||
+        normStatus === "pending" ||
+        normStatus === "requested";
+
+      if (isApptReq) {
+        seenIds.add(eid);
+        const pName = (e.name || e.patientName || matchedPt?.name || "Patient").trim();
+        items.push({
+          id: eid,
+          kind: "appointment",
+          title: `Appointment Request • ${pName}`,
+          subtitle: `📅 ${cleanDateOnly(e.appointmentDate || e.date)} • ⏰ ${cleanTimeOnly(e.time) || e.time || "10:00 AM"} • ${e.painArea || e.service || "Follow-up"}`,
+          badge: matchedPt ? matchedPt.patientId : "Patient Portal",
+          patientId: matchedPt?.patientId || e.linkedPatientId || e.patientId || "",
+          enquiry: e
+        });
+      } else if (!isEnquiryEnrolled(e)) {
+        seenIds.add(eid);
+        const lName = (e.name || e.patientName || e.fullName || "Website Visitor").trim();
+        items.push({
+          id: eid,
+          kind: "lead",
+          title: `New Online Booking • ${lName}`,
+          subtitle: `🩺 ${e.painArea || "Physiotherapy"} • 📅 ${cleanDateOnly(e.appointmentDate || e.date) || "Flexible"}${cleanPhone ? ` • 📞 ${cleanPhone}` : ""}`,
+          badge: "Website Lead",
+          patientId: "",
+          enquiry: e
+        });
+      }
+    });
+
+    return items;
+  }, [enquiries, patients]);
 
   // ================= REAL-TIME CLOUD AUTO-SYNC (100% Live Google Sheets Single Source of Truth) =================
   useEffect(() => {
@@ -3520,22 +3592,46 @@ _(Saved in patient clinic records)_`;
                 </button>
               );
             })()}
-            <span className="desktop-session-pill" style={{
-              fontSize: "11.5px",
-              fontWeight: "800",
-              color: "#047857",
-              background: "#ecfdf5",
-              border: "1px solid #a7f3d0",
-              padding: "5px 10px",
-              borderRadius: "999px",
-              display: "none",
-              alignItems: "center",
-              gap: "5px",
-              whiteSpace: "nowrap"
-            }}>
-              <span style={{ width: "7px", height: "7px", borderRadius: "50%", background: "#10b981", display: "inline-block" }}></span>
-              <span>Unlocked ({getDoctorSessionDaysRemaining()}d)</span>
-            </span>
+            <button
+              type="button"
+              className="doctor-notif-bell-btn"
+              onClick={() => setShowDoctorNotifModal((prev) => !prev)}
+              title="Notifications: Booking Leads & Patient Appointment Requests"
+              style={{
+                position: "relative",
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "6px",
+                background: doctorNotifications.length > 0 ? "#fef3c7" : "#f1f5f9",
+                border: doctorNotifications.length > 0 ? "1.5px solid #f59e0b" : "1.5px solid #cbd5e1",
+                color: doctorNotifications.length > 0 ? "#92400e" : "#334155",
+                padding: "6px 11px",
+                borderRadius: "10px",
+                fontSize: "12px",
+                fontWeight: "800",
+                cursor: "pointer"
+              }}
+            >
+              <span style={{ fontSize: "14px", lineHeight: 1 }}>🔔</span>
+              <span>Alerts</span>
+              {doctorNotifications.length > 0 && (
+                <span style={{
+                  background: "#ef4444",
+                  color: "#ffffff",
+                  borderRadius: "999px",
+                  minWidth: "18px",
+                  height: "18px",
+                  padding: "0 5px",
+                  fontSize: "11px",
+                  fontWeight: "900",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center"
+                }}>
+                  {doctorNotifications.length}
+                </span>
+              )}
+            </button>
             <button
               className={`doctor-refresh-btn vindhy-refresh-btn ${isDoctorRefreshing ? "is-syncing" : ""} ${doctorRefreshDone ? "is-refresh-done" : ""}`}
               onClick={handleDoctorFullRefresh}
@@ -3645,18 +3741,34 @@ _(Saved in patient clinic records)_`;
                 border: "1px solid rgba(147, 197, 253, 0.35)",
                 borderRadius: "14px"
               }}>
-                <span style={{
-                  fontSize: "11px",
-                  fontWeight: "800",
-                  color: "#6ee7b7",
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "5px",
-                  paddingLeft: "4px"
-                }}>
-                  <span style={{ width: "7px", height: "7px", borderRadius: "50%", background: "#34d399", display: "inline-block" }}></span>
-                  <span>Unlocked ({getDoctorSessionDaysRemaining()}d)</span>
-                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowDoctorNotifModal(true)}
+                  title="Notifications: Booking Leads & Patient Appointments"
+                  aria-label="Doctor Notifications"
+                  style={{
+                    position: "relative",
+                    background: doctorNotifications.length > 0
+                      ? "rgba(245, 158, 11, 0.25)"
+                      : "rgba(255, 255, 255, 0.14)",
+                    border: doctorNotifications.length > 0
+                      ? "1.5px solid #fbbf24"
+                      : "1px solid rgba(255, 255, 255, 0.3)",
+                    color: "#ffffff",
+                    borderRadius: "10px",
+                    padding: "5px 11px",
+                    minHeight: "30px",
+                    fontSize: "12px",
+                    fontWeight: "800",
+                    cursor: "pointer",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "6px"
+                  }}
+                >
+                  <span style={{ fontSize: "14px", lineHeight: 1 }}>🔔</span>
+                  <span>{doctorNotifications.length > 0 ? `${doctorNotifications.length} New` : "Alerts"}</span>
+                </button>
                 <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
                   <button
                     type="button"
@@ -8501,15 +8613,17 @@ _(Saved in patient clinic records)_`;
                         const aptId = apt.id || apt.enquiryId || `apt-${idx}`;
                         const aptDate = cleanDateOnly(apt.appointmentDate || apt.date);
                         const aptTime = cleanTimeOnly(apt.time) || "10:00 AM";
-                        const isApproved = apt.status === "Approved" || apt.status === "Confirmed";
-                        const isRejected = apt.status === "Rejected";
-                        const isPending = !isApproved && !isRejected;
+                        const stLower = String(apt.status || "").trim().toLowerCase();
+                        const isApproved = stLower === "approved" || stLower === "confirmed" || stLower === "booked";
+                        const isRejected = stLower === "rejected" || stLower === "doctor not available" || stLower === "cancelled";
+                        const isCompleted = stLower === "completed";
+                        const isPending = !isApproved && !isRejected && !isCompleted;
 
                         return (
                           <div
                             key={aptId}
                             style={{
-                              background: isApproved ? "#f0fdf4" : isRejected ? "#fef2f2" : "#f8fafc",
+                              background: isApproved ? "#f0fdf4" : isRejected ? "#fef2f2" : isCompleted ? "#f8fafc" : "#f8fafc",
                               border: isApproved ? "1.5px solid #86efac" : isRejected ? "1.5px solid #fca5a5" : "1.5px solid #cbd5e1",
                               borderRadius: "10px",
                               padding: "10px 14px",
@@ -8531,17 +8645,22 @@ _(Saved in patient clinic records)_`;
                                     fontWeight: "800",
                                     padding: "3px 10px",
                                     borderRadius: "20px",
-                                    background: isApproved ? "#dcfce7" : isRejected ? "#fee2e2" : "#fef3c7",
-                                    color: isApproved ? "#15803d" : isRejected ? "#b91c1c" : "#b45309",
-                                    border: isApproved ? "1px solid #86efac" : isRejected ? "1px solid #fca5a5" : "1px solid #fde68a"
+                                    background: isCompleted ? "#e2e8f0" : isApproved ? "#dcfce7" : isRejected ? "#fee2e2" : "#fef3c7",
+                                    color: isCompleted ? "#334155" : isApproved ? "#15803d" : isRejected ? "#b91c1c" : "#b45309",
+                                    border: isCompleted ? "1px solid #cbd5e1" : isApproved ? "1px solid #86efac" : isRejected ? "1px solid #fca5a5" : "1px solid #fde68a"
                                   }}
                                 >
-                                  {isApproved ? "✅ Booked & Confirmed" : isRejected ? "❌ Doctor Not Available" : "⏳ Pending Doctor Confirmation"}
+                                  {isCompleted ? "✅ Completed" : isApproved ? "✅ Confirmed" : isRejected ? "❌ Rejected" : "⏳ Pending Doctor Confirmation"}
                                 </span>
                               </div>
                               <p style={{ margin: "4px 0 0 0", fontSize: "12px", color: "#475569" }}>
-                                <strong>Reason:</strong> {apt.service || apt.reason || "Rehabilitation Follow-up"}
+                                <strong>Reason:</strong> {apt.service || apt.reason || apt.painArea || "Rehabilitation Follow-up"}
                               </p>
+                              {isRejected && apt.rejectionReason && (
+                                <p style={{ margin: "4px 0 0 0", fontSize: "12px", color: "#991b1b", fontWeight: "700" }}>
+                                  <strong>Rejection Reason:</strong> {apt.rejectionReason}
+                                </p>
+                              )}
                             </div>
 
                             <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", alignItems: "center" }}>
@@ -8549,7 +8668,7 @@ _(Saved in patient clinic records)_`;
                                 <>
                                   <button
                                     type="button"
-                                    onClick={() => openTimingApprovalModal({ id: aptId, appointmentId: aptId, enquiryId: aptId, appointmentDate: aptDate, date: aptDate, time: aptTime, name: selectedPatient.name, phone: selectedPatient.phone, patientId: selectedPatient.patientId, service: apt.service || apt.reason })}
+                                    onClick={() => openTimingApprovalModal({ id: aptId, appointmentId: aptId, enquiryId: aptId, appointmentDate: aptDate, date: aptDate, time: aptTime, name: selectedPatient.name, phone: selectedPatient.phone, patientId: selectedPatient.patientId, service: apt.service || apt.reason || apt.painArea })}
                                     style={{
                                       background: "#16a34a",
                                       color: "#ffffff",
@@ -8562,65 +8681,11 @@ _(Saved in patient clinic records)_`;
                                       boxShadow: "0 2px 6px rgba(22, 163, 74, 0.3)"
                                     }}
                                   >
-                                    ✅ Approve &amp; Set Time
+                                    ✅ Confirm Appointment
                                   </button>
                                   <button
                                     type="button"
-                                    onClick={async () => {
-                                      setEnquiries((prev) =>
-                                        prev.map((e) =>
-                                          (String(e.id) === String(aptId) || String(e.enquiryId) === String(aptId) || (e.appointmentId && String(e.appointmentId) === String(aptId)))
-                                            ? { ...e, status: "Completed" }
-                                            : e
-                                        )
-                                      );
-                                      setLeadActionToast(`✓ Appointment on ${aptDate} marked as Completed.`);
-                                      setTimeout(() => setLeadActionToast(""), 3500);
-                                      await api.updateEnquiryStatus(aptId, "Completed", selectedPatient.patientId);
-                                      fetchEnquiries();
-                                    }}
-                                    style={{
-                                      background: "#0878C9",
-                                      color: "#ffffff",
-                                      border: "none",
-                                      padding: "6px 12px",
-                                      borderRadius: "7px",
-                                      fontSize: "12px",
-                                      fontWeight: "800",
-                                      cursor: "pointer"
-                                    }}
-                                  >
-                                    ✓ Mark Completed
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={async () => {
-                                      // 1. Instant UI update & storage sync
-                                      setEnquiries((prev) =>
-                                        prev.map((e) =>
-                                          (String(e.id) === String(aptId) || String(e.enquiryId) === String(aptId) || (e.appointmentId && String(e.appointmentId) === String(aptId)))
-                                            ? { ...e, status: "Rejected" }
-                                            : e
-                                        )
-                                      );
-                                      setLeadActionToast(`❌ Appointment on ${aptDate} marked Doctor Unavailable.`);
-                                      setTimeout(() => setLeadActionToast(""), 3500);
-
-                                      // 2. Open WhatsApp rejection notification synchronously
-                                      const phone10 = String(selectedPatient.phone || "").replace(/\D/g, "").slice(-10);
-                                      if (phone10) {
-                                        window.open(
-                                          `https://wa.me/91${phone10}?text=${encodeURIComponent(
-                                            `Namaste ${selectedPatient.name} ji, Dr. Satyam Vishwakarma will NOT be available on ${aptDate} at ${aptTime}. Please choose another date or reply here to reschedule. Thank you.`
-                                          )}`,
-                                          "_blank"
-                                        );
-                                      }
-
-                                      // 3. Persist in background
-                                      await api.updateEnquiryStatus(aptId, "Rejected", selectedPatient.patientId);
-                                      fetchEnquiries();
-                                    }}
+                                    onClick={() => openRejectAppointmentModal({ id: aptId, appointmentId: aptId, enquiryId: aptId, appointmentDate: aptDate, date: aptDate, time: aptTime, name: selectedPatient.name, phone: selectedPatient.phone, patientId: selectedPatient.patientId, service: apt.service || apt.reason || apt.painArea, rejectionReason: apt.rejectionReason })}
                                     style={{
                                       background: "#ef4444",
                                       color: "#ffffff",
@@ -8632,33 +8697,61 @@ _(Saved in patient clinic records)_`;
                                       cursor: "pointer"
                                     }}
                                   >
-                                    ❌ Reject (Unavailable)
+                                    ❌ Reject
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={async () => {
+                                      setEnquiries((prev) =>
+                                        prev.map((e) =>
+                                          (String(e.id) === String(aptId) || String(e.enquiryId) === String(aptId) || (e.appointmentId && String(e.appointmentId) === String(aptId)))
+                                            ? { ...e, status: "Completed" }
+                                            : e
+                                        )
+                                      );
+                                      setLeadActionToast(`✓ Appointment on ${aptDate} marked as Completed.`);
+                                      setTimeout(() => setLeadActionToast(""), 3500);
+                                      await api.updateEnquiryStatus(aptId, "Completed", selectedPatient.patientId);
+                                      fetchEnquiries();
+                                    }}
+                                    style={{
+                                      background: "#0878C9",
+                                      color: "#ffffff",
+                                      border: "none",
+                                      padding: "6px 12px",
+                                      borderRadius: "7px",
+                                      fontSize: "12px",
+                                      fontWeight: "800",
+                                      cursor: "pointer"
+                                    }}
+                                  >
+                                    ✓ Completed
                                   </button>
                                 </>
                               )}
                               {isApproved && (
                                 <>
-                                  <a
-                                    href={`https://wa.me/91${String(selectedPatient.phone || "").replace(/\D/g, "").slice(-10)}?text=${encodeURIComponent(
-                                      `Namaste ${selectedPatient.name} ji, reminder for your booked physiotherapy visit on ${aptDate} at ${aptTime} with Dr. Satyam Vishwakarma at Vindhy Physiotherapy & Rehab Center.`
-                                    )}`}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    style={{
-                                      display: "inline-flex",
-                                      alignItems: "center",
-                                      gap: "4px",
-                                      background: "#25d366",
-                                      color: "#ffffff",
-                                      fontSize: "12px",
-                                      fontWeight: "800",
-                                      padding: "6px 12px",
-                                      borderRadius: "7px",
-                                      textDecoration: "none"
-                                    }}
-                                  >
-                                    💬 WhatsApp Reminder
-                                  </a>
+                                  {selectedPatient.phone && (
+                                    <a
+                                      href={getAppointmentWhatsAppUrl({ name: selectedPatient.name, phone: selectedPatient.phone, date: aptDate, time: aptTime }, "approved")}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      style={{
+                                        display: "inline-flex",
+                                        alignItems: "center",
+                                        gap: "4px",
+                                        background: "#16a34a",
+                                        color: "#ffffff",
+                                        fontSize: "12px",
+                                        fontWeight: "800",
+                                        padding: "6px 12px",
+                                        borderRadius: "7px",
+                                        textDecoration: "none"
+                                      }}
+                                    >
+                                      💬 Send Confirmation on WhatsApp
+                                    </a>
+                                  )}
                                   <button
                                     type="button"
                                     onClick={async () => {
@@ -8688,6 +8781,27 @@ _(Saved in patient clinic records)_`;
                                     ✓ Mark Completed
                                   </button>
                                 </>
+                              )}
+                              {isRejected && selectedPatient.phone && (
+                                <a
+                                  href={getAppointmentWhatsAppUrl({ name: selectedPatient.name, phone: selectedPatient.phone, date: aptDate, time: aptTime, rejectionReason: apt.rejectionReason || "Doctor Not Available on Selected Date" }, "rejected")}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  style={{
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    gap: "4px",
+                                    background: "#16a34a",
+                                    color: "#ffffff",
+                                    fontSize: "12px",
+                                    fontWeight: "800",
+                                    padding: "6px 12px",
+                                    borderRadius: "7px",
+                                    textDecoration: "none"
+                                  }}
+                                >
+                                  💬 Send Rejection on WhatsApp
+                                </a>
                               )}
                             </div>
                           </div>
@@ -11425,6 +11539,112 @@ _(Saved in patient clinic records)_`;
             </div>
           </div>
         )}
+      </div>
+    </div>
+  )
+}
+
+{/* Doctor Live Notifications Modal (Leads + Existing Patient Appointment Requests) */}
+{
+  showDoctorNotifModal && (
+    <div className="add-visit-modal-overlay" style={{ zIndex: 10005 }} onClick={() => setShowDoctorNotifModal(false)}>
+      <div
+        className="add-visit-card doctor-notif-modal-card"
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          maxWidth: "480px",
+          width: "95%",
+          background: "#ffffff",
+          borderRadius: "20px",
+          border: "2px solid #2E6CF6",
+          boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.35)",
+          padding: "18px 20px",
+          boxSizing: "border-box",
+          color: "#0f172a",
+          maxHeight: "84vh",
+          display: "flex",
+          flexDirection: "column"
+        }}
+      >
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", paddingBottom: "12px", borderBottom: "1.5px solid #e2e8f0", marginBottom: "12px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+            <span style={{ fontSize: "20px" }}>🔔</span>
+            <div>
+              <h3 style={{ margin: 0, fontSize: "17px", fontWeight: "900", color: "#0f172a" }}>
+                Clinic Notifications ({doctorNotifications.length})
+              </h3>
+              <p style={{ margin: "2px 0 0 0", fontSize: "11.5px", color: "#64748b", fontWeight: "600" }}>
+                Tap any alert to jump straight &amp; respond
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowDoctorNotifModal(false)}
+            aria-label="Close notifications"
+            style={{ background: "#f1f5f9", border: "1px solid #cbd5e1", borderRadius: "9px", padding: "6px 11px", cursor: "pointer", fontSize: "14px", fontWeight: "900", color: "#0f172a" }}
+          >
+            ✕
+          </button>
+        </div>
+
+        <div style={{ overflowY: "auto", flex: 1, display: "flex", flexDirection: "column", gap: "10px" }}>
+          {doctorNotifications.length === 0 ? (
+            <div style={{ textAlign: "center", padding: "28px 16px", background: "#f8fafc", borderRadius: "14px", border: "1px dashed #cbd5e1" }}>
+              <span style={{ fontSize: "28px" }}>✅</span>
+              <p style={{ margin: "8px 0 2px 0", fontSize: "14px", fontWeight: "800", color: "#0f172a" }}>All caught up!</p>
+              <p style={{ margin: 0, fontSize: "12.5px", color: "#64748b" }}>No pending online bookings or appointment requests right now.</p>
+            </div>
+          ) : (
+            doctorNotifications.map((n) => (
+              <button
+                key={n.id}
+                type="button"
+                onClick={() => {
+                  setShowDoctorNotifModal(false);
+                  if (n.kind === "appointment" && n.patientId) {
+                    openPatientProfile(n.patientId);
+                  } else {
+                    selectDoctorTab("enquiries");
+                    fetchEnquiries(true);
+                  }
+                }}
+                style={{
+                  width: "100%",
+                  textAlign: "left",
+                  background: n.kind === "appointment" ? "#eff6ff" : "#fffbeb",
+                  border: n.kind === "appointment" ? "1.5px solid #93c5fd" : "1.5px solid #fcd34d",
+                  borderRadius: "14px",
+                  padding: "12px 14px",
+                  cursor: "pointer",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "4px",
+                  boxShadow: "0 2px 8px rgba(15, 23, 42, 0.05)"
+                }}
+              >
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", width: "100%" }}>
+                  <span style={{
+                    fontSize: "10.5px",
+                    fontWeight: "900",
+                    padding: "2px 8px",
+                    borderRadius: "999px",
+                    background: n.kind === "appointment" ? "#1d4ed8" : "#d97706",
+                    color: "#ffffff",
+                    textTransform: "uppercase"
+                  }}>
+                    {n.badge}
+                  </span>
+                  <span style={{ fontSize: "11.5px", fontWeight: "800", color: n.kind === "appointment" ? "#1d4ed8" : "#b45309" }}>
+                    Respond →
+                  </span>
+                </div>
+                <strong style={{ fontSize: "14px", color: "#0f172a", marginTop: "2px" }}>{n.title}</strong>
+                <span style={{ fontSize: "12px", color: "#334155", fontWeight: "600", lineHeight: 1.4 }}>{n.subtitle}</span>
+              </button>
+            ))
+          )}
+        </div>
       </div>
     </div>
   )

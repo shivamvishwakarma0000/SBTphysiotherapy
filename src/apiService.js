@@ -1277,17 +1277,56 @@ export async function restoreFromGoogleSheets() {
         setLocal(KEYS.DELETED_PATIENT_IDS, Array.from(deletedPatientIds));
         setLocal(KEYS.DELETED_VISIT_IDS, Array.from(deletedVisitIds));
         setLocal(KEYS.DELETED_ENQUIRY_IDS, Array.from(deletedEnquiryIds));
+        const isDoctorDecidedEnq = (st) =>
+          st === "approved" || st === "confirmed" || st === "booked" ||
+          st === "rejected" || st === "doctor not available" || st === "cancelled" ||
+          st === "completed" || st === "converted" || st === "hidden" || st === "hidden / spam" ||
+          st.startsWith("linked:");
+        const isPendingOrNewEnq = (st) =>
+          !st || st === "new" || st === "pending" || st === "pending approval" || st === "requested";
+
         getLocal(KEYS.ENQUIRIES, []).forEach(le => {
           const eid = le ? String(le.id || le.enquiryId || "").trim() : "";
           const altId = le ? String(le.enquiryId || le.id || "").trim() : "";
           const isActivelyDeleting = Boolean((eid && recentOps.deletes[eid]) || (altId && recentOps.deletes[altId]));
           if (eid && !isActivelyDeleting && !deletedEnquiryIds.has(eid) && (!altId || !deletedEnquiryIds.has(altId))) {
-            if (recentOps.upserts[eid] && (eMap.has(eid) || !prevConfirmed.enquiries.has(eid))) {
-              eMap.set(eid, { ...(eMap.get(eid) || {}), ...le, id: eid });
-            } else if (!eMap.has(eid) && !prevConfirmed.enquiries.has(eid) && le._pendingCloudSync) {
+            const sheetRow = eMap.get(eid);
+            const leStatus = String(le.status || "").trim().toLowerCase();
+            const sheetStatus = String(sheetRow?.status || "").trim().toLowerCase();
+            // Never let a stale local Pending/New upsert guard overwrite a Doctor decision (Approved/Rejected/Completed) returned by Google Sheets!
+            const sheetHasNewerDoctorDecision = Boolean(sheetRow && isDoctorDecidedEnq(sheetStatus) && isPendingOrNewEnq(leStatus));
+            const hasPendingStatusUpdate = Boolean(
+              le._pendingCloudSync &&
+              sheetRow &&
+              leStatus &&
+              leStatus !== sheetStatus &&
+              isDoctorDecidedEnq(leStatus)
+            );
+            if (sheetHasNewerDoctorDecision) {
+              eMap.set(eid, { ...sheetRow, id: eid });
+            } else if (recentOps.upserts[eid] && (sheetRow || !prevConfirmed.enquiries.has(eid))) {
+              eMap.set(eid, { ...(sheetRow || {}), ...le, id: eid });
+            } else if (hasPendingStatusUpdate) {
+              // Preserve local doctor status decision (Approved/Rejected/Completed) until Sheet reflects it, and re-sync in background
+              const merged = { ...sheetRow, ...le, id: eid, _pendingCloudSync: true };
+              eMap.set(eid, merged);
+              syncToGoogleSheets("doctor_update_enquiry_status", {
+                enquiryId: eid,
+                id: eid,
+                status: le.status,
+                linkedPatientId: le.linkedPatientId || le.patientId || "",
+                confirmedTime: le.time || "",
+                rejectionReason: le.rejectionReason || ""
+              }).then((r) => {
+                if (!r || r.ok === false) {
+                  syncToGoogleSheets("sync_enquiry", merged).catch(() => {});
+                }
+              }).catch(() => {});
+            } else if (!sheetRow && le._pendingCloudSync && (!prevConfirmed.enquiries.has(eid) || leStatus === "pending approval" || leStatus === "approved" || leStatus === "rejected")) {
               eMap.set(eid, { ...le, id: eid });
-            } else if (eMap.has(eid) && le.rejectionReason && !eMap.get(eid).rejectionReason) {
-              eMap.set(eid, { ...eMap.get(eid), rejectionReason: le.rejectionReason });
+              syncToGoogleSheets("sync_enquiry", le).catch(() => {});
+            } else if (sheetRow && le.rejectionReason && !sheetRow.rejectionReason) {
+              eMap.set(eid, { ...sheetRow, rejectionReason: le.rejectionReason });
             }
           }
         });
@@ -3038,13 +3077,17 @@ export const api = {
       String(e.enquiryId) === String(enquiryId) ||
       (e.appointmentId && String(e.appointmentId) === String(enquiryId))
     );
+    const cleanRej = rejectionReason !== undefined && rejectionReason !== null && String(rejectionReason).trim() !== ""
+      ? String(rejectionReason).trim()
+      : (enq?.rejectionReason || "");
     if (enq) {
       enq.status = status;
       if (confirmedTime) enq.time = confirmedTime;
       if (linkedPatientId) enq.linkedPatientId = linkedPatientId;
-      if (rejectionReason !== undefined && rejectionReason !== null && String(rejectionReason).trim() !== "") {
-        enq.rejectionReason = String(rejectionReason).trim();
+      if (cleanRej) {
+        enq.rejectionReason = cleanRej;
       }
+      enq._pendingCloudSync = true;
       enq.updatedAt = new Date().toISOString();
       setLocal(KEYS.ENQUIRIES, enquiries);
       markRecentSheetOp("upsert", enq.id || enquiryId);
@@ -3065,17 +3108,35 @@ export const api = {
       }
     }
 
-    // Dual push status update to Google Sheets
+    // Dual push status update to Google Sheets with upsert fallback so Sheets never lags behind as "Pending"
+    const cloudPayload = {
+      enquiryId,
+      id: enq?.id || enquiryId,
+      status,
+      linkedPatientId: linkedPatientId || enq?.linkedPatientId || enq?.patientId || "",
+      confirmedTime: confirmedTime || enq?.time || "",
+      rejectionReason: cleanRej
+    };
+    const sheetSyncPromise = syncToGoogleSheets("doctor_update_enquiry_status", cloudPayload).then(async (sheetRes) => {
+      if (!sheetRes || sheetRes.ok === false || sheetRes.noCorsFallback) {
+        const upsertObj = enq
+          ? { ...enq, id: enq.id || enquiryId, status, rejectionReason: cleanRej }
+          : { id: enquiryId, status, linkedPatientId, time: confirmedTime || "", rejectionReason: cleanRej };
+        await syncToGoogleSheets("sync_enquiry", upsertObj).catch(() => {});
+      }
+      if (sheetRes && sheetRes.ok === true && !sheetRes.noCorsFallback && enq) {
+        const latestList = getLocal(KEYS.ENQUIRIES, []);
+        const target = latestList.find(item => String(item.id) === String(enq.id || enquiryId));
+        if (target && target._pendingCloudSync) {
+          delete target._pendingCloudSync;
+          setLocal(KEYS.ENQUIRIES, latestList);
+        }
+      }
+    }).catch(() => {});
+
     await Promise.race([
-      syncToGoogleSheets("doctor_update_enquiry_status", {
-        enquiryId,
-        id: enquiryId,
-        status,
-        linkedPatientId,
-        confirmedTime,
-        rejectionReason: rejectionReason || enq?.rejectionReason || ""
-      }).catch(() => {}),
-      new Promise(r => setTimeout(r, 1200))
+      sheetSyncPromise,
+      new Promise(r => setTimeout(r, 2500))
     ]);
 
     return serverData || { ok: true, status, linkedPatientId, confirmedTime, rejectionReason };
@@ -3479,7 +3540,7 @@ export const patientApi = {
     const enquiries = getLocal(KEYS.ENQUIRIES, []).filter(e => {
       const pPhone = String(p.phone || "").replace(/\D/g, "").slice(-10);
       const ePhone = String(e.phone || "").replace(/\D/g, "").slice(-10);
-      return (pPhone.length === 10 && ePhone === pPhone) || e.linkedPatientId === p.patientId;
+      return (pPhone.length === 10 && ePhone === pPhone) || e.linkedPatientId === p.patientId || e.patientId === p.patientId;
     });
 
     const latestFollowUp = dedupedVisits.find(v => {

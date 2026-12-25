@@ -83,6 +83,7 @@ export default function PatientPortal({ onClose, themeProps }) {
   const [schedInlineReason, setSchedInlineReason] = useState("Follow-up Rehabilitation Session");
   const [schedInlineLoading, setSchedInlineLoading] = useState(false);
   const [schedInlineSuccess, setSchedInlineSuccess] = useState("");
+  const [submittedApptWaPrompt, setSubmittedApptWaPrompt] = useState(null);
 
   const isDateUpcomingOrToday = (dateStr) => {
     if (!dateStr) return false;
@@ -155,7 +156,7 @@ export default function PatientPortal({ onClose, themeProps }) {
 
   // Lock background body scroll when any modal or sheet is open
   useEffect(() => {
-    const isModalActive = Boolean(previewReceipt || showContactModal || showMoreSheet);
+    const isModalActive = Boolean(previewReceipt || showContactModal || showMoreSheet || showNotifDropdown || submittedApptWaPrompt);
     if (isModalActive) {
       document.body.style.overflow = "hidden";
       document.documentElement.style.overflow = "hidden";
@@ -167,7 +168,7 @@ export default function PatientPortal({ onClose, themeProps }) {
       document.body.style.overflow = "";
       document.documentElement.style.overflow = "";
     };
-  }, [previewReceipt, showContactModal, showMoreSheet]);
+  }, [previewReceipt, showContactModal, showMoreSheet, showNotifDropdown, submittedApptWaPrompt]);
 
   // Phone hardware/browser back button navigation handling
   useEffect(() => {
@@ -177,6 +178,14 @@ export default function PatientPortal({ onClose, themeProps }) {
     }
 
     const handlePopState = (event) => {
+      if (submittedApptWaPrompt) {
+        setSubmittedApptWaPrompt(null);
+        return;
+      }
+      if (showNotifDropdown) {
+        setShowNotifDropdown(false);
+        return;
+      }
       // 1. If receipt preview modal is open, close it
       if (previewReceipt) {
         setPreviewReceipt(null);
@@ -205,7 +214,7 @@ export default function PatientPortal({ onClose, themeProps }) {
 
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
-  }, [previewReceipt, showContactModal, showMoreSheet, activeTab, onClose]);
+  }, [previewReceipt, showContactModal, showMoreSheet, showNotifDropdown, submittedApptWaPrompt, activeTab, onClose]);
 
   // Tab navigation with history push
   const selectTab = (tab) => {
@@ -577,24 +586,48 @@ export default function PatientPortal({ onClose, themeProps }) {
     const list = [];
     if (!patientProfile?.patientId) return list;
 
-    // 1. Approved / Confirmed appointments
+    // 1. Rejected appointments (top priority so patient knows reason & can rebook)
     (recordsData?.appointments || []).forEach((appt) => {
-      const isApproved = appt.status === "Approved" || appt.status === "Confirmed" || appt.status === "Booked";
-      if (isApproved) {
+      const stLower = String(appt.status || "").trim().toLowerCase();
+      const isRejected = stLower === "rejected" || stLower === "doctor not available" || stLower === "cancelled";
+      if (isRejected) {
+        const dtStr = cleanDateOnly(appt.appointmentDate || appt.date);
+        const tmStr = cleanTimeOnly(appt.time);
+        const reasonTxt = String(appt.rejectionReason || "").trim();
         list.push({
-          id: `appt-approved-${appt.id || appt.appointmentId || appt.date}-${appt.time || ""}`,
-          type: "approved",
-          icon: "✅",
-          title: "Appointment Approved & Confirmed!",
-          message: `Dr. Satyam Vishwakarma has confirmed your session on ${cleanDateOnly(appt.appointmentDate || appt.date)}${appt.time ? ` at ${cleanTimeOnly(appt.time)}` : ""}.`,
-          date: cleanDateOnly(appt.appointmentDate || appt.date),
-          time: cleanTimeOnly(appt.time),
+          id: `appt-rejected-${appt.id || appt.appointmentId || dtStr}-${reasonTxt}`,
+          type: "rejected",
+          icon: "❌",
+          title: "Appointment Rejected by Doctor",
+          message: `Your request for ${dtStr}${tmStr ? ` (${tmStr})` : ""} was rejected.${reasonTxt ? ` Reason: ${reasonTxt}` : " Please tap to select another slot."}`,
+          date: dtStr,
+          time: tmStr,
           actionTab: "appointments"
         });
       }
     });
 
-    // 2. Upcoming doctor follow-up target
+    // 2. Approved / Confirmed appointments
+    (recordsData?.appointments || []).forEach((appt) => {
+      const stLower = String(appt.status || "").trim().toLowerCase();
+      const isApproved = stLower === "approved" || stLower === "confirmed" || stLower === "booked";
+      if (isApproved) {
+        const dtStr = cleanDateOnly(appt.appointmentDate || appt.date);
+        const tmStr = cleanTimeOnly(appt.time);
+        list.push({
+          id: `appt-approved-${appt.id || appt.appointmentId || dtStr}-${tmStr || ""}`,
+          type: "approved",
+          icon: "✅",
+          title: "Appointment Approved & Confirmed!",
+          message: `Dr. Satyam Vishwakarma has confirmed your session on ${dtStr}${tmStr ? ` at ${tmStr}` : ""}.`,
+          date: dtStr,
+          time: tmStr,
+          actionTab: "appointments"
+        });
+      }
+    });
+
+    // 3. Upcoming doctor follow-up target
     const fp = patientProfile?.followUpDate;
     if (fp && isDateUpcomingOrToday(fp)) {
       list.push({
@@ -609,7 +642,7 @@ export default function PatientPortal({ onClose, themeProps }) {
       });
     }
 
-    // 3. New receipts generated
+    // 4. New receipts generated
     if (recordsData?.visits && recordsData.visits.length > 0) {
       const latestV = recordsData.visits[0];
       list.push({
@@ -723,78 +756,7 @@ export default function PatientPortal({ onClose, themeProps }) {
               )}
             </button>
 
-            {showNotifDropdown && (
-              <div
-                style={{
-                  position: "absolute",
-                  top: "44px",
-                  right: "0",
-                  width: "320px",
-                  maxWidth: "90vw",
-                  background: "#ffffff",
-                  borderRadius: "14px",
-                  border: "1.5px solid #cbd5e1",
-                  boxShadow: "0 16px 36px -4px rgba(0, 0, 0, 0.25)",
-                  zIndex: 9999,
-                  overflow: "hidden",
-                  color: "#0f172a"
-                }}
-              >
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "12px 16px", background: "#f8fafc", borderBottom: "1px solid #e2e8f0" }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-                    <span style={{ fontSize: "16px" }}>🔔</span>
-                    <strong style={{ fontSize: "13.5px", color: "#0f172a" }}>Clinical Notifications</strong>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      markAllNotificationsAsRead();
-                      setShowNotifDropdown(false);
-                    }}
-                    style={{ fontSize: "11px", color: "#0284c7", background: "none", border: "none", fontWeight: "700", cursor: "pointer" }}
-                  >
-                    Clear All
-                  </button>
-                </div>
-                <div style={{ maxHeight: "320px", overflowY: "auto", padding: "8px" }}>
-                  {notificationsList.length === 0 ? (
-                    <div style={{ padding: "20px 14px", textAlign: "center", color: "#64748b", fontSize: "13px" }}>
-                      <span>🎉</span>
-                      <p style={{ margin: "6px 0 0 0" }}>No new notifications. You are all up to date!</p>
-                    </div>
-                  ) : (
-                    notificationsList.map((notif) => (
-                      <div
-                        key={notif.id}
-                        onClick={() => {
-                          if (notif.actionTab) setActiveTab(notif.actionTab);
-                          setShowNotifDropdown(false);
-                        }}
-                        style={{
-                          padding: "10px 12px",
-                          borderRadius: "10px",
-                          marginBottom: "6px",
-                          background: notif.type === "approved" ? "#f0fdf4" : notif.type === "followup" ? "#eff6ff" : "#f8fafc",
-                          border: notif.type === "approved" ? "1px solid #86efac" : notif.type === "followup" ? "1px solid #93c5fd" : "1px solid #e2e8f0",
-                          cursor: "pointer",
-                          transition: "all 0.15s ease"
-                        }}
-                      >
-                        <div style={{ display: "flex", alignItems: "center", gap: "6px", marginBottom: "3px" }}>
-                          <span>{notif.icon}</span>
-                          <strong style={{ fontSize: "12.5px", color: notif.type === "approved" ? "#15803d" : notif.type === "followup" ? "#1e40af" : "#0f172a" }}>
-                            {notif.title}
-                          </strong>
-                        </div>
-                        <p style={{ margin: 0, fontSize: "12px", color: "#475569", lineHeight: "1.4" }}>
-                          {notif.message}
-                        </p>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
-            )}
+                    {showNotifDropdown && null}
           </div>
 
           <button
@@ -1124,18 +1086,53 @@ export default function PatientPortal({ onClose, themeProps }) {
                     border: "1px solid rgba(147, 197, 253, 0.35)",
                     borderRadius: "14px"
                   }}>
-                    <span style={{
-                      fontSize: "11px",
-                      fontWeight: "800",
-                      color: "#6ee7b7",
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: "5px",
-                      paddingLeft: "4px"
-                    }}>
-                      <span style={{ width: "7px", height: "7px", borderRadius: "50%", background: "#34d399", display: "inline-block" }}></span>
-                      <span>Live Sync Active</span>
-                    </span>
+                    {(() => {
+                      const hasRejectedAlert = notificationsList.some(n => n.type === "rejected");
+                      return (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const nextState = !showNotifDropdown;
+                            setShowNotifDropdown(nextState);
+                            if (nextState) markAllNotificationsAsRead();
+                          }}
+                          title="Clinical Updates & Appointment Notifications"
+                          aria-label="Notifications"
+                          style={{
+                            position: "relative",
+                            background: hasRejectedAlert
+                              ? "rgba(239, 68, 68, 0.28)"
+                              : unreadNotifCount > 0
+                                ? "rgba(245, 158, 11, 0.25)"
+                                : "rgba(255, 255, 255, 0.14)",
+                            border: hasRejectedAlert
+                              ? "1.5px solid #fca5a5"
+                              : unreadNotifCount > 0
+                                ? "1.5px solid #fbbf24"
+                                : "1px solid rgba(255, 255, 255, 0.3)",
+                            color: "#ffffff",
+                            borderRadius: "10px",
+                            padding: "5px 11px",
+                            minHeight: "30px",
+                            fontSize: "12px",
+                            fontWeight: "800",
+                            cursor: "pointer",
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: "6px"
+                          }}
+                        >
+                          <span style={{ fontSize: "14px", lineHeight: 1 }}>🔔</span>
+                          <span>
+                            {unreadNotifCount > 0
+                              ? `${unreadNotifCount} New`
+                              : hasRejectedAlert
+                                ? "Update"
+                                : "Alerts"}
+                          </span>
+                        </button>
+                      );
+                    })()}
                     <button
                       type="button"
                       className={`vindhy-refresh-btn ${isManualRefreshing ? "is-syncing" : ""} ${patientRefreshDone ? "is-refresh-done" : ""}`}
@@ -1465,11 +1462,13 @@ export default function PatientPortal({ onClose, themeProps }) {
                       try {
                         const parts = schedInlineDate.split("-");
                         const ddmmyyyy = parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : schedInlineDate;
+                        const chosenTime = schedInlineTime || "10:00 AM";
+                        const chosenReason = schedInlineReason || "Follow-up Rehabilitation Session";
                         const res = await patientApi.scheduleAppointment({
                           date: ddmmyyyy,
                           appointmentDate: ddmmyyyy,
-                          time: schedInlineTime || "10:00 AM",
-                          reason: schedInlineReason || "Follow-up Rehabilitation Session",
+                          time: chosenTime,
+                          reason: chosenReason,
                           status: "Pending Approval",
                           requestedBy: "Patient"
                         });
@@ -1477,7 +1476,12 @@ export default function PatientPortal({ onClose, themeProps }) {
                           alert("⚠️ Booking Notice: " + (res.error || "Slot conflict detected. Please select another slot."));
                           return;
                         }
-                        setSchedInlineSuccess(`✅ Appointment requested for ${ddmmyyyy} at ${schedInlineTime}! Status is ⏳ Pending Doctor Confirmation. Dr. Satyam Vishwakarma will review and confirm your session shortly.`);
+                        setSchedInlineSuccess(`✅ Appointment requested for ${ddmmyyyy} at ${chosenTime}! Status is ⏳ Pending Doctor Confirmation. Dr. Satyam Vishwakarma will review and confirm your session shortly.`);
+                        setSubmittedApptWaPrompt({
+                          date: ddmmyyyy,
+                          time: chosenTime,
+                          reason: chosenReason
+                        });
                         await loadPatientData();
                       } catch (err) {
                         console.error("Booking error:", err);
@@ -1744,9 +1748,11 @@ export default function PatientPortal({ onClose, themeProps }) {
                       </h3>
                       <div className="appointments-grid">
                         {allAppointments.map((appt) => {
-                          const isApproved = appt.status === "Approved" || appt.status === "Confirmed" || appt.status === "Booked";
-                          const isRejected = appt.status === "Rejected";
-                          const isCompleted = appt.status === "Completed";
+                          const stLower = String(appt.status || "").trim().toLowerCase();
+                          const isApproved = stLower === "approved" || stLower === "confirmed" || stLower === "booked";
+                          const isRejected = stLower === "rejected" || stLower === "doctor not available" || stLower === "cancelled";
+                          const isCompleted = stLower === "completed";
+                          const slotTime = cleanTimeOnly(appt.time);
                           return (
                             <div className="appointment-card" key={appt.id}>
                               <div className="appt-head">
@@ -1757,22 +1763,22 @@ export default function PatientPortal({ onClose, themeProps }) {
                                     background: isCompleted ? "#f1f5f9" : isApproved ? "#dcfce7" : isRejected ? "#fee2e2" : "#fef3c7",
                                     color: isCompleted ? "#475569" : isApproved ? "#15803d" : isRejected ? "#b91c1c" : "#b45309",
                                     fontWeight: "800",
-                                    border: isCompleted ? "1px solid #cbd5e1" : isApproved ? "1px solid #86efac" : "1px solid #cbd5e1"
+                                    border: isCompleted ? "1px solid #cbd5e1" : isApproved ? "1px solid #86efac" : isRejected ? "1px solid #fca5a5" : "1px solid #fde68a"
                                   }}
                                 >
-                                  {isCompleted ? "✅ Completed" : isApproved ? "✅ Booked & Confirmed" : isRejected ? "❌ Doctor Unavailable" : "⏳ Pending Doctor Confirmation"}
+                                  {isCompleted ? "✅ Completed" : isApproved ? "✅ Booked & Confirmed" : isRejected ? "❌ Appointment Rejected" : "⏳ Pending Doctor Confirmation"}
                                 </span>
                               </div>
                               <div className="appt-body">
-                                <p><strong>Preferred Date:</strong> {cleanDateOnly(appt.appointmentDate || appt.date)}</p>
+                                <p><strong>Preferred Date:</strong> {cleanDateOnly(appt.appointmentDate || appt.date)}{slotTime ? ` • 🕒 ${slotTime}` : ""}</p>
                                 <p><strong>Condition:</strong> {appt.painArea || appt.service || "Physiotherapy Consultation"}</p>
                                 {appt.concern && <p><strong>Notes:</strong> {appt.concern}</p>}
-                                {isRejected && appt.rejectionReason && (
+                                {isRejected && (
                                   <p style={{ background: "#fef2f2", border: "1px solid #fecaca", borderRadius: "8px", padding: "6px 10px", color: "#991b1b", fontWeight: "700", marginTop: "6px" }}>
-                                    <strong>Doctor Reason:</strong> {appt.rejectionReason}
+                                    <strong>Doctor Reason:</strong> {appt.rejectionReason || "Doctor unavailable on requested date — please choose another slot."}
                                   </p>
                                 )}
-                                <small>Submitted on {cleanDateOnly(appt.date)} {cleanTimeOnly(appt.time) ? `at ${cleanTimeOnly(appt.time)}` : ""}</small>
+                                <small>Submitted on {cleanDateOnly(appt.date)} {slotTime ? `at ${slotTime}` : ""}</small>
                               </div>
                             </div>
                           );
@@ -3177,6 +3183,173 @@ export default function PatientPortal({ onClose, themeProps }) {
                 >
                   <span className="logout-icon">🔒</span>
                   <span>Logout Patient Session</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        )
+      }
+
+      {/* ================================================================= */}
+      {/* PATIENT CLINICAL NOTIFICATIONS MODAL (MOBILE & DESKTOP) */}
+      {/* ================================================================= */}
+      {
+        showNotifDropdown && (
+          <div className="patient-submodal-overlay" style={{ zIndex: 10010 }} onClick={() => setShowNotifDropdown(false)}>
+            <div
+              className="patient-submodal-card"
+              onClick={(e) => e.stopPropagation()}
+              style={{ maxWidth: "440px", width: "95%", maxHeight: "82vh", display: "flex", flexDirection: "column", borderRadius: "18px" }}
+            >
+              <div className="submodal-head" style={{ borderBottom: "1.5px solid #e2e8f0", paddingBottom: "10px", marginBottom: "10px" }}>
+                <h3 style={{ margin: 0, display: "flex", alignItems: "center", gap: "6px", color: "#0f172a" }}>
+                  <span>🔔</span>
+                  <span>Clinic Notifications</span>
+                </h3>
+                <button type="button" className="submodal-close" onClick={() => setShowNotifDropdown(false)} aria-label="Close notifications">✕</button>
+              </div>
+              <div style={{ overflowY: "auto", flex: 1, paddingRight: "2px" }}>
+                {notificationsList.length === 0 ? (
+                  <div style={{ padding: "24px 14px", textAlign: "center", color: "#64748b", fontSize: "13px", background: "#f8fafc", borderRadius: "12px", border: "1px dashed #cbd5e1" }}>
+                    <span style={{ fontSize: "24px" }}>🎉</span>
+                    <p style={{ margin: "6px 0 0 0", fontWeight: "700" }}>No notifications right now. You are all up to date!</p>
+                  </div>
+                ) : (
+                  notificationsList.map((notif) => (
+                    <button
+                      key={notif.id}
+                      type="button"
+                      onClick={() => {
+                        if (notif.actionTab) setActiveTab(notif.actionTab);
+                        setShowNotifDropdown(false);
+                      }}
+                      style={{
+                        width: "100%",
+                        textAlign: "left",
+                        padding: "11px 13px",
+                        borderRadius: "12px",
+                        marginBottom: "8px",
+                        background: notif.type === "rejected"
+                          ? "#fef2f2"
+                          : notif.type === "approved"
+                            ? "#f0fdf4"
+                            : notif.type === "followup"
+                              ? "#eff6ff"
+                              : "#f8fafc",
+                        border: notif.type === "rejected"
+                          ? "1.5px solid #fca5a5"
+                          : notif.type === "approved"
+                            ? "1.5px solid #86efac"
+                            : notif.type === "followup"
+                              ? "1.5px solid #93c5fd"
+                              : "1px solid #e2e8f0",
+                        cursor: "pointer"
+                      }}
+                    >
+                      <div style={{ display: "flex", alignItems: "center", gap: "6px", marginBottom: "4px" }}>
+                        <span>{notif.icon}</span>
+                        <strong style={{
+                          fontSize: "13px",
+                          color: notif.type === "rejected"
+                            ? "#b91c1c"
+                            : notif.type === "approved"
+                              ? "#15803d"
+                              : notif.type === "followup"
+                                ? "#1e40af"
+                                : "#0f172a"
+                        }}>
+                          {notif.title}
+                        </strong>
+                      </div>
+                      <p style={{ margin: 0, fontSize: "12.5px", color: "#334155", lineHeight: "1.45" }}>
+                        {notif.message}
+                      </p>
+                    </button>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        )
+      }
+
+      {/* ================================================================= */}
+      {/* OPTIONAL WHATSAPP SEND PROMPT AFTER CONFIRMING VISIT REQUEST */}
+      {/* ================================================================= */}
+      {
+        submittedApptWaPrompt && (
+          <div className="patient-submodal-overlay" style={{ zIndex: 10015 }} onClick={() => setSubmittedApptWaPrompt(null)}>
+            <div
+              className="patient-submodal-card"
+              onClick={(e) => e.stopPropagation()}
+              style={{ maxWidth: "430px", width: "94%", borderRadius: "20px", border: "2px solid #2E6CF6", padding: "18px 20px" }}
+            >
+              <div className="submodal-head" style={{ borderBottom: "1.5px solid #e2e8f0", paddingBottom: "10px", marginBottom: "12px" }}>
+                <h3 style={{ margin: 0, fontSize: "16.5px", fontWeight: "900", color: "#0f172a" }}>
+                  ✅ Appointment Request Sent!
+                </h3>
+                <button
+                  type="button"
+                  className="submodal-close"
+                  onClick={() => setSubmittedApptWaPrompt(null)}
+                  aria-label="Close"
+                  style={{ background: "#f1f5f9", border: "1px solid #cbd5e1", borderRadius: "8px", width: "32px", height: "32px", fontWeight: "900", cursor: "pointer", color: "#0f172a" }}
+                >
+                  ✕
+                </button>
+              </div>
+              <div style={{ background: "#f8fafc", border: "1.5px solid #cbd5e1", borderRadius: "12px", padding: "12px 14px", marginBottom: "14px", fontSize: "13px", color: "#1e293b", lineHeight: 1.5 }}>
+                <div><strong>📅 Date:</strong> {submittedApptWaPrompt.date}</div>
+                <div><strong>⏰ Time Slot:</strong> {submittedApptWaPrompt.time}</div>
+                <div><strong>🎯 Reason:</strong> {submittedApptWaPrompt.reason}</div>
+                <div style={{ marginTop: "6px", color: "#b45309", fontWeight: "800" }}>⏳ Status: Pending Doctor Confirmation</div>
+              </div>
+              <p style={{ margin: "0 0 14px 0", fontSize: "12.5px", color: "#475569", lineHeight: 1.45 }}>
+                Would you like to send this appointment message directly to Dr. Satyam Vishwakarma on WhatsApp, or tap <strong>✕</strong> to close?
+              </p>
+              <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+                <a
+                  href={`https://api.whatsapp.com/send?phone=919793093316&text=${encodeURIComponent(
+                    `Namaste Dr. Satyam Vishwakarma ji 🙏\n\nI have requested a follow-up physiotherapy appointment via Patient Portal:\n👤 *Patient:* ${patientProfile?.name || "Patient"} (${patientProfile?.patientId || "VPR"})\n📅 *Date:* ${submittedApptWaPrompt.date}\n⏰ *Time Slot:* ${submittedApptWaPrompt.time}\n🎯 *Focus:* ${submittedApptWaPrompt.reason}\n\nKindly confirm my slot. Thank you!`
+                  )}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={() => setSubmittedApptWaPrompt(null)}
+                  style={{
+                    width: "100%",
+                    boxSizing: "border-box",
+                    background: "linear-gradient(135deg, #16a34a, #15803d)",
+                    color: "#ffffff",
+                    borderRadius: "12px",
+                    padding: "13px 16px",
+                    fontSize: "14px",
+                    fontWeight: "800",
+                    textDecoration: "none",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: "8px",
+                    boxShadow: "0 4px 12px rgba(22, 163, 74, 0.3)"
+                  }}
+                >
+                  <span>💬 Send Appointment Message to Doctor on WhatsApp</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setSubmittedApptWaPrompt(null)}
+                  style={{
+                    width: "100%",
+                    background: "#f1f5f9",
+                    color: "#334155",
+                    border: "1px solid #cbd5e1",
+                    borderRadius: "10px",
+                    padding: "10px 14px",
+                    fontSize: "13px",
+                    fontWeight: "700",
+                    cursor: "pointer"
+                  }}
+                >
+                  Close (Don't Send on WhatsApp)
                 </button>
               </div>
             </div>

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { patientApi } from "./apiService";
-import { downloadReceiptPDF, cleanDateOnly, cleanTimeOnly, cleanFeeAmount } from "./receiptUtils";
+import { downloadReceiptPDF, cleanDateOnly, cleanTimeOnly, cleanFeeAmount, parseDateToTimestampIST } from "./receiptUtils";
 import { CLINIC_LOGO_B64 } from "./pdfAssets";
 import { PatientAvatar } from "./PatientAvatar";
 import ErrorBoundary from "./ErrorBoundary";
@@ -572,6 +572,20 @@ export default function PatientPortal({ onClose, themeProps }) {
   }, [recordsData?.visits]);
 
   const latestVisit = sortedVisits[0] || null;
+  const completedJourney = useMemo(() => {
+    const firstRaw = patientProfile?.dailyCourseStartDate || sortedVisits[sortedVisits.length - 1]?.date || patientProfile?.registrationDate;
+    const endRaw = patientProfile?.treatmentCompletedDate || patientProfile?.dailyCourseEndDate || sortedVisits[0]?.date || firstRaw;
+    const startDate = cleanDateOnly(firstRaw) || "—";
+    const endDate = cleanDateOnly(endRaw) || startDate;
+    const startTs = parseDateToTimestampIST(firstRaw);
+    const endTs = parseDateToTimestampIST(endRaw);
+    const durationDays = (startTs && endTs && endTs >= startTs)
+      ? Math.max(1, Math.round((endTs - startTs) / 86400000) + 1)
+      : 1;
+    const visitsCount = Math.max(sortedVisits.length, Number(patientProfile?.totalVisits) || 0, 1);
+    const condition = patientProfile?.recoveredCondition || latestVisit?.diagnosis || patientProfile?.firstVisitReason || "Physiotherapy Rehabilitation";
+    return { startDate, endDate, durationDays, visitsCount, condition };
+  }, [patientProfile, sortedVisits, latestVisit]);
 
   // Pending appointments count (strictly 0 if patient is completed / discharged)
   const pendingAppointmentsCount = useMemo(() => {
@@ -1331,8 +1345,28 @@ export default function PatientPortal({ onClose, themeProps }) {
                     </h3>
 
                     <p style={{ fontSize: "12.5px", lineHeight: "1.5", margin: "0 0 10px 0", color: "#1e293b", fontWeight: "600" }}>
-                      Congratulations <strong>{patientDisplayName}</strong>! All your visits, receipts, recovery calendar, exercises, and follow-up booking remain permanently accessible anytime.
+                      Congratulations <strong>{patientDisplayName}</strong>! Recovered from <strong>{completedJourney.condition}</strong> — all visits, receipts, exercises, and follow-up bookings remain permanently available.
                     </p>
+
+                    <div style={{
+                      display: "grid",
+                      gridTemplateColumns: "repeat(3, 1fr)",
+                      gap: "6px",
+                      marginBottom: "10px"
+                    }}>
+                      <div style={{ background: "#ffffff", border: "1px solid #a7f3d0", borderRadius: "10px", padding: "7px 8px", textAlign: "center" }}>
+                        <span style={{ display: "block", fontSize: "9.5px", fontWeight: "800", color: "#047857", textTransform: "uppercase" }}>Started</span>
+                        <strong style={{ fontSize: "11.5px", color: "#0f172a" }}>{completedJourney.startDate}</strong>
+                      </div>
+                      <div style={{ background: "#ffffff", border: "1px solid #a7f3d0", borderRadius: "10px", padding: "7px 8px", textAlign: "center" }}>
+                        <span style={{ display: "block", fontSize: "9.5px", fontWeight: "800", color: "#047857", textTransform: "uppercase" }}>Completed</span>
+                        <strong style={{ fontSize: "11.5px", color: "#0f172a" }}>{completedJourney.endDate}</strong>
+                      </div>
+                      <div style={{ background: "#ffffff", border: "1px solid #a7f3d0", borderRadius: "10px", padding: "7px 8px", textAlign: "center" }}>
+                        <span style={{ display: "block", fontSize: "9.5px", fontWeight: "800", color: "#047857", textTransform: "uppercase" }}>Total Visits</span>
+                        <strong style={{ fontSize: "11.5px", color: "#0f172a" }}>{completedJourney.visitsCount} ({completedJourney.durationDays}d)</strong>
+                      </div>
+                    </div>
 
                     <div style={{
                       background: "#ffffff",
@@ -2742,6 +2776,48 @@ export default function PatientPortal({ onClose, themeProps }) {
                     </div>
                   </div>
                 </div>
+
+                {/* 1B. COMPLETED TREATMENT JOURNEY CARD INSIDE MY PROFILE */}
+                {isPatientCompleted && (
+                  <div
+                    className="patient-profile-completed-journey"
+                    style={{
+                      background: "linear-gradient(135deg, #ffffff 0%, #ecfdf5 100%)",
+                      border: "1.5px solid #6ee7b7",
+                      borderRadius: "16px",
+                      padding: "16px 18px",
+                      marginBottom: "16px",
+                      boxShadow: "0 6px 20px rgba(5, 150, 105, 0.1)"
+                    }}
+                  >
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px", marginBottom: "10px" }}>
+                      <span style={{ background: "#059669", color: "#ffffff", padding: "4px 10px", borderRadius: "999px", fontSize: "10.5px", fontWeight: "900", textTransform: "uppercase" }}>
+                        🏆 Treatment Course Completed
+                      </span>
+                      <span style={{ fontSize: "12px", fontWeight: "800", color: "#065f46" }}>
+                        {completedJourney.visitsCount} {completedJourney.visitsCount === 1 ? "Visit" : "Visits"} • {completedJourney.durationDays} {completedJourney.durationDays === 1 ? "Day" : "Days"}
+                      </span>
+                    </div>
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: "10px" }}>
+                      <div style={{ background: "#ffffff", border: "1px solid #a7f3d0", borderRadius: "10px", padding: "9px 12px" }}>
+                        <span style={{ display: "block", fontSize: "10.5px", fontWeight: "800", color: "#047857", textTransform: "uppercase" }}>📅 Start Date</span>
+                        <strong style={{ fontSize: "13.5px", color: "#0f172a" }}>{completedJourney.startDate}</strong>
+                      </div>
+                      <div style={{ background: "#ffffff", border: "1px solid #a7f3d0", borderRadius: "10px", padding: "9px 12px" }}>
+                        <span style={{ display: "block", fontSize: "10.5px", fontWeight: "800", color: "#047857", textTransform: "uppercase" }}>🏁 End Date</span>
+                        <strong style={{ fontSize: "13.5px", color: "#0f172a" }}>{completedJourney.endDate}</strong>
+                      </div>
+                      <div style={{ background: "#ffffff", border: "1px solid #a7f3d0", borderRadius: "10px", padding: "9px 12px" }}>
+                        <span style={{ display: "block", fontSize: "10.5px", fontWeight: "800", color: "#047857", textTransform: "uppercase" }}>🩺 Completed In</span>
+                        <strong style={{ fontSize: "13.5px", color: "#0f172a" }}>{completedJourney.visitsCount} {completedJourney.visitsCount === 1 ? "Visit" : "Visits"} ({completedJourney.durationDays} {completedJourney.durationDays === 1 ? "Day" : "Days"})</strong>
+                      </div>
+                      <div style={{ background: "#ffffff", border: "1px solid #a7f3d0", borderRadius: "10px", padding: "9px 12px" }}>
+                        <span style={{ display: "block", fontSize: "10.5px", fontWeight: "800", color: "#047857", textTransform: "uppercase" }}>🌟 Recovered From</span>
+                        <strong style={{ fontSize: "13px", color: "#064e3b" }}>{completedJourney.condition}</strong>
+                      </div>
+                    </div>
+                  </div>
+                )}
 
                 {/* 2. DEMOGRAPHICS DETAILS BOXES */}
                 <div style={{

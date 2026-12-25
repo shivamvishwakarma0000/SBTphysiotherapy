@@ -7356,14 +7356,28 @@ _(Saved in patient clinic records)_`;
                     </span>
                     <span style={{
                       fontSize: "11.5px",
-                      background: selectedPatient.status === "Waiting for Doctor" ? "rgba(245, 158, 11, 0.24)" : "rgba(255, 255, 255, 0.16)",
-                      color: selectedPatient.status === "Waiting for Doctor" ? "#fde68a" : "#dbeafe",
-                      border: "1px solid rgba(255,255,255,0.25)",
+                      background: selectedPatient.status === "Waiting for Doctor"
+                        ? "rgba(245, 158, 11, 0.24)"
+                        : (selectedPatient.status || "").toLowerCase().includes("complete")
+                          ? "rgba(16, 185, 129, 0.28)"
+                          : "rgba(255, 255, 255, 0.16)",
+                      color: selectedPatient.status === "Waiting for Doctor"
+                        ? "#fde68a"
+                        : (selectedPatient.status || "").toLowerCase().includes("complete")
+                          ? "#6ee7b7"
+                          : "#dbeafe",
+                      border: (selectedPatient.status || "").toLowerCase().includes("complete")
+                        ? "1px solid rgba(110, 231, 183, 0.55)"
+                        : "1px solid rgba(255,255,255,0.25)",
                       padding: "3px 9px",
                       borderRadius: "999px",
                       fontWeight: "800"
                     }}>
-                      {selectedPatient.status === "Waiting for Doctor" ? "⏳ Waiting Queue" : (selectedPatient.status || "Active")}
+                      {selectedPatient.status === "Waiting for Doctor"
+                        ? "⏳ Waiting Queue"
+                        : (selectedPatient.status || "").toLowerCase().includes("complete")
+                          ? "✅ Discharged & Recovered"
+                          : (selectedPatient.status || "Active")}
                     </span>
                   </div>
 
@@ -7535,32 +7549,108 @@ _(Saved in patient clinic records)_`;
                   />
                 </div>
               )}
-              {/* BIG RECOVERY & TREATMENT COMPLETE CELEBRATION BOX */}
-              {selectedPatient.status === "Completed" && (
-                <div style={{
-                  background: "linear-gradient(135deg, #064e3b 0%, #047857 50%, #059669 100%)",
-                  borderRadius: "14px",
-                  padding: "20px 22px",
-                  color: "#ffffff",
-                  marginBottom: "16px",
-                  boxShadow: "0 8px 24px rgba(4, 120, 87, 0.35)",
-                  border: "2px solid #34d399",
-                  textAlign: "center"
-                }}>
-                  <div style={{ fontSize: "36px", marginBottom: "6px" }}>🎉 🏆 🌟</div>
-                  <h3 style={{ fontSize: "22px", fontWeight: "900", margin: "0 0 6px 0", color: "#ffffff", letterSpacing: "-0.3px" }}>
-                    Treatment Course Completed &amp; Recovered!
-                  </h3>
-                  <p style={{ fontSize: "15px", lineHeight: "1.5", margin: "0 0 10px 0", color: "#ecfdf5", fontWeight: "600" }}>
-                    Your treatment is over and you are recovered with <strong>{selectedPatient.recoveredCondition || selectedPatient.firstVisitReason || selectedPatient.reasonForVisit || selectedPatient.complaint || "your health problem"}</strong>!
-                  </p>
-                  <div style={{ display: "inline-flex", gap: "10px", alignItems: "center", background: "rgba(0,0,0,0.2)", padding: "6px 14px", borderRadius: "20px", fontSize: "12px", color: "#a7f3d0" }}>
-                    <span>Completed on: {selectedPatient.treatmentCompletedDate || "Recently"}</span>
-                    <span>•</span>
-                    <span>Status: Discharged / Recovered</span>
+              {/* CLEAN PROFESSIONAL DISCHARGE & RECOVERY TIMELINE CARD */}
+              {(selectedPatient.status === "Completed" || (selectedPatient.status || "").toLowerCase().includes("complete")) && (() => {
+                const chronologicalVisits = [...(patientVisits || [])]
+                  .filter(v => v && v.date)
+                  .sort((a, b) => parseDateToTimestampIST(a.date) - parseDateToTimestampIST(b.date));
+                const rawStart = selectedPatient.dailyCourseStartDate || chronologicalVisits[0]?.date || selectedPatient.registrationDate;
+                const rawEnd = selectedPatient.treatmentCompletedDate || selectedPatient.dailyCourseEndDate || chronologicalVisits[chronologicalVisits.length - 1]?.date || rawStart;
+                const startDisp = cleanDateOnly(rawStart) || "—";
+                const endDisp = cleanDateOnly(rawEnd) || startDisp;
+                const startTs = parseDateToTimestampIST(rawStart);
+                const endTs = parseDateToTimestampIST(rawEnd);
+                const durationDays = (startTs && endTs && endTs >= startTs)
+                  ? Math.max(1, Math.round((endTs - startTs) / 86400000) + 1)
+                  : 1;
+                const totalVisitCount = Math.max(patientVisits.length, Number(selectedPatient.totalVisits) || 0, 1);
+                const totalPaid = (patientVisits || []).reduce((acc, v) => {
+                  const num = parseInt(String(v?.fee || "0").replace(/\D/g, ""), 10);
+                  return acc + (isNaN(num) ? 0 : num);
+                }, 0);
+                const recCondition = selectedPatient.recoveredCondition || selectedPatient.lastDiagnosis || selectedPatient.firstVisitReason || selectedPatient.reasonForVisit || "Full Mobility Restored";
+
+                return (
+                  <div
+                    className="doctor-completed-summary-card"
+                    style={{
+                      background: "linear-gradient(135deg, #ffffff 0%, #ecfdf5 100%)",
+                      borderRadius: "16px",
+                      padding: "16px 18px",
+                      marginBottom: "16px",
+                      boxShadow: "0 8px 24px rgba(5, 150, 105, 0.12)",
+                      border: "1.5px solid #6ee7b7",
+                      color: "#0f172a"
+                    }}
+                  >
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px", marginBottom: "10px" }}>
+                      <span style={{
+                        fontSize: "11px",
+                        fontWeight: "900",
+                        background: "#059669",
+                        color: "#ffffff",
+                        padding: "4px 11px",
+                        borderRadius: "999px",
+                        letterSpacing: "0.04em",
+                        textTransform: "uppercase"
+                      }}>
+                        🏆 Discharged &amp; Recovered Summary
+                      </span>
+                      <span style={{
+                        fontSize: "12px",
+                        fontWeight: "800",
+                        color: "#065f46",
+                        background: "#d1fae5",
+                        padding: "4px 10px",
+                        borderRadius: "999px",
+                        border: "1px solid #6ee7b7"
+                      }}>
+                        Completed in {totalVisitCount} {totalVisitCount === 1 ? "Visit" : "Visits"} • {durationDays} {durationDays === 1 ? "Day" : "Days"}
+                      </span>
+                    </div>
+
+                    <div style={{
+                      display: "grid",
+                      gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
+                      gap: "10px"
+                    }}>
+                      <div style={{ background: "#ffffff", padding: "10px 12px", borderRadius: "11px", border: "1px solid #a7f3d0" }}>
+                        <span style={{ fontSize: "10.5px", color: "#047857", fontWeight: "800", display: "block", textTransform: "uppercase" }}>📅 Start Date</span>
+                        <strong style={{ fontSize: "14px", color: "#0f172a" }}>{startDisp}</strong>
+                      </div>
+                      <div style={{ background: "#ffffff", padding: "10px 12px", borderRadius: "11px", border: "1px solid #a7f3d0" }}>
+                        <span style={{ fontSize: "10.5px", color: "#047857", fontWeight: "800", display: "block", textTransform: "uppercase" }}>🏁 End / Discharge Date</span>
+                        <strong style={{ fontSize: "14px", color: "#0f172a" }}>{endDisp}</strong>
+                      </div>
+                      <div style={{ background: "#ffffff", padding: "10px 12px", borderRadius: "11px", border: "1px solid #a7f3d0" }}>
+                        <span style={{ fontSize: "10.5px", color: "#047857", fontWeight: "800", display: "block", textTransform: "uppercase" }}>🩺 Total Sessions</span>
+                        <strong style={{ fontSize: "14px", color: "#0f172a" }}>{totalVisitCount} {totalVisitCount === 1 ? "Visit" : "Visits"} ({durationDays} {durationDays === 1 ? "Day" : "Days"})</strong>
+                      </div>
+                      <div style={{ background: "#ffffff", padding: "10px 12px", borderRadius: "11px", border: "1px solid #a7f3d0" }}>
+                        <span style={{ fontSize: "10.5px", color: "#047857", fontWeight: "800", display: "block", textTransform: "uppercase" }}>🌟 Recovered Condition</span>
+                        <strong style={{ fontSize: "13.5px", color: "#064e3b" }}>{recCondition}</strong>
+                      </div>
+                    </div>
+
+                    <div style={{
+                      marginTop: "10px",
+                      paddingTop: "8px",
+                      borderTop: "1px dashed #a7f3d0",
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      flexWrap: "wrap",
+                      gap: "6px",
+                      fontSize: "12px",
+                      color: "#065f46",
+                      fontWeight: "700"
+                    }}>
+                      <span>✅ Recovery Outcome: Clinically Discharged by Dr. Satyam Vishwakarma</span>
+                      {totalPaid > 0 && <span>💰 Total Settled: ₹{totalPaid}</span>}
+                    </div>
                   </div>
-                </div>
-              )}
+                );
+              })()}
               {/* 2. BOXY TILES GRID (Matching Doctor Dashboard Box Aesthetic) */}
               <div style={{
                 display: "grid",
@@ -8090,40 +8180,7 @@ _(Saved in patient clinic records)_`;
                 )}
               </div>
 
-              {/* Treatment Course Summary for Completed Patient */}
-              {selectedPatient.status === "Completed" && (
-                <div style={{
-                  background: "linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%)",
-                  border: "2px solid #16a34a",
-                  borderRadius: "14px",
-                  padding: "16px 20px",
-                  marginBottom: "16px",
-                  boxShadow: "0 4px 14px rgba(22, 163, 74, 0.12)"
-                }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px", marginBottom: "8px" }}>
-                    <span style={{ fontSize: "12px", fontWeight: "800", background: "#16a34a", color: "#ffffff", padding: "4px 10px", borderRadius: "6px", textTransform: "uppercase" }}>
-                      🏁 Discharged &amp; Recovered Patient Summary
-                    </span>
-                    <span style={{ fontSize: "12px", fontWeight: "800", color: "#15803d" }}>
-                      Total {patientVisits.length} Clinical Sessions Logged
-                    </span>
-                  </div>
-                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "10px", marginTop: "10px" }}>
-                    <div style={{ background: "#ffffff", padding: "10px 12px", borderRadius: "8px", border: "1px solid #86efac" }}>
-                      <span style={{ fontSize: "11px", color: "#15803d", fontWeight: "700", display: "block" }}>TREATMENT START</span>
-                      <strong style={{ fontSize: "13.5px", color: "#0f172a" }}>{cleanDateOnly(selectedPatient.dailyCourseStartDate || selectedPatient.registrationDate || patientVisits[patientVisits.length - 1]?.date)}</strong>
-                    </div>
-                    <div style={{ background: "#ffffff", padding: "10px 12px", borderRadius: "8px", border: "1px solid #86efac" }}>
-                      <span style={{ fontSize: "11px", color: "#15803d", fontWeight: "700", display: "block" }}>TREATMENT COMPLETED</span>
-                      <strong style={{ fontSize: "13.5px", color: "#0f172a" }}>{cleanDateOnly(selectedPatient.treatmentCompletedDate || selectedPatient.dailyCourseEndDate || patientVisits[0]?.date)}</strong>
-                    </div>
-                    <div style={{ background: "#ffffff", padding: "10px 12px", borderRadius: "8px", border: "1px solid #86efac" }}>
-                      <span style={{ fontSize: "11px", color: "#15803d", fontWeight: "700", display: "block" }}>RECOVERY CONDITION</span>
-                      <strong style={{ fontSize: "13.5px", color: "#0f172a" }}>{selectedPatient.recoveredCondition || selectedPatient.diagnosis || selectedPatient.firstVisitReason || "Full Mobility Restored"}</strong>
-                    </div>
-                  </div>
-                </div>
-              )}
+              {/* Completed summary is rendered cleanly at top of profile-body above */}
 
               {/* 4. COLLAPSIBLE OPTIONAL DAILY REHAB COURSE PROTOCOL */}
               {selectedPatient.status !== "Completed" && (

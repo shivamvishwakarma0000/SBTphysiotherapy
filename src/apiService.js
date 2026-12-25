@@ -1769,6 +1769,10 @@ export const api = {
     } catch (_) {}
     const todayStr = getTodayISTIso();
     const intakeTimeStr = cleanTimeOnly(payload.visitTime || payload.intakeTime) || getNowISTTimeStr();
+    const hasFeeVal = payload.fee !== undefined && payload.fee !== null && String(payload.fee).trim() !== "";
+    const normalizedFee = hasFeeVal
+      ? (String(payload.fee).startsWith("₹") ? String(payload.fee).trim() : `₹${String(payload.fee).replace(/[^0-9]/g, "") || "0"}`)
+      : "₹200";
 
     const newPatient = {
       patientId: newId,
@@ -1784,12 +1788,14 @@ export const api = {
       duration: (payload.duration || "").trim(),
       isFirstTime: payload.isFirstTime || "Yes",
       complaint: (payload.complaint || "").trim(),
+      referredBy: (payload.referredBy || "Self / Walk-in").trim(),
       registrationDate: todayStr,
       intakeTime: intakeTimeStr,
       status: "Waiting for Doctor",
       totalVisits: 0,
       lastVisitDate: todayStr,
-      lastFee: payload.fee ? (String(payload.fee).startsWith("₹") ? payload.fee : `₹${String(payload.fee).replace(/[^0-9]/g, "")}`) : "₹200",
+      fee: normalizedFee,
+      lastFee: normalizedFee,
       paymentMode: normalizePaymentMode(payload.paymentMode),
       _pendingCloudSync: true
     };
@@ -1847,7 +1853,7 @@ export const api = {
       supabaseUpsertPatient(newPatient).catch(err => console.warn("Supabase patient create notice:", err));
     } catch (_) {}
 
-    if (payload.instantQueue) {
+    if (payload.instantQueue !== false) {
       syncToGoogleSheets("sync_patient", newPatient).catch(() => {});
     } else {
       await Promise.race([

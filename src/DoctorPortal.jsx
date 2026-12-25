@@ -1960,7 +1960,7 @@ export default function DoctorPortal({ onClose, themeProps }) {
     setDuplicateExistingPatient(null);
     setEnrollLoading(true);
     try {
-      const data = await api.createPatient(newPatientForm);
+      const data = await api.createPatient({ ...newPatientForm, instantQueue: true });
 
       // Immediately reflect newly enrolled patient in UI & Waiting Queue before background refresh
       if (data && data.patient) {
@@ -1971,6 +1971,7 @@ export default function DoctorPortal({ onClose, themeProps }) {
       }
       setWaitingSearchQuery("");
       setActiveTab("waiting");
+      setEnrollLoading(false);
 
       // Refresh summaries cleanly in background
       fetchStats();
@@ -1991,8 +1992,10 @@ export default function DoctorPortal({ onClose, themeProps }) {
         reasonForVisit: "Spine & Back Pain",
         reasonForVisitSelect: "Spine & Back Pain",
         duration: "1 to 2 Weeks",
+        durationSelect: "1 to 2 Weeks",
         complaint: "",
         referredBy: "Self / Walk-in",
+        referredBySelect: "Self / Walk-in",
         visitTime: getNowTimeStr(),
         visitTimeSelect: "Custom",
         fee: "200",

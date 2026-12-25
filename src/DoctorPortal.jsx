@@ -18,6 +18,7 @@ import {
   dismissPatientReview,
   generateReviewWhatsAppMessage,
   getReviewWhatsAppUrl,
+  normalizePaymentMode,
   restoreFromGoogleSheets,
   fastCloudSync,
   syncPublicReviewsFromCloud,
@@ -46,6 +47,49 @@ import PatientVisitCalendar from "./PatientVisitCalendar";
 import ClinicLeafletMap, { CLINIC_SHARE_URL, CLINIC_EXACT_LOCATION } from "./ClinicLeafletMap";
 import RefreshCircleIcon from "./RefreshCircleIcon";
 
+
+// =============================================================================
+// REUSABLE 1-TAP PAYMENT MODE SLIDER (CASH DEFAULT <-> UPI) FOR DOCTOR PORTAL
+// =============================================================================
+function PaymentModeSlider({ value = "Cash", onChange, compact = false, label = "💳 Payment Mode" }) {
+  const activeMode = normalizePaymentMode(value);
+  const isUpi = activeMode === "UPI";
+  return (
+    <div
+      className={`pm-slider-wrap ${compact ? "is-compact" : ""}`}
+      onClick={(e) => e.stopPropagation()}
+    >
+      <span className="pm-slider-label">{label}</span>
+      <div
+        className={`pm-slider-track ${isUpi ? "is-upi" : "is-cash"}`}
+        role="group"
+        aria-label="Payment Mode Toggle"
+      >
+        <div className="pm-slider-thumb" aria-hidden="true" />
+        <button
+          type="button"
+          className={`pm-slider-btn ${!isUpi ? "active" : ""}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            if (onChange) onChange("Cash");
+          }}
+        >
+          💵 Cash
+        </button>
+        <button
+          type="button"
+          className={`pm-slider-btn ${isUpi ? "active" : ""}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            if (onChange) onChange("UPI");
+          }}
+        >
+          📲 UPI
+        </button>
+      </div>
+    </div>
+  );
+}
 
 // =============================================================================
 // SMART AI CLINICAL PHYSIOTHERAPY PROTOCOL PROGRESSION ENGINE
@@ -393,6 +437,7 @@ export default function DoctorPortal({ onClose, themeProps }) {
     date: "",
     time: "",
     fee: "200",
+    paymentMode: "Cash",
     reason: "",
     diagnosis: "",
     treatmentNotes: "",
@@ -964,7 +1009,8 @@ export default function DoctorPortal({ onClose, themeProps }) {
     complaint: "",
     referredBy: "Self / Walk-in",
     visitTime: getNowTimeStr(),
-    fee: "200"
+    fee: "200",
+    paymentMode: "Cash"
   });
   const [enrollLoading, setEnrollLoading] = useState(false);
   const [enrollError, setEnrollError] = useState("");
@@ -982,6 +1028,7 @@ export default function DoctorPortal({ onClose, themeProps }) {
     diagnosis: "Lumbar Spondylosis (L4-L5 Disc Bulge) with Muscle Spasm",
     treatmentNotes: "IFT + Ultrasonic therapy applied for 15 mins. Core isometric exercises taught.",
     fee: "200",
+    paymentMode: "Cash",
     followUpDate: "",
     followUpTime: ""
   });
@@ -997,6 +1044,7 @@ export default function DoctorPortal({ onClose, themeProps }) {
     diagnosis: "",
     treatmentNotes: "Electrotherapy + manual decompression + targeted postural re-education.",
     fee: "200",
+    paymentMode: "Cash",
     followUpDate: "",
     followUpTime: "",
     status: "Completed"
@@ -1982,7 +2030,8 @@ export default function DoctorPortal({ onClose, themeProps }) {
         referredBy: "Self / Walk-in",
         visitTime: getNowTimeStr(),
         visitTimeSelect: "Custom",
-        fee: "200"
+        fee: "200",
+        paymentMode: "Cash"
       });
 
       setShareFeedback(`✅ Patient ${data.patient.name} (${data.patient.patientId}) enrolled and added to Waiting Queue!`);
@@ -2046,6 +2095,7 @@ export default function DoctorPortal({ onClose, themeProps }) {
       diagnosis: patient.lastDiagnosis || protocol.diagnosis || initialConcern,
       treatmentNotes: protocol.treatment || "Manual spinal decompression, electrotherapy & guided motor rehab.",
       fee: defaultFee,
+      paymentMode: normalizePaymentMode(patient.paymentMode),
       followUpDate: tomorrowStr,
       followUpTime: "10:30 AM",
       status: "Completed"
@@ -2118,6 +2168,7 @@ export default function DoctorPortal({ onClose, themeProps }) {
       diagnosis: patient.firstVisitReason ? `${patient.firstVisitReason} (Active Rehabilitation)` : "Lumbar Spondylosis (L4-L5 Disc Bulge)",
       treatmentNotes: "Electrotherapy (IFT) + Targeted manual decompression + Isometric strengthening exercises.",
       fee: initialFee || "200",
+      paymentMode: normalizePaymentMode(patient.paymentMode),
       followUpDate: "",
       followUpTime: ""
     });
@@ -2254,7 +2305,7 @@ export default function DoctorPortal({ onClose, themeProps }) {
       // Immediately update local React state so UI updates instantly without any waiting room flicker!
       setPatients(prev => prev.map(p =>
         p.patientId === data.patient.patientId
-          ? { ...p, status: "Active", totalVisits: data.patient.totalVisits || 1, lastVisitDate: data.visit.date, lastFee: data.visit.fee }
+          ? { ...p, status: "Active", totalVisits: data.patient.totalVisits || 1, lastVisitDate: data.visit.date, lastFee: data.visit.fee, paymentMode: data.patient.paymentMode || normalizePaymentMode(consultForm.paymentMode) }
           : p
       ));
 
@@ -2344,17 +2395,28 @@ export default function DoctorPortal({ onClose, themeProps }) {
     setActiveTab("new-patient");
   };
 
+  const handleUpdatePatientPaymentMode = async (patient, nextMode) => {
+    if (!patient || !patient.patientId) return;
+    const mode = normalizePaymentMode(nextMode);
+    setPatients((prev) =>
+      prev.map((p) => (p.patientId === patient.patientId ? { ...p, paymentMode: mode } : p))
+    );
+    setSelectedPatient((prev) =>
+      prev && prev.patientId === patient.patientId ? { ...prev, paymentMode: mode } : prev
+    );
+    setLeadActionToast(`${mode === "UPI" ? "📲" : "💵"} Payment mode set to ${mode} for ${patient.name}`);
+    setTimeout(() => setLeadActionToast(""), 2600);
+    try {
+      await api.updatePatient(patient.patientId, { paymentMode: mode });
+    } catch (e) {
+      console.warn("Payment mode sync notice:", e);
+    }
+  };
+
   const openPatientProfile = async (patientId, focusReceipts = false) => {
     try {
       const data = await api.getPatientDetails(patientId);
       if (data.ok) {
-        const hasNoVisits = (!data.visits || data.visits.length === 0) && (data.patient.totalVisits || 0) === 0;
-        const isWaiting = data.patient.status === "Waiting for Doctor" && hasNoVisits;
-        if (isWaiting) {
-          alert(`Patient ${data.patient.name} (${data.patient.patientId}) is currently in the Waiting Queue and has not completed doctor consultation yet. Opening consultation room now.`);
-          handleOpenConsultationModal(data.patient);
-          return;
-        }
         if (data.patient?.registrationDate && (data.patient.registrationDate.includes("2000") || data.patient.registrationDate.includes("1899"))) {
           data.patient.registrationDate = data.patient.registrationDate.replace(/2000/g, "2026").replace(/1899/g, "2026");
           api.updatePatient(data.patient.patientId, { registrationDate: data.patient.registrationDate }).catch(() => {});
@@ -2654,6 +2716,7 @@ export default function DoctorPortal({ onClose, themeProps }) {
       diagnosis: `Clinical Evaluation for ${enquiry.painArea || "Physiotherapy"}`,
       treatmentNotes: "Patient enrolled via website Direct Intake into Waiting Queue.",
       fee: "200",
+      paymentMode: "Cash",
       followUpDate: "As Advised"
     });
   };
@@ -2684,6 +2747,7 @@ export default function DoctorPortal({ onClose, themeProps }) {
         reasonForVisit: convertingLeadForm.reasonForVisit || "Physiotherapy Consultation",
         complaint: convertingLeadForm.complaint || "",
         fee: cleanFee,
+        paymentMode: normalizePaymentMode(convertingLeadForm.paymentMode),
         visitTime: intakeClock,
         intakeTime: intakeClock,
         status: "Waiting for Doctor",
@@ -2697,6 +2761,7 @@ export default function DoctorPortal({ onClose, themeProps }) {
         patientId: pRes.patientId || `VPR-${Date.now().toString().slice(-4)}`,
         fee: cleanFee,
         lastFee: `₹${cleanFee}`,
+        paymentMode: normalizePaymentMode(convertingLeadForm.paymentMode),
         intakeTime: intakeClock,
         status: "Waiting for Doctor",
         totalVisits: 0
@@ -2706,6 +2771,7 @@ export default function DoctorPortal({ onClose, themeProps }) {
         ...createdPatient,
         fee: createdPatient.fee || cleanFee,
         lastFee: createdPatient.lastFee || `₹${cleanFee}`,
+        paymentMode: normalizePaymentMode(createdPatient.paymentMode || convertingLeadForm.paymentMode),
         intakeTime: createdPatient.intakeTime || intakeClock,
         status: "Waiting for Doctor",
         totalVisits: 0
@@ -2947,6 +3013,7 @@ export default function DoctorPortal({ onClose, themeProps }) {
       date: visit.date || getTodayISTIso(),
       time: cleanTimeOnly(visit.time) || getNowISTTimeStr(),
       fee: initialFee,
+      paymentMode: normalizePaymentMode(visit.paymentMode || selectedPatient?.paymentMode),
       reason: visit.reason || visit.treatmentGiven || "",
       diagnosis: visit.diagnosis || selectedPatient?.lastDiagnosis || selectedPatient?.firstVisitReason || "",
       treatmentNotes: visit.treatmentNotes || "",
@@ -2977,6 +3044,7 @@ export default function DoctorPortal({ onClose, themeProps }) {
         date: editReceiptForm.date,
         time: editReceiptForm.time,
         fee: feeFormatted,
+        paymentMode: normalizePaymentMode(editReceiptForm.paymentMode),
         reason: editReceiptForm.reason || "Physiotherapy Treatment",
         diagnosis: editReceiptForm.diagnosis || "Under Active Physiotherapy Management",
         treatmentNotes: editReceiptForm.treatmentNotes || "",
@@ -4181,6 +4249,10 @@ _(Saved in patient clinic records)_`;
                     Tap amount to select in 1 tap
                   </span>
                 </div>
+                <PaymentModeSlider
+                  value={newPatientForm.paymentMode || "Cash"}
+                  onChange={(mode) => setNewPatientForm({ ...newPatientForm, paymentMode: mode })}
+                />
                 <div style={{ display: "flex", gap: "8px", marginBottom: "10px", flexWrap: "wrap" }}>
                   {[
                     { val: "200", label: "₹200 (Default)" },
@@ -4387,8 +4459,13 @@ _(Saved in patient clinic records)_`;
                     </span>
                   </div>
 
-                  <div className="waiting-card-body">
-                    <h3 className="waiting-patient-name">{p.name}</h3>
+                  <div className="waiting-card-body" style={{ cursor: "pointer" }} onClick={() => openPatientProfile(p.patientId)} title="Tap to open patient overview">
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
+                      <h3 className="waiting-patient-name" style={{ margin: 0 }}>{p.name}</h3>
+                      <span style={{ fontSize: "11.5px", fontWeight: "800", color: "#1D4ED8", background: "#EFF6FF", border: "1px solid #BFDBFE", padding: "2px 8px", borderRadius: "999px", whiteSpace: "nowrap" }}>
+                        👁️ Overview
+                      </span>
+                    </div>
                     <p className="waiting-patient-sub">
                       {p.age} Yrs • {p.gender} • <strong>Phone:</strong> +91 {p.phone}
                     </p>
@@ -4397,6 +4474,15 @@ _(Saved in patient clinic records)_`;
                       <strong>🩺 Concern:</strong> {p.firstVisitReason || "Physiotherapy Consultation"}
                       {p.duration && <span> • ⏱️ {p.duration}</span>}
                       {p.isFirstTime && <span className="first-time-tag"> • First Visit</span>}
+                    </div>
+
+                    <div style={{ marginTop: "8px" }}>
+                      <PaymentModeSlider
+                        compact
+                        label={`💳 Fee ${p.lastFee || (p.fee ? `₹${String(p.fee).replace(/[^\d]/g, "")}` : "₹200")}`}
+                        value={p.paymentMode || "Cash"}
+                        onChange={(mode) => handleUpdatePatientPaymentMode(p, mode)}
+                      />
                     </div>
 
                     {p.complaint && (
@@ -4421,17 +4507,27 @@ _(Saved in patient clinic records)_`;
                         type="button"
                         className="secondary-btn"
                         disabled={processingQueuePatientId === p.patientId}
-                        style={{ flex: "1 1 auto", minWidth: 0, minHeight: "42px", height: "auto", background: "#ecfdf5", color: "#047857", border: "1.5px solid #86efac", fontSize: "12.5px", fontWeight: "800", padding: "9px 12px", borderRadius: "10px", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "5px", opacity: processingQueuePatientId === p.patientId ? 0.6 : 1 }}
+                        style={{ flex: "1 1 auto", minWidth: 0, minHeight: "42px", height: "auto", background: "#EFF6FF", color: "#1D4ED8", border: "1.5px solid #93C5FD", fontSize: "12.5px", fontWeight: "800", padding: "9px 10px", borderRadius: "10px", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "4px" }}
+                        onClick={() => openPatientProfile(p.patientId)}
+                        title="View Waiting Patient Overview & Payment Mode"
+                      >
+                        👁️ Overview
+                      </button>
+                      <button
+                        type="button"
+                        className="secondary-btn"
+                        disabled={processingQueuePatientId === p.patientId}
+                        style={{ flex: "1.4 1 auto", minWidth: 0, minHeight: "42px", height: "auto", background: "#ecfdf5", color: "#047857", border: "1.5px solid #86efac", fontSize: "12.5px", fontWeight: "800", padding: "9px 10px", borderRadius: "10px", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "5px", opacity: processingQueuePatientId === p.patientId ? 0.6 : 1 }}
                         onClick={() => handleDirectEnrollFromQueue(p)}
                         title="Directly mark enrolled & active"
                       >
-                        {processingQueuePatientId === p.patientId ? "⏳ Processing..." : "✅ Mark Enrolled & Active"}
+                        {processingQueuePatientId === p.patientId ? "⏳..." : "✅ Active"}
                       </button>
                       <button
                         type="button"
                         className="secondary-btn delete-action"
                         disabled={processingQueuePatientId === p.patientId}
-                        style={{ flex: "0 0 46px", width: "46px", minHeight: "42px", height: "auto", background: "#dc2626", color: "#ffffff", border: "1.5px solid #b91c1c", fontSize: "16px", fontWeight: "800", padding: "0", borderRadius: "10px", display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}
+                        style={{ flex: "0 0 42px", width: "42px", minHeight: "42px", height: "auto", background: "#dc2626", color: "#ffffff", border: "1.5px solid #b91c1c", fontSize: "16px", fontWeight: "800", padding: "0", borderRadius: "10px", display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}
                         onClick={() => handleDeletePatient(p.patientId, p.name)}
                         title="Cancel / Delete Intake"
                       >
@@ -5983,6 +6079,12 @@ _(Saved in patient clinic records)_`;
                         <span>💳 Consultation Fee (₹)</span>
                         <strong className="di-fee-preview">₹{String(convertingLeadForm.fee ?? "200").replace(/[^\d]/g, "") || "200"}</strong>
                       </div>
+                      <PaymentModeSlider
+                        compact
+                        label="Payment Mode"
+                        value={convertingLeadForm.paymentMode || "Cash"}
+                        onChange={(mode) => setConvertingLeadForm({ ...convertingLeadForm, paymentMode: mode })}
+                      />
                       <div className="di-chip-row">
                         {[
                           { val: "200", label: "₹200 (Default)" },
@@ -7087,16 +7189,16 @@ _(Saved in patient clinic records)_`;
         <div className="patient-profile-modal-overlay" style={{ overflowX: "hidden", boxSizing: "border-box" }}>
           <div className="patient-profile-card boxy-profile-card" style={{ maxWidth: "920px", width: "100%", maxHeight: "92vh", overflowY: "auto", overflowX: "hidden", borderRadius: "16px", boxSizing: "border-box" }}>
             
-            {/* 1. MASTER TOP HEADER BOX (Vector Avatar + Info + 1-Tap Daily Session Action) */}
+            {/* 1. MASTER TOP HEADER BOX (Clean Cobalt-Navy Hero + 2x2 Action Grid) */}
             <div className="profile-master-header-box" style={{
               position: "relative",
-              background: "linear-gradient(135deg, #071927, #0B2A3D)",
-              borderRadius: "14px",
+              background: "linear-gradient(135deg, #091E4A 0%, #0F2F7F 55%, #1D56E0 100%)",
+              borderRadius: "16px",
               padding: "18px 20px",
               color: "#ffffff",
-              marginBottom: "16px",
-              boxShadow: "0 6px 20px rgba(7, 25, 39, 0.25)",
-              border: "1px solid rgba(255, 255, 255, 0.1)"
+              marginBottom: "14px",
+              boxShadow: "0 10px 28px rgba(15, 47, 127, 0.25)",
+              border: "1px solid rgba(255, 255, 255, 0.14)"
             }}>
               {/* Top-Right Absolute Close button */}
               <button
@@ -7108,175 +7210,218 @@ _(Saved in patient clinic records)_`;
                   top: "14px",
                   right: "14px",
                   zIndex: 10,
-                  background: "#fee2e2",
-                  color: "#dc2626",
-                  border: "1.5px solid #fca5a5",
+                  background: "rgba(255, 255, 255, 0.16)",
+                  color: "#ffffff",
+                  border: "1.5px solid rgba(255, 255, 255, 0.36)",
                   width: "36px",
                   height: "36px",
-                  borderRadius: "8px",
+                  borderRadius: "10px",
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
                   fontSize: "16px",
-                  fontWeight: "800",
-                  cursor: "pointer",
-                  boxShadow: "0 2px 8px rgba(220, 38, 38, 0.2)",
-                  transition: "all 0.2s ease"
+                  fontWeight: "900",
+                  cursor: "pointer"
                 }}
                 title="Close Patient Profile"
               >
                 ✕
               </button>
 
-              <div style={{ display: "flex", alignItems: "center", gap: "16px", paddingRight: "44px" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "14px", paddingRight: "42px" }}>
                 {/* Left: Vector Avatar & Patient Key Demographics */}
-                <PatientAvatar patient={selectedPatient} size={70} />
+                <PatientAvatar patient={selectedPatient} size={66} />
                 <div style={{ minWidth: 0, flex: 1 }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", marginBottom: "4px" }}>
-                    <span className="patient-id-badge large" style={{ background: "rgba(16, 185, 129, 0.2)", color: "#34d399", border: "1px solid #059669", fontWeight: "800", fontSize: "12.5px" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: "7px", flexWrap: "wrap", marginBottom: "5px" }}>
+                    <span className="patient-id-badge large" style={{ background: "rgba(16, 185, 129, 0.22)", color: "#6ee7b7", border: "1px solid rgba(52, 211, 153, 0.55)", fontWeight: "800", fontSize: "12px", padding: "3px 9px", borderRadius: "999px" }}>
                       {selectedPatient.patientId}
                     </span>
-                    <span style={{ fontSize: "12px", background: "rgba(56, 189, 248, 0.15)", color: "#38bdf8", padding: "2px 8px", borderRadius: "6px", fontWeight: "700" }}>
-                      {selectedPatient.status || "Active"}
+                    <span style={{
+                      fontSize: "11.5px",
+                      background: selectedPatient.status === "Waiting for Doctor" ? "rgba(245, 158, 11, 0.24)" : "rgba(255, 255, 255, 0.16)",
+                      color: selectedPatient.status === "Waiting for Doctor" ? "#fde68a" : "#dbeafe",
+                      border: "1px solid rgba(255,255,255,0.25)",
+                      padding: "3px 9px",
+                      borderRadius: "999px",
+                      fontWeight: "800"
+                    }}>
+                      {selectedPatient.status === "Waiting for Doctor" ? "⏳ Waiting Queue" : (selectedPatient.status || "Active")}
                     </span>
                   </div>
                   
-                  <h2 style={{ margin: "2px 0 4px 0", fontSize: "22px", fontWeight: "800", color: "#ffffff", letterSpacing: "-0.3px", wordBreak: "break-word" }}>
+                  <h2 style={{ margin: "2px 0 4px 0", fontSize: "21px", fontWeight: "900", color: "#ffffff", letterSpacing: "-0.3px", wordBreak: "break-word" }}>
                     {selectedPatient.name}
                   </h2>
                   
-                  <div style={{ fontSize: "13px", color: "#cbd5e1", display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-                    <span>{selectedPatient.age} Yrs • {selectedPatient.gender}</span>
-                    <span>•</span>
-                    <a
-                      href={`tel:+91${selectedPatient.phone}`}
-                      style={{ color: "#38bdf8", textDecoration: "none", fontWeight: "700", display: "inline-flex", alignItems: "center", gap: "4px" }}
-                    >
-                      📞 +91 {selectedPatient.phone}
-                    </a>
+                  <div style={{ fontSize: "13px", color: "#dbeafe", display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+                    <span>{[selectedPatient.age ? `${selectedPatient.age} Yrs` : "", selectedPatient.gender || ""].filter(Boolean).join(" • ")}</span>
+                    {selectedPatient.phone && (
+                      <a
+                        href={`tel:+91${selectedPatient.phone}`}
+                        style={{ color: "#ffffff", background: "rgba(255,255,255,0.14)", border: "1px solid rgba(255,255,255,0.24)", padding: "2px 9px", borderRadius: "999px", textDecoration: "none", fontWeight: "800", fontSize: "12px", display: "inline-flex", alignItems: "center", gap: "4px" }}
+                      >
+                        📞 +91 {selectedPatient.phone}
+                      </a>
+                    )}
                   </div>
                 </div>
               </div>
 
-              {/* Action Toolbar on Master Header */}
-              <div style={{
-                display: "flex",
-                gap: "8px",
-                marginTop: "16px",
-                paddingTop: "14px",
-                borderTop: "1px solid rgba(255, 255, 255, 0.12)",
-                flexWrap: "wrap"
-              }}>
-                <button
-                  type="button"
-                  className="secondary-btn"
-                  style={{
-                    flex: "1 1 110px",
-                    minHeight: "44px",
-                    background: "rgba(56, 189, 248, 0.2)",
-                    color: "#e0f2fe",
-                    borderColor: "#38bdf8",
-                    fontWeight: "800"
-                  }}
-                  onClick={() => {
-                    const el = document.getElementById("doctor-receipts-hub");
-                    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
-                  }}
-                >
-                  🧾 Receipts ({patientVisits.length})
-                </button>
-                {selectedPatient.status !== "Completed" && (
+              {/* Clean Uniform 2-Column Action Grid on Master Header */}
+              <div className="profile-hero-btn-grid">
+                {selectedPatient.status === "Waiting for Doctor" ? (
                   <>
                     <button
                       type="button"
-                      className="primary-btn"
+                      className="profile-hero-action-btn span-2"
                       style={{
-                        flex: "2 1 180px",
-                        minHeight: "44px",
                         background: "linear-gradient(135deg, #10b981, #059669)",
-                        borderColor: "#059669",
+                        border: "none",
                         color: "#ffffff",
                         fontSize: "14px",
-                        fontWeight: "800",
-                        boxShadow: "0 4px 12px rgba(16, 185, 129, 0.4)",
-                        display: "inline-flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        gap: "6px"
+                        boxShadow: "0 6px 16px rgba(16, 185, 129, 0.42)"
                       }}
-                      onClick={() => handleOneClickDailyVisit(selectedPatient)}
-                      title="1-Tap Instant Daily Visit: Auto marks attendance, green calendar day & slip"
+                      onClick={() => {
+                        const targetPt = selectedPatient;
+                        setSelectedPatient(null);
+                        handleOpenConsultationModal(targetPt);
+                      }}
                     >
-                      <span>⚡ 1-Click Today's Visit</span>
+                      🩺 Consult &amp; Issue Receipt
                     </button>
-
+                    <a
+                      href={`https://wa.me/91${String(selectedPatient.phone || "").replace(/\D/g, "").slice(-10)}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="profile-hero-action-btn"
+                      style={{ background: "rgba(37, 211, 102, 0.22)", color: "#86efac", border: "1.5px solid #4ade80" }}
+                    >
+                      💬 WhatsApp Chat
+                    </a>
                     <button
                       type="button"
-                      className="secondary-btn"
-                      style={{ flex: "1 1 110px", minHeight: "44px", background: "rgba(2, 132, 199, 0.25)", color: "#38bdf8", borderColor: "#0284c7", fontWeight: "700" }}
-                      onClick={() => openQuickDailyVisitModal(selectedPatient)}
+                      className="profile-hero-action-btn"
+                      style={{ background: "#dc2626", color: "#ffffff", border: "1.5px solid #f87171" }}
+                      onClick={() => handleDeletePatient(selectedPatient.patientId, selectedPatient.name)}
                     >
-                      ➕ Custom Visit
-                    </button>
-                  </>
-                )}
-
-                <a
-                  href={`https://wa.me/91${String(selectedPatient.phone || "").replace(/\D/g, "").slice(-10)}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="secondary-btn"
-                  style={{ flex: "1 1 100px", minHeight: "44px", background: "rgba(37, 211, 102, 0.2)", color: "#4ade80", borderColor: "#22c55e", fontWeight: "700", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "4px", textDecoration: "none" }}
-                >
-                  💬 Chat
-                </a>
-
-                {selectedPatient.status === "Completed" ? (
-                  <>
-                    <button
-                      type="button"
-                      className="secondary-btn"
-                      style={{ flex: "1 1 140px", minHeight: "44px", background: "rgba(2, 132, 199, 0.25)", color: "#38bdf8", borderColor: "#0284c7", fontWeight: "800", padding: "0 14px", fontSize: "13px" }}
-                      onClick={() => openQuickDailyVisitModal(selectedPatient)}
-                      title="Log a post-discharge follow-up session or issue an official receipt"
-                    >
-                      ➕ Follow-Up Visit
-                    </button>
-                    <button
-                      type="button"
-                      className="secondary-btn"
-                      style={{ flex: "1 1 170px", minHeight: "44px", background: "rgba(59, 130, 246, 0.25)", color: "#60a5fa", borderColor: "#3b82f6", fontWeight: "800", padding: "0 14px", fontSize: "13px", cursor: "pointer" }}
-                      onClick={() => handleReactivatePatient(selectedPatient)}
-                      title="Reactivate patient back to active treatment"
-                    >
-                      🔄 Reactivate Treatment
+                      ✕ Delete
                     </button>
                   </>
                 ) : (
-                  <button
-                    type="button"
-                    className="secondary-btn"
-                    style={{ flex: "1 1 160px", minHeight: "44px", background: "rgba(16, 185, 129, 0.25)", color: "#34d399", borderColor: "#10b981", fontWeight: "800", padding: "0 14px", fontSize: "13px", cursor: "pointer" }}
-                    onClick={() => handleCompletePatient(selectedPatient)}
-                    title="Mark treatment as complete and recovered"
-                  >
-                    🎉 Complete Treatment
-                  </button>
-                )}
+                  <>
+                    <button
+                      type="button"
+                      className="profile-hero-action-btn"
+                      style={{
+                        background: "rgba(255, 255, 255, 0.14)",
+                        color: "#ffffff",
+                        border: "1.5px solid rgba(147, 197, 253, 0.55)"
+                      }}
+                      onClick={() => {
+                        const el = document.getElementById("doctor-receipts-hub");
+                        if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+                      }}
+                    >
+                      🧾 Receipts ({patientVisits.length})
+                    </button>
 
-                  <button
-                    type="button"
-                    className="secondary-btn btn-delete"
-                    style={{ minHeight: "44px", background: "#dc2626", color: "#ffffff", borderColor: "#b91c1c", fontWeight: "800", padding: "0 14px", fontSize: "13px" }}
-                    onClick={() => handleDeletePatient(selectedPatient.patientId, selectedPatient.name)}
-                    title="Permanently Delete Patient Record"
-                  >
-                    ✕ Delete
-                  </button>
+                    {selectedPatient.status !== "Completed" ? (
+                      <button
+                        type="button"
+                        className="profile-hero-action-btn"
+                        style={{
+                          background: "linear-gradient(135deg, #10b981, #059669)",
+                          border: "none",
+                          color: "#ffffff",
+                          boxShadow: "0 4px 14px rgba(16, 185, 129, 0.4)"
+                        }}
+                        onClick={() => handleOneClickDailyVisit(selectedPatient)}
+                        title="1-Tap Instant Daily Visit: Auto marks attendance, green calendar day & slip"
+                      >
+                        ⚡ 1-Click Today's Visit
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="profile-hero-action-btn"
+                        style={{ background: "rgba(255, 255, 255, 0.16)", color: "#e0f2fe", border: "1.5px solid rgba(147, 197, 253, 0.55)" }}
+                        onClick={() => openQuickDailyVisitModal(selectedPatient)}
+                      >
+                        ➕ Follow-Up Visit
+                      </button>
+                    )}
+
+                    {selectedPatient.status !== "Completed" && (
+                      <button
+                        type="button"
+                        className="profile-hero-action-btn"
+                        style={{ background: "rgba(255, 255, 255, 0.14)", color: "#e0f2fe", border: "1.5px solid rgba(125, 211, 252, 0.5)" }}
+                        onClick={() => openQuickDailyVisitModal(selectedPatient)}
+                      >
+                        ➕ Custom Visit
+                      </button>
+                    )}
+
+                    <a
+                      href={`https://wa.me/91${String(selectedPatient.phone || "").replace(/\D/g, "").slice(-10)}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="profile-hero-action-btn"
+                      style={{ background: "rgba(37, 211, 102, 0.2)", color: "#86efac", border: "1.5px solid #4ade80" }}
+                    >
+                      💬 WhatsApp Chat
+                    </a>
+
+                    {selectedPatient.status === "Completed" ? (
+                      <button
+                        type="button"
+                        className="profile-hero-action-btn"
+                        style={{ background: "rgba(59, 130, 246, 0.26)", color: "#dbeafe", border: "1.5px solid #60a5fa" }}
+                        onClick={() => handleReactivatePatient(selectedPatient)}
+                      >
+                        🔄 Reactivate
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="profile-hero-action-btn"
+                        style={{ background: "rgba(16, 185, 129, 0.22)", color: "#6ee7b7", border: "1.5px solid #34d399" }}
+                        onClick={() => handleCompletePatient(selectedPatient)}
+                      >
+                        🎉 Complete Course
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      className="profile-hero-action-btn"
+                      style={{ background: "#dc2626", color: "#ffffff", border: "1.5px solid #f87171" }}
+                      onClick={() => handleDeletePatient(selectedPatient.patientId, selectedPatient.name)}
+                    >
+                      ✕ Delete
+                    </button>
+                  </>
+                )}
               </div>
             </div>
 
             <div className="profile-body">
+              {/* PAYMENT MODE & CONSULTATION FEE OVERVIEW BAR (Cash Default <-> UPI 1-Tap Slider) */}
+              <div className="profile-payment-overview-card">
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                  <span style={{ fontSize: "12.5px", fontWeight: "800", color: "#1E3A8A" }}>
+                    💳 Consultation Fee &amp; Payment Overview
+                  </span>
+                  <span style={{ fontSize: "12px", fontWeight: "900", background: "#EFF6FF", color: "#1D4ED8", border: "1px solid #93C5FD", padding: "3px 10px", borderRadius: "999px" }}>
+                    {selectedPatient.lastFee || (selectedPatient.fee ? `₹${String(selectedPatient.fee).replace(/[^\d]/g, "")}` : "₹200")} • {normalizePaymentMode(selectedPatient.paymentMode)}
+                  </span>
+                </div>
+                <PaymentModeSlider
+                  label="Select Mode:"
+                  value={selectedPatient.paymentMode || "Cash"}
+                  onChange={(mode) => handleUpdatePatientPaymentMode(selectedPatient, mode)}
+                />
+              </div>
               {/* BIG RECOVERY & TREATMENT COMPLETE CELEBRATION BOX */}
               {selectedPatient.status === "Completed" && (
                 <div style={{
@@ -7613,6 +7758,17 @@ _(Saved in patient clinic records)_`;
                                 </span>
                                 <span style={{ fontWeight: "800", fontSize: "12px", color: isPrepaid ? "#0284c7" : "#16a34a", background: isPrepaid ? "#e0f2fe" : "#dcfce7", padding: "2px 8px", borderRadius: "6px" }}>
                                   {isPrepaid ? "₹0 (Package Plan)" : `₹${cleanFee}`}
+                                </span>
+                                <span style={{
+                                  fontWeight: "800",
+                                  fontSize: "11px",
+                                  color: normalizePaymentMode(v.paymentMode || selectedPatient?.paymentMode) === "UPI" ? "#1D4ED8" : "#047857",
+                                  background: normalizePaymentMode(v.paymentMode || selectedPatient?.paymentMode) === "UPI" ? "#EFF6FF" : "#ECFDF5",
+                                  border: normalizePaymentMode(v.paymentMode || selectedPatient?.paymentMode) === "UPI" ? "1px solid #93C5FD" : "1px solid #86EFAC",
+                                  padding: "2px 8px",
+                                  borderRadius: "999px"
+                                }}>
+                                  {normalizePaymentMode(v.paymentMode || selectedPatient?.paymentMode) === "UPI" ? "📲 UPI" : "💵 Cash"}
                                 </span>
                               </div>
                             </div>
@@ -8920,6 +9076,11 @@ _(Saved in patient clinic records)_`;
                     </span>
                   </div>
 
+                  <PaymentModeSlider
+                    value={newVisitForm.paymentMode || "Cash"}
+                    onChange={(mode) => setNewVisitForm({ ...newVisitForm, paymentMode: mode })}
+                  />
+
                   {/* 1-Tap Quick Fee Chips */}
                   <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginBottom: "8px" }}>
                     {[
@@ -9995,7 +10156,13 @@ _(Saved in patient clinic records)_`;
                   <span style={{ fontSize: "11.5px", color: "#047857", fontWeight: "700" }}>Default: ₹200 (Tap to change)</span>
                 </div>
 
-                <div style={{ display: "flex", gap: "6px", marginBottom: "8px", flexWrap: "wrap" }}>
+                <PaymentModeSlider
+                  compact
+                  value={editReceiptForm.paymentMode || "Cash"}
+                  onChange={(mode) => setEditReceiptForm({ ...editReceiptForm, paymentMode: mode })}
+                />
+
+                <div style={{ display: "flex", gap: "6px", marginBottom: "8px", marginTop: "8px", flexWrap: "wrap" }}>
                   {[
                     { val: "200", label: "₹200 (Default)" },
                     { val: "300", label: "₹300" },
@@ -10531,6 +10698,10 @@ _(Saved in patient clinic records)_`;
                     Tap amount to select in 1 tap
                   </span>
                 </div>
+                <PaymentModeSlider
+                  value={consultForm.paymentMode || "Cash"}
+                  onChange={(mode) => setConsultForm({ ...consultForm, paymentMode: mode })}
+                />
                 <div style={{ display: "flex", gap: "8px", marginBottom: "10px", flexWrap: "wrap" }}>
                   {[
                     { val: "200", label: "₹200 (Default)" },

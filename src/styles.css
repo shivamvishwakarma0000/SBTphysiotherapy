@@ -20397,6 +20397,186 @@ body {
   color: #1E3A8A;
 }
 
+/* =========================================================================
+   1-TAP PAYMENT MODE SLIDER (CASH DEFAULT <-> UPI) & CLEAN PROFILE UPGRADE
+   ========================================================================= */
+.pm-slider-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+  padding: 8px 11px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1.5px solid #CBD5E1;
+}
+
+.pm-slider-wrap.is-compact {
+  margin-bottom: 0;
+  padding: 6px 9px;
+  border-radius: 10px;
+  background: #F8FAFC;
+  border: 1px solid #CBD5E1;
+}
+
+.pm-slider-label {
+  font-size: 12px;
+  font-weight: 800;
+  color: #1E293B;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.pm-slider-wrap.is-compact .pm-slider-label {
+  font-size: 11.5px;
+}
+
+.pm-slider-track {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-width: 174px;
+  padding: 3px;
+  border-radius: 999px;
+  background: #E2E8F0;
+  border: 1px solid #CBD5E1;
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.08);
+  user-select: none;
+}
+
+.pm-slider-wrap.is-compact .pm-slider-track {
+  min-width: 152px;
+  padding: 2.5px;
+}
+
+.pm-slider-thumb {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc(50% - 3px);
+  border-radius: 999px;
+  background: linear-gradient(135deg, #059669 0%, #047857 100%);
+  box-shadow: 0 3px 10px rgba(5, 150, 105, 0.34);
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), background 0.22s ease, box-shadow 0.22s ease;
+  z-index: 1;
+}
+
+.pm-slider-wrap.is-compact .pm-slider-thumb {
+  top: 2.5px;
+  bottom: 2.5px;
+  left: 2.5px;
+  width: calc(50% - 2.5px);
+}
+
+.pm-slider-track.is-upi .pm-slider-thumb {
+  transform: translateX(100%);
+  background: linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%);
+  box-shadow: 0 3px 10px rgba(37, 99, 235, 0.36);
+}
+
+.pm-slider-btn {
+  position: relative;
+  z-index: 2;
+  border: none !important;
+  background: transparent !important;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #475569 !important;
+  cursor: pointer;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  transition: color 0.18s ease;
+  white-space: nowrap;
+}
+
+.pm-slider-wrap.is-compact .pm-slider-btn {
+  padding: 5px 9px;
+  font-size: 11.5px;
+}
+
+.pm-slider-btn.active {
+  color: #FFFFFF !important;
+}
+
+/* Patient Profile Overview Modal Clean Cobalt Upgrade */
+.patient-profile-card.boxy-profile-card {
+  background: #F1F5F9 !important;
+  padding: 16px !important;
+}
+
+@media (max-width: 768px) {
+  .patient-profile-modal-overlay .patient-profile-card.boxy-profile-card {
+    padding: 0 0 calc(32px + env(safe-area-inset-bottom, 0px)) 0 !important;
+    background: #F1F5F9 !important;
+  }
+  .patient-profile-modal-overlay .profile-master-header-box {
+    border-radius: 0 0 22px 22px !important;
+    margin-bottom: 14px !important;
+    padding: calc(14px + env(safe-area-inset-top, 0px)) 16px 16px 16px !important;
+  }
+  .patient-profile-modal-overlay .profile-body {
+    padding: 0 12px !important;
+  }
+}
+
+.profile-hero-btn-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.profile-hero-action-btn {
+  min-height: 42px;
+  padding: 8px 10px;
+  border-radius: 11px;
+  font-size: 12.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+  cursor: pointer;
+  text-decoration: none;
+  box-sizing: border-box;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.profile-hero-action-btn.span-2 {
+  grid-column: 1 / -1;
+}
+
+.profile-payment-overview-card {
+  background: #FFFFFF;
+  border: 1.5px solid #BFDBFE;
+  border-radius: 14px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  box-shadow: 0 6px 18px rgba(15, 47, 127, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.profile-overview-info-card {
+  background: #FFFFFF !important;
+  border: 1.5px solid #BFDBFE !important;
+  border-radius: 14px !important;
+  padding: 14px 16px !important;
+  box-shadow: 0 6px 18px rgba(15, 47, 127, 0.06) !important;
+}
+
 
 
 

@@ -181,6 +181,10 @@ export function setReviewUrl(url) {
   }
 }
 
+export function normalizePaymentMode(val) {
+  return String(val || "").toUpperCase().includes("UPI") ? "UPI" : "Cash";
+}
+
 // Helper: Generate crisp & short WhatsApp review message (fast OG clinic logo preview at top + direct #reviews link)
 export function generateReviewWhatsAppMessage(patientName, customReviewUrl = "") {
   let activeUrl = (customReviewUrl || getReviewUrl() || getAppDirectReviewUrl()).trim();
@@ -1722,6 +1726,7 @@ export const api = {
           existing.lastFee = String(payload.fee).startsWith("₹") ? String(payload.fee) : `₹${String(payload.fee).replace(/[^0-9]/g, "")}`;
           existing.fee = existing.lastFee;
         }
+        existing.paymentMode = normalizePaymentMode(payload.paymentMode || existing.paymentMode);
         if (payload.status === "Waiting for Doctor") {
           existing.status = "Waiting for Doctor";
           existing.intakeTime = getNowISTTimeStr();
@@ -1785,6 +1790,7 @@ export const api = {
       totalVisits: 0,
       lastVisitDate: todayStr,
       lastFee: payload.fee ? (String(payload.fee).startsWith("₹") ? payload.fee : `₹${String(payload.fee).replace(/[^0-9]/g, "")}`) : "₹200",
+      paymentMode: normalizePaymentMode(payload.paymentMode),
       _pendingCloudSync: true
     };
 
@@ -1901,6 +1907,7 @@ export const api = {
         diagnosis: consultData.diagnosis || existingV.diagnosis || "Under Active Physiotherapy Management",
         treatmentNotes: consultData.treatmentNotes || existingV.treatmentNotes || "Spinal mobilization, targeted stretches, and rehabilitation therapy.",
         fee: cleanConsultFee,
+        paymentMode: normalizePaymentMode(consultData.paymentMode || patient.paymentMode || existingV.paymentMode),
         followUpDate: consultData.followUpDate || existingV.followUpDate || "",
         followUpTime: consultData.followUpTime || existingV.followUpTime || "",
         status: "Completed",
@@ -1922,6 +1929,7 @@ export const api = {
         diagnosis: consultData.diagnosis || "Under Active Physiotherapy Management",
         treatmentNotes: consultData.treatmentNotes || "Spinal mobilization, targeted stretches, and rehabilitation therapy.",
         fee: cleanConsultFee,
+        paymentMode: normalizePaymentMode(consultData.paymentMode || patient.paymentMode),
         followUpDate: consultData.followUpDate || "",
         followUpTime: consultData.followUpTime || "",
         status: "Completed",
@@ -1942,6 +1950,7 @@ export const api = {
     patient.lastVisitDate = newVisit.date || todayStr;
     patient.lastDiagnosis = newVisit.diagnosis;
     patient.lastFee = newVisit.fee;
+    patient.paymentMode = newVisit.paymentMode || normalizePaymentMode(consultData.paymentMode || patient.paymentMode);
     if (newVisit.followUpDate) {
       patient.followUpDate = newVisit.followUpDate;
       patient.followUpTime = newVisit.followUpTime;
@@ -2459,6 +2468,7 @@ export const api = {
       diagnosis: payload.diagnosis || patient.lastDiagnosis || patient.firstVisitReason || "Under Active Physiotherapy Management",
       treatmentNotes: payload.treatmentNotes || "Targeted physiotherapy mobilization & exercises.",
       fee: feeStr,
+      paymentMode: normalizePaymentMode(payload.paymentMode || patient.paymentMode),
       followUpDate: finalFollowUpDate,
       followUpTime: finalFollowUpTime,
       status: "Completed",
@@ -2487,6 +2497,7 @@ export const api = {
     patient.lastVisitDate = (sortedDates[0] && sortedDates[0].date) || todayStr;
     patient.lastDiagnosis = newVisit.diagnosis;
     patient.lastFee = feeStr;
+    patient.paymentMode = newVisit.paymentMode || normalizePaymentMode(payload.paymentMode || patient.paymentMode);
     if (newVisit.followUpDate) {
       patient.followUpDate = newVisit.followUpDate;
       patient.followUpTime = newVisit.followUpTime;

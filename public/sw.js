@@ -1,5 +1,5 @@
 // Vindhy Physio Official Service Worker (Live Network-First Website + Instant Cache Installed App)
-const CACHE_NAME = 'vindhy-physio-v14';
+const CACHE_NAME = 'vindhy-physio-v15';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -62,13 +62,14 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Navigation (HTML): Instant boot + zero-delay jump to pre-warmed latest shell when _sw_ready= is set
+  // Navigation (HTML):
+  // - Installed PWA (?source=pwa or _sw_ready=): Instant 0ms Cache-First + background revalidate so cold open after days is instant
+  // - Regular online browser tab: 750ms Network-First race with cached fallback so fast connections stay live & slow mobile networks never stall
   if (event.request.mode === 'navigate' || (event.request.headers.get('accept') || '').includes('text/html')) {
     event.respondWith((async () => {
       const cache = await caches.open(CACHE_NAME);
       const cached = await cache.match('/index.html');
-      const isPrewarmedReady = url.includes('_sw_ready=');
-      const isForceUpdate = url.includes('_v=');
+      const isInstalledLaunch = url.includes('source=pwa') || url.includes('_sw_ready=');
       const netFetch = fetch(new Request(event.request.url, { cache: 'no-store' }))
         .then((response) => {
           if (response && response.status === 200) {
@@ -78,17 +79,27 @@ self.addEventListener('fetch', (event) => {
         })
         .catch(() => null);
 
-      if (isPrewarmedReady && cached) {
+      if (isInstalledLaunch && cached) {
+        event.waitUntil(netFetch);
         return cached;
       }
 
-      // Network-First for online page loads so any opened website link gets the latest deploy automatically
+      if (cached) {
+        const fastTimeout = new Promise((resolve) => setTimeout(() => resolve(null), 750));
+        const raceResp = await Promise.race([netFetch, fastTimeout]);
+        if (raceResp && raceResp.status === 200) {
+          return raceResp;
+        }
+        event.waitUntil(netFetch);
+        return cached;
+      }
+
       const netResp = await netFetch;
       if (netResp && netResp.status === 200) {
         return netResp;
       }
 
-      return cached || caches.match('/') || Response.error();
+      return caches.match('/') || Response.error();
     })());
     return;
   }

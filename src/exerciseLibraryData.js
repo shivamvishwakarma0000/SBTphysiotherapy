@@ -249,27 +249,27 @@ export const EXERCISE_CATEGORIES = [
     similarGroupId: "07-hip-pelvis",
     cards: [
       {
-        title: "Quadriceps Setting (Quad Sets)", focus: "Strength", level: "Gentle", dosage: "2–3 sets × 12 reps",
-        shortTip: "Place small rolled towel under knee and press straight down 5 sec.",
-        shortBenefit: "Activates thigh stability safely", shortCaution: "Relax hips while tightening",
-        thumbSrc: "/exercises/08-knee-acl/thumb-01-quad-sets.webp", src: "/exercises/08-knee-acl/01-quad-sets.webp", alt: "01 Quadriceps Setting physiotherapy exercise chart"
+        title: "Quad Set", focus: "Strength", level: "Gentle", dosage: "2–3 sets × 10–15 reps",
+        shortTip: "Press your knee down into the towel.",
+        shortBenefit: "Activates quadriceps muscle", shortCaution: "Avoid lifting hip",
+        thumbSrc: "/exercises/08-knee-acl/thumb-01-quad-sets.webp", src: "/exercises/08-knee-acl/01-quad-sets.webp", alt: "01 Quad Set physiotherapy exercise chart"
       },
       {
-        title: "Straight Leg Raise (SLR)", focus: "Strength", level: "Beginner", dosage: "2–3 sets × 10–12 reps",
-        shortTip: "Lock knee straight and lift leg 12 inches up slowly, lower cleanly.",
-        shortBenefit: "Protects knee during strength", shortCaution: "Bend opposite leg for support",
+        title: "Straight Leg Raise", focus: "Strength", level: "Beginner", dosage: "2–3 sets × 10–15 reps",
+        shortTip: "Raise your straight leg slowly.",
+        shortBenefit: "Strengthens knee and hip", shortCaution: "Keep knee straight",
         thumbSrc: "/exercises/08-knee-acl/thumb-02-straight-leg-raise.webp", src: "/exercises/08-knee-acl/02-straight-leg-raise.webp", alt: "02 Straight Leg Raise physiotherapy exercise chart"
       },
       {
-        title: "Heel Slides Knee Bending", focus: "Mobility", level: "Gentle", dosage: "2–3 sets × 10–15 reps",
-        shortTip: "Slide heel comfortably toward hips to bend knee smoothly.",
-        shortBenefit: "Restores smooth knee bend", shortCaution: "Never force sharp joint pain",
-        thumbSrc: "/exercises/08-knee-acl/thumb-03-heel-slides.webp", src: "/exercises/08-knee-acl/03-heel-slides.webp", alt: "03 Heel Slides Knee Bending physiotherapy exercise chart"
+        title: "Heel Slide", focus: "Mobility", level: "Gentle", dosage: "2–3 sets × 10–15 reps",
+        shortTip: "Slide your heel towards your buttocks.",
+        shortBenefit: "Improves knee flexibility", shortCaution: "Do not twist knee",
+        thumbSrc: "/exercises/08-knee-acl/thumb-03-heel-slides.webp", src: "/exercises/08-knee-acl/03-heel-slides.webp", alt: "03 Heel Slide physiotherapy exercise chart"
       },
       {
         title: "Terminal Knee Extension", focus: "Stability", level: "Intermediate", dosage: "2–3 sets × 10–15 reps",
-        shortTip: "Seated, straighten lower leg cleanly and hold straight 3 seconds.",
-        shortBenefit: "Strengthens inner thigh VMO", shortCaution: "Move slowly without swinging",
+        shortTip: "Straighten your knee against the band (or wall).",
+        shortBenefit: "Strengthens knee stability", shortCaution: "Avoid excessive force",
         thumbSrc: "/exercises/08-knee-acl/thumb-04-terminal-knee-extension.webp", src: "/exercises/08-knee-acl/04-terminal-knee-extension.webp", alt: "04 Terminal Knee Extension physiotherapy exercise chart"
       }
     ]

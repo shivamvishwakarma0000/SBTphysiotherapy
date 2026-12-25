@@ -3,7 +3,7 @@
   "short_name": "Vindhy Physio",
   "id": "/",
   "description": "Vindhy Physio — Official Physiotherapy & Rehabilitation App by Dr. Satyam Vishwakarma in Vindhyachal, Mirzapur (U.P.).",
-  "start_url": "/",
+  "start_url": "/?source=pwa",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",

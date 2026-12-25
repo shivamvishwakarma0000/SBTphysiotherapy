@@ -67,7 +67,7 @@ export default function AppUpdateNotifier() {
             lastSeenBuildRef.current = Math.max(lastSeenBuildRef.current, remoteBuildTime);
             if (remoteBuildId) lastSeenBuildIdRef.current = remoteBuildId;
             setDismissed(false);
-            try { sessionStorage.removeItem("app_update_dismissed_session"); } catch (e) {}
+            try { sessionStorage.removeItem("app_update_dismissed_session"); } catch (e) { }
           }
           setUpdateAvailable(true);
           return true;
@@ -92,7 +92,7 @@ export default function AppUpdateNotifier() {
         url.searchParams.delete("_sw_ready");
         window.history.replaceState({}, document.title, url.toString());
       }
-    } catch (e) {}
+    } catch (e) { }
 
     // 1. Initial version check (only runs when opened inside the downloaded/installed app)
     if (isRunningInInstalledApp()) {
@@ -109,7 +109,7 @@ export default function AppUpdateNotifier() {
       if (document.visibilityState === "visible") {
         checkForVersionUpdate(false);
         if (swRegistrationRef.current) {
-          swRegistrationRef.current.update().catch(() => {});
+          swRegistrationRef.current.update().catch(() => { });
         }
       }
     };
@@ -117,14 +117,14 @@ export default function AppUpdateNotifier() {
     const handleFocus = () => {
       checkForVersionUpdate(false);
       if (swRegistrationRef.current) {
-        swRegistrationRef.current.update().catch(() => {});
+        swRegistrationRef.current.update().catch(() => { });
       }
     };
 
     const handleManualUpdateCheck = () => {
       checkForVersionUpdate(true);
       if (swRegistrationRef.current) {
-        swRegistrationRef.current.update().catch(() => {});
+        swRegistrationRef.current.update().catch(() => { });
       }
     };
 
@@ -157,8 +157,8 @@ export default function AppUpdateNotifier() {
           });
         });
 
-        reg.update().catch(() => {});
-      }).catch(() => {});
+        reg.update().catch(() => { });
+      }).catch(() => { });
 
       navigator.serviceWorker.addEventListener("controllerchange", onSwControllerChange);
     }
@@ -181,23 +181,23 @@ export default function AppUpdateNotifier() {
     let prewarmedReady = false;
     try {
       sessionStorage.removeItem("app_update_dismissed_session");
-    } catch (e) {}
+    } catch (e) { }
 
     // Direct 1-step jump to the SINGLE latest deploy:
     // Fetch live index.html + its hashed /assets/* directly into SW cache & HTTP cache while UI stays visible, then swap immediately.
     const prewarmTask = (async () => {
       try {
         // Trigger latest sw.js check & waiting activation without stalling reload
-        fetch(`/sw.js?t=${ts}`, { cache: "no-store" }).catch(() => {});
+        fetch(`/sw.js?t=${ts}`, { cache: "no-store" }).catch(() => { });
         if ("serviceWorker" in navigator) {
           navigator.serviceWorker.getRegistrations().then((registrations) => {
             registrations.forEach((reg) => {
               if (reg.waiting) {
                 reg.waiting.postMessage({ type: "SKIP_WAITING" });
               }
-              reg.update().catch(() => {});
+              reg.update().catch(() => { });
             });
-          }).catch(() => {});
+          }).catch(() => { });
         }
 
         const htmlRes = await fetch(`/index.html?t=${ts}`, {
@@ -223,23 +223,23 @@ export default function AppUpdateNotifier() {
 
           if ("caches" in window) {
             const existingKeys = await caches.keys();
-            const activeKeys = [...new Set(["vindhy-physio-v14", ...existingKeys.filter((k) => k.startsWith("vindhy-physio-"))])];
+            const activeKeys = [...new Set(["vindhy-physio-v15", ...existingKeys.filter((k) => k.startsWith("vindhy-physio-"))])];
             await Promise.allSettled(
               activeKeys.map(async (cacheKey) => {
                 const cache = await caches.open(cacheKey);
-                await cache.put("/index.html", htmlRes.clone()).catch(() => {});
-                await cache.put("/", htmlRes.clone()).catch(() => {});
+                await cache.put("/index.html", htmlRes.clone()).catch(() => { });
+                await cache.put("/", htmlRes.clone()).catch(() => { });
                 await Promise.allSettled(
                   fetchedAssets
                     .filter(Boolean)
-                    .map(({ assetUrl, res }) => cache.put(assetUrl, res.clone()).catch(() => {}))
+                    .map(({ assetUrl, res }) => cache.put(assetUrl, res.clone()).catch(() => { }))
                 );
               })
             );
             // Delete legacy outdated caches while keeping v14 warm
             await Promise.allSettled(
               existingKeys
-                .filter((k) => k.startsWith("vindhy-physio-") && k !== "vindhy-physio-v14")
+                .filter((k) => k.startsWith("vindhy-physio-") && k !== "vindhy-physio-v15")
                 .map((k) => caches.delete(k))
             );
           }
@@ -275,7 +275,7 @@ export default function AppUpdateNotifier() {
     setDismissed(true);
     try {
       sessionStorage.setItem("app_update_dismissed_session", "true");
-    } catch (e) {}
+    } catch (e) { }
   };
 
   if (!isRunningInInstalledApp() || !updateAvailable || dismissed) {

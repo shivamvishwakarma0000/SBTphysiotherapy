@@ -389,7 +389,7 @@ function Header({ onOpenDoctorPortal, onOpenPatientPortal, onOpenExercisePortal,
                 title="Download & Install Vindhy Physio App"
               >
                 <SvgIcon name="download" size={18} />
-                <span>Download Vindhy Physio App ⬇️</span>
+                <span>Download Vindhy Physio App</span>
               </button>
               {inInstalledApp && (
                 <button
@@ -3543,6 +3543,28 @@ function App() {
 
   const themeProps = useTheme();
 
+  const scrollWebsiteToTopNow = () => {
+    try {
+      document.body.classList.remove("portal-active", "modal-open");
+      document.documentElement.classList.remove("modal-open");
+      document.body.style.overflow = "";
+      document.documentElement.style.overflow = "";
+      window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+      requestAnimationFrame(() => {
+        window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+        document.documentElement.scrollTop = 0;
+        document.body.scrollTop = 0;
+      });
+      setTimeout(() => {
+        window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+        document.documentElement.scrollTop = 0;
+        document.body.scrollTop = 0;
+      }, 45);
+    } catch (_) {}
+  };
+
   const openDoctorPortal = () => {
     try {
       localStorage.setItem("active_portal", "doctor");
@@ -3557,10 +3579,11 @@ function App() {
     try {
       localStorage.setItem("active_portal", "closed");
       if (window.location.hash === "#doctor") {
-        history.replaceState(null, "", window.location.pathname);
+        history.replaceState(null, "", window.location.pathname + window.location.search);
       }
     } catch (e) { }
     setShowDoctorPortal(false);
+    scrollWebsiteToTopNow();
   };
 
   const openPatientPortal = () => {
@@ -3577,10 +3600,11 @@ function App() {
     try {
       localStorage.setItem("active_portal", "closed");
       if (window.location.hash === "#patient") {
-        history.replaceState(null, "", window.location.pathname);
+        history.replaceState(null, "", window.location.pathname + window.location.search);
       }
     } catch (e) { }
     setShowPatientPortal(false);
+    scrollWebsiteToTopNow();
   };
 
   const openExercisePortal = () => {
@@ -3595,10 +3619,11 @@ function App() {
   const closeExercisePortal = () => {
     try {
       if (window.location.hash === "#exercises") {
-        history.replaceState(null, "", window.location.pathname);
+        history.replaceState(null, "", window.location.pathname + window.location.search);
       }
     } catch (e) { }
     setShowExercisePortal(false);
+    scrollWebsiteToTopNow();
   };
 
   // Anti-Inspect & Client Security Protections
@@ -3690,12 +3715,25 @@ function App() {
         try { localStorage.setItem("active_portal", "doctor"); } catch (e) { }
         setShowDoctorPortal(true);
         setShowPatientPortal(false);
+        setShowExercisePortal(false);
         setShowDownloadModal(false);
       } else if (hash === "#patient" || path.startsWith("/patient")) {
         try { localStorage.setItem("active_portal", "patient"); } catch (e) { }
         setShowPatientPortal(true);
         setShowDoctorPortal(false);
+        setShowExercisePortal(false);
         setShowDownloadModal(false);
+      } else if (hash === "#exercises") {
+        setShowExercisePortal(true);
+        setShowDoctorPortal(false);
+        setShowPatientPortal(false);
+        setShowDownloadModal(false);
+      } else if ((showDoctorPortal || showPatientPortal || showExercisePortal) && (!hash || hash === "#home")) {
+        try { localStorage.setItem("active_portal", "closed"); } catch (e) { }
+        setShowDoctorPortal(false);
+        setShowPatientPortal(false);
+        setShowExercisePortal(false);
+        scrollWebsiteToTopNow();
       }
     };
     checkHash();
@@ -3707,7 +3745,7 @@ function App() {
       window.removeEventListener("resize", handleResize);
       window.removeEventListener("hashchange", checkHash);
     };
-  }, [isMobileDevice, isAppInstalled, showDoctorPortal, showPatientPortal]);
+  }, [isMobileDevice, isAppInstalled, showDoctorPortal, showPatientPortal, showExercisePortal]);
 
   // Mandatory 1-Time "Download Vindhy Physio App" Pop-up after visitor scrolls 1-2 times (stays quiet once closed)
   useEffect(() => {

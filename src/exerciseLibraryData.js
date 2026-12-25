@@ -351,28 +351,28 @@ export const EXERCISE_CATEGORIES = [
     similarGroupId: "12-post-surgery-recovery",
     cards: [
       {
-        title: "Assisted Arm Elevation", focus: "Mobility", level: "Gentle", dosage: "2–3 sets × 8–10 reps",
-        shortTip: "Clasp hands together and use stronger arm to lift affected arm.",
-        shortBenefit: "Prevents shoulder stiffness", shortCaution: "Lift smoothly within pain-free range",
-        thumbSrc: "/exercises/11-paralysis-neuro/thumb-01-assisted-arm-elevation.webp", src: "/exercises/11-paralysis-neuro/01-assisted-arm-elevation.webp", alt: "01 Assisted Arm Elevation physiotherapy exercise chart"
+        title: "Ankle Dorsiflexion", focus: "Mobility", level: "Gentle", dosage: "2–3 sets × 10–15 reps",
+        shortTip: "Pull your toes towards you.",
+        shortBenefit: "Prevents foot drop, improves gait", shortCaution: "Move slowly",
+        thumbSrc: "/exercises/11-paralysis-neuro/thumb-01-ankle-dorsiflexion.webp", src: "/exercises/11-paralysis-neuro/01-ankle-dorsiflexion.webp", alt: "01 Ankle Dorsiflexion physiotherapy exercise chart"
       },
       {
-        title: "Seated Weight Shifting", focus: "Stability", level: "Gentle", dosage: "2 sets × 10 slow shifts",
-        shortTip: "Sit firmly with both feet flat and slowly shift torso side-to-side.",
-        shortBenefit: "Improves sitting balance control", shortCaution: "Ensure stable chair height",
-        thumbSrc: "/exercises/11-paralysis-neuro/thumb-02-seated-weight-shifting.webp", src: "/exercises/11-paralysis-neuro/02-seated-weight-shifting.webp", alt: "02 Seated Weight Shifting physiotherapy exercise chart"
+        title: "Knee Extension", focus: "Strength", level: "Gentle", dosage: "2–3 sets × 10–15 reps",
+        shortTip: "Straighten your knee.",
+        shortBenefit: "Strengthens thigh muscles", shortCaution: "Do not lean back",
+        thumbSrc: "/exercises/11-paralysis-neuro/thumb-02-knee-extension.webp", src: "/exercises/11-paralysis-neuro/02-knee-extension.webp", alt: "02 Knee Extension physiotherapy exercise chart"
       },
       {
-        title: "Seated Knee March", focus: "Mobility", level: "Gentle", dosage: "2 sets × 10 lifts/side",
-        shortTip: "Sit upright holding chair edges and lift one knee gently up.",
-        shortBenefit: "Activates hip flexors for walking", shortCaution: "Avoid leaning backward",
-        thumbSrc: "/exercises/11-paralysis-neuro/thumb-03-seated-knee-march.webp", src: "/exercises/11-paralysis-neuro/03-seated-knee-march.webp", alt: "03 Seated Knee March physiotherapy exercise chart"
+        title: "Heel Slide", focus: "Mobility", level: "Gentle", dosage: "2–3 sets × 10–15 reps",
+        shortTip: "Slide your heel towards your buttocks.",
+        shortBenefit: "Improves knee mobility", shortCaution: "Avoid pain",
+        thumbSrc: "/exercises/11-paralysis-neuro/thumb-03-heel-slide.webp", src: "/exercises/11-paralysis-neuro/03-heel-slide.webp", alt: "03 Heel Slide physiotherapy exercise chart"
       },
       {
-        title: "Supported Pelvic Bridging", focus: "Strength", level: "Gentle", dosage: "2 sets × 8–10 reps",
-        shortTip: "Knees bent on firm bed, lift hips gently using core and glutes.",
-        shortBenefit: "Prepares hips for transfers", shortCaution: "Use assistant support if needed",
-        thumbSrc: "/exercises/11-paralysis-neuro/thumb-04-supported-bridging.webp", src: "/exercises/11-paralysis-neuro/04-supported-bridging.webp", alt: "04 Supported Pelvic Bridging physiotherapy exercise chart"
+        title: "Arm Raise", focus: "Mobility", level: "Gentle", dosage: "2–3 sets × 10–15 reps",
+        shortTip: "Raise your arm forward or sideways.",
+        shortBenefit: "Improves shoulder movement", shortCaution: "Avoid overexertion",
+        thumbSrc: "/exercises/11-paralysis-neuro/thumb-04-arm-raise.webp", src: "/exercises/11-paralysis-neuro/04-arm-raise.webp", alt: "04 Arm Raise physiotherapy exercise chart"
       }
     ]
   },

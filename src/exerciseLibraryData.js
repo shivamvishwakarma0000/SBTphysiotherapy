@@ -283,28 +283,28 @@ export const EXERCISE_CATEGORIES = [
     similarGroupId: "08-knee-acl",
     cards: [
       {
-        title: "Ankle Pumps (Dorsi & Plantar)", focus: "Mobility", level: "Gentle", dosage: "3 sets × 15–20 reps",
-        shortTip: "Pull toes up toward shin, then press foot down smoothly.",
-        shortBenefit: "Boosts circulation & mobility", shortCaution: "Move within comfort arc",
+        title: "Ankle Pumps", focus: "Mobility", level: "Gentle", dosage: "2–3 sets × 10–15 reps",
+        shortTip: "Move your foot up and down.",
+        shortBenefit: "Improves ankle mobility", shortCaution: "Avoid pain",
         thumbSrc: "/exercises/09-ankle-foot/thumb-01-ankle-pumps.webp", src: "/exercises/09-ankle-foot/01-ankle-pumps.webp", alt: "01 Ankle Pumps physiotherapy exercise chart"
       },
       {
-        title: "Seated Towel Scrunch", focus: "Strength", level: "Beginner", dosage: "2–3 sets × 10 curls",
-        shortTip: "Rest bare foot on towel and curl toes to scrunch towel inward.",
-        shortBenefit: "Strengthens foot arch & plantar", shortCaution: "Stop if foot cramps start",
-        thumbSrc: "/exercises/09-ankle-foot/thumb-02-towel-scrunch.webp", src: "/exercises/09-ankle-foot/02-towel-scrunch.webp", alt: "02 Seated Towel Scrunch physiotherapy exercise chart"
+        title: "Ankle Circles", focus: "Mobility", level: "Gentle", dosage: "2–3 sets × 10–15 reps",
+        shortTip: "Rotate your ankle in circles.",
+        shortBenefit: "Enhances ankle flexibility", shortCaution: "Move slowly",
+        thumbSrc: "/exercises/09-ankle-foot/thumb-02-ankle-circles.webp", src: "/exercises/09-ankle-foot/02-ankle-circles.webp", alt: "02 Ankle Circles physiotherapy exercise chart"
       },
       {
-        title: "Standing Calf Wall Stretch", focus: "Flexibility", level: "Beginner", dosage: "2 sets × 3 holds/side",
-        shortTip: "Hands on wall, step back leg straight keeping heel flat on floor.",
-        shortBenefit: "Eases calf & Achilles tension", shortCaution: "Keep back heel grounded",
-        thumbSrc: "/exercises/09-ankle-foot/thumb-03-calf-wall-stretch.webp", src: "/exercises/09-ankle-foot/03-calf-wall-stretch.webp", alt: "03 Standing Calf Wall Stretch physiotherapy exercise chart"
+        title: "Toe Curls", focus: "Strength", level: "Beginner", dosage: "2–3 sets × 10–15 reps",
+        shortTip: "Curl your toes to grab a towel.",
+        shortBenefit: "Strengthens foot intrinsic muscles", shortCaution: "Use a soft towel",
+        thumbSrc: "/exercises/09-ankle-foot/thumb-03-toe-curls.webp", src: "/exercises/09-ankle-foot/03-toe-curls.webp", alt: "03 Toe Curls physiotherapy exercise chart"
       },
       {
-        title: "Supported Standing Heel Raises", focus: "Strength", level: "Intermediate", dosage: "2–3 sets × 10–15 reps",
-        shortTip: "Hold chair, lift evenly onto balls of feet and lower slowly.",
-        shortBenefit: "Builds ankle balance & calves", shortCaution: "Use support for balance",
-        thumbSrc: "/exercises/09-ankle-foot/thumb-04-heel-raises.webp", src: "/exercises/09-ankle-foot/04-heel-raises.webp", alt: "04 Supported Standing Heel Raises physiotherapy exercise chart"
+        title: "Heel Raise", focus: "Strength", level: "Intermediate", dosage: "2–3 sets × 10–15 reps",
+        shortTip: "Rise up on your toes, then lower.",
+        shortBenefit: "Strengthens calf and foot", shortCaution: "Hold support if needed",
+        thumbSrc: "/exercises/09-ankle-foot/thumb-04-heel-raise.webp", src: "/exercises/09-ankle-foot/04-heel-raise.webp", alt: "04 Heel Raise physiotherapy exercise chart"
       }
     ]
   },

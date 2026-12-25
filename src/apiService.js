@@ -1309,7 +1309,6 @@ export async function restoreFromGoogleSheets() {
             const sheetRow = eMap.get(eid);
             const leStatus = String(le.status || "").trim().toLowerCase();
             const sheetStatus = String(sheetRow?.status || "").trim().toLowerCase();
-            // Never let a stale local Pending/New upsert guard overwrite a Doctor decision (Approved/Rejected/Completed) returned by Google Sheets!
             const sheetHasNewerDoctorDecision = Boolean(sheetRow && isDoctorDecidedEnq(sheetStatus) && isPendingOrNewEnq(leStatus));
             const hasPendingStatusUpdate = Boolean(
               le._pendingCloudSync &&
@@ -1320,10 +1319,8 @@ export async function restoreFromGoogleSheets() {
             );
             if (sheetHasNewerDoctorDecision) {
               eMap.set(eid, { ...sheetRow, id: eid });
-            } else if (recentOps.upserts[eid] && (sheetRow || !prevConfirmed.enquiries.has(eid))) {
-              eMap.set(eid, { ...(sheetRow || {}), ...le, id: eid });
             } else if (hasPendingStatusUpdate) {
-              // Preserve local doctor status decision (Approved/Rejected/Completed) until Sheet reflects it, and re-sync in background
+              // Preserve local doctor status decision (Approved/Rejected/Pending-Revoke/Completed) until Sheet reflects it, and re-sync in background
               const merged = { ...sheetRow, ...le, id: eid, _pendingCloudSync: true };
               eMap.set(eid, merged);
               syncToGoogleSheets("doctor_update_enquiry_status", {
@@ -1338,10 +1335,24 @@ export async function restoreFromGoogleSheets() {
                   syncToGoogleSheets("sync_enquiry", merged).catch(() => { });
                 }
               }).catch(() => { });
-            } else if (!sheetRow && le._pendingCloudSync && (!prevConfirmed.enquiries.has(eid) || leStatus === "pending approval" || leStatus === "approved" || leStatus === "rejected")) {
+            } else if (sheetRow && le._pendingCloudSync && isPendingOrNewEnq(leStatus) && isDoctorDecidedEnq(sheetStatus) === false && leStatus !== sheetStatus && recentOps.upserts[eid]) {
+              // Local device explicitly revoked a Rejection back to Pending Approval while Sheet hasn't caught up yet
+              const merged = { ...sheetRow, ...le, id: eid, _pendingCloudSync: true };
+              eMap.set(eid, merged);
+              syncToGoogleSheets("doctor_update_enquiry_status", {
+                enquiryId: eid,
+                id: eid,
+                status: le.status,
+                linkedPatientId: le.linkedPatientId || le.patientId || "",
+                confirmedTime: le.time || "",
+                rejectionReason: ""
+              }).catch(() => { });
+            } else if (!sheetRow && (recentOps.upserts[eid] || le._pendingCloudSync) && (!prevConfirmed.enquiries.has(eid) || leStatus === "pending approval" || leStatus === "approved" || leStatus === "rejected")) {
               eMap.set(eid, { ...le, id: eid });
-              syncToGoogleSheets("sync_enquiry", le).catch(() => { });
-            } else if (sheetRow && le.rejectionReason && !sheetRow.rejectionReason) {
+              if (le._pendingCloudSync) {
+                syncToGoogleSheets("sync_enquiry", le).catch(() => { });
+              }
+            } else if (sheetRow && le.rejectionReason && !sheetRow.rejectionReason && (sheetStatus === "rejected" || sheetStatus === "doctor not available")) {
               eMap.set(eid, { ...sheetRow, rejectionReason: le.rejectionReason });
             }
           }
@@ -1558,11 +1569,13 @@ export const api = {
         .filter(Boolean)
     );
     const activeLeads = enquiries.filter(e => {
-      const isHidden = e.status === "Hidden" || e.status === "Hidden / Spam";
-      const isConverted = e.status === "Converted" || String(e.status || "").startsWith("Linked:") || e.linkedPatientId;
+      const stLower = String(e.status || "").trim().toLowerCase();
+      const isHidden = stLower === "hidden" || stLower === "hidden / spam";
+      const isConverted = stLower === "converted" || stLower.startsWith("linked:") || Boolean(e.linkedPatientId || e.patientId);
+      const isPortalAppt = String(e.id || "").startsWith("APT-") || e.type === "Follow-up" || stLower === "pending approval" || stLower === "approved" || stLower === "rejected";
       const cleanEPhone = String(e.phone || "").replace(/\D/g, "").slice(-10);
       const isEnrolled = cleanEPhone && enrolledPhones.has(cleanEPhone);
-      return !isHidden && !isConverted && !isEnrolled;
+      return !isHidden && !isConverted && !isPortalAppt && !isEnrolled;
     });
 
     return {
@@ -3093,15 +3106,21 @@ export const api = {
       String(e.enquiryId) === String(enquiryId) ||
       (e.appointmentId && String(e.appointmentId) === String(enquiryId))
     );
-    const cleanRej = rejectionReason !== undefined && rejectionReason !== null && String(rejectionReason).trim() !== ""
-      ? String(rejectionReason).trim()
-      : (enq?.rejectionReason || "");
+    const stNorm = String(status || "").trim().toLowerCase();
+    const isRejectingNow = stNorm === "rejected" || stNorm === "doctor not available" || stNorm === "cancelled";
+    const cleanRej = isRejectingNow
+      ? (rejectionReason !== undefined && rejectionReason !== null && String(rejectionReason).trim() !== ""
+          ? String(rejectionReason).trim()
+          : (enq?.rejectionReason || ""))
+      : "";
     if (enq) {
       enq.status = status;
       if (confirmedTime) enq.time = confirmedTime;
       if (linkedPatientId) enq.linkedPatientId = linkedPatientId;
-      if (cleanRej) {
+      if (isRejectingNow && cleanRej) {
         enq.rejectionReason = cleanRej;
+      } else if (!isRejectingNow) {
+        delete enq.rejectionReason;
       }
       enq._pendingCloudSync = true;
       enq.updatedAt = new Date().toISOString();

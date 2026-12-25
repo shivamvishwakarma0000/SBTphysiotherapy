@@ -488,7 +488,7 @@ export default function DoctorPortal({ onClose, themeProps }) {
     // 1. Mark Approved FIRST in state + Google Sheet (no auto-jumping WhatsApp before done!)
     setEnquiries(prev => prev.map(item =>
       (String(item.id) === String(aptId) || String(item.enquiryId) === String(aptId) || (item.appointmentId && String(item.appointmentId) === String(aptId)))
-        ? { ...item, status: "Approved", time }
+        ? { ...item, status: "Approved", time, rejectionReason: "" }
         : item
     ));
 
@@ -798,24 +798,32 @@ export default function DoctorPortal({ onClose, themeProps }) {
 
   const isExistingPatientBooking = (e) => {
     if (!e) return false;
-    const st = String(e.status || "").trim();
+    const st = String(e.status || "").trim().toLowerCase();
     const isApptType =
-      st === "Pending Approval" ||
-      st === "Pending" ||
-      st === "Approved" ||
-      st === "Rejected" ||
+      st === "pending approval" ||
+      st === "pending" ||
+      st === "requested" ||
+      st === "approved" ||
+      st === "confirmed" ||
+      st === "booked" ||
+      st === "rejected" ||
+      st === "doctor not available" ||
+      st === "cancelled" ||
       e.type === "Follow-up" ||
       String(e.id || "").startsWith("APT-");
-    if (isApptType && (e.patientId || e.linkedPatientId)) return true;
+    if (!isApptType) return false;
+    if (e.patientId || e.linkedPatientId) return true;
     const cleanEPhone = String(e.phone || "").replace(/\D/g, "").slice(-10);
-    return Boolean(isApptType && cleanEPhone && patients.some(p => String(p.phone || "").replace(/\D/g, "").slice(-10) === cleanEPhone));
+    return Boolean(cleanEPhone && patients.some(p => String(p.phone || "").replace(/\D/g, "").slice(-10) === cleanEPhone));
   };
+
+  // Website Leads / Online Bookings tab is ONLY for first-time consultation bookings, never existing patient follow-ups
+  const isWebsiteConsultationLead = (e) => Boolean(e && !isExistingPatientBooking(e));
 
   const isEnquiryEnrolled = (e) => {
     if (!e) return false;
+    if (isExistingPatientBooking(e)) return false;
     const st = String(e.status || "").trim();
-    // Existing-patient Appointments (Pending Approval / Approved / Rejected) stay visible in Active Bookings, never buried under Archive
-    if (st === "Pending Approval" || st === "Pending" || st === "Approved" || st === "Rejected") return false;
     if (st === "Converted" || st.startsWith("Linked:") || st === "Completed") return true;
     if (e.linkedPatientId) return true;
     const cleanEPhone = String(e.phone || "").replace(/\D/g, "").slice(-10);
@@ -1124,6 +1132,32 @@ export default function DoctorPortal({ onClose, themeProps }) {
 
     return items;
   }, [enquiries, patients]);
+
+  // Pending Appointment Requests lookup by patientId & normalized phone (powers blinking 🔔 alert on Patient cards)
+  const pendingApptsByPatient = useMemo(() => {
+    const byId = new Map();
+    const byPhone = new Map();
+    (enquiries || []).forEach((e) => {
+      if (!e) return;
+      const st = String(e.status || "").trim().toLowerCase();
+      const isPending = st === "pending approval" || st === "pending" || st === "requested";
+      if (!isPending) return;
+      const pid = String(e.linkedPatientId || e.patientId || "").trim().toUpperCase();
+      const ph = String(e.phone || "").replace(/\D/g, "").slice(-10);
+      if (pid) byId.set(pid, (byId.get(pid) || 0) + 1);
+      if (ph.length === 10) byPhone.set(ph, (byPhone.get(ph) || 0) + 1);
+    });
+    return { byId, byPhone };
+  }, [enquiries]);
+
+  const getPatientPendingApptCount = (p) => {
+    if (!p) return 0;
+    const pid = String(p.patientId || "").trim().toUpperCase();
+    const ph = String(p.phone || "").replace(/\D/g, "").slice(-10);
+    const byIdCount = pid ? (pendingApptsByPatient.byId.get(pid) || 0) : 0;
+    const byPhCount = ph.length === 10 ? (pendingApptsByPatient.byPhone.get(ph) || 0) : 0;
+    return Math.max(byIdCount, byPhCount);
+  };
 
   // ================= REAL-TIME CLOUD AUTO-SYNC (100% Live Google Sheets Single Source of Truth) =================
   useEffect(() => {
@@ -3698,9 +3732,9 @@ _(Saved in patient clinic records)_`;
           <button className={activeTab === "enquiries" ? "active" : ""} onClick={() => { selectDoctorTab("enquiries"); fetchEnquiries(true); }}>
             <span className="nav-tab-desktop">📩 6. Online Bookings</span>
             <span className="nav-tab-mobile">📩 Bookings</span>
-            {enquiries.filter(e => e.status !== "Hidden" && e.status !== "Hidden / Spam" && e.status !== "Completed" && !isEnquiryEnrolled(e)).length > 0 && (
+            {enquiries.filter(e => isWebsiteConsultationLead(e) && e.status !== "Hidden" && e.status !== "Hidden / Spam" && e.status !== "Completed" && !isEnquiryEnrolled(e)).length > 0 && (
               <span className="enq-badge">
-                {enquiries.filter(e => e.status !== "Hidden" && e.status !== "Hidden / Spam" && e.status !== "Completed" && !isEnquiryEnrolled(e)).length}
+                {enquiries.filter(e => isWebsiteConsultationLead(e) && e.status !== "Hidden" && e.status !== "Hidden / Spam" && e.status !== "Completed" && !isEnquiryEnrolled(e)).length}
               </span>
             )}
           </button>
@@ -3886,7 +3920,7 @@ _(Saved in patient clinic records)_`;
                 <div className="card-icon-bubble purple">📩</div>
                 <strong className="card-title">Online Bookings</strong>
                 <span className="card-count-badge purple">
-                  {enquiries.filter(e => e.status !== "Hidden" && e.status !== "Hidden / Spam" && !isEnquiryEnrolled(e)).length} Leads
+                  {enquiries.filter(e => isWebsiteConsultationLead(e) && e.status !== "Hidden" && e.status !== "Hidden / Spam" && e.status !== "Completed" && !isEnquiryEnrolled(e)).length} Leads
                 </span>
               </div>
 
@@ -5233,6 +5267,7 @@ _(Saved in patient clinic records)_`;
                   {filteredPatients.map(p => {
                     const isWaiting = isWaitingPatient(p);
                     const isCompleted = (p.status || "").toLowerCase().includes("complete");
+                    const pendingReqCount = getPatientPendingApptCount(p);
 
                     return (
                       <tr
@@ -5244,7 +5279,21 @@ _(Saved in patient clinic records)_`;
                           openPatientProfile(p.patientId);
                         }}
                       >
-                        <td><span className="patient-id-badge">{p.patientId}</span></td>
+                        <td>
+                          <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
+                            <span className="patient-id-badge">{p.patientId}</span>
+                            {pendingReqCount > 0 && (
+                              <button
+                                type="button"
+                                className="patient-appt-blink-badge"
+                                onClick={(ev) => { ev.stopPropagation(); openPatientProfile(p.patientId); }}
+                                title="New appointment request — click to open & respond"
+                              >
+                                🔔 {pendingReqCount}
+                              </button>
+                            )}
+                          </div>
+                        </td>
                         <td><strong>{p.name}</strong></td>
                         <td>{p.age}y / {p.gender}</td>
                         <td>+91 {p.phone}</td>
@@ -5384,6 +5433,7 @@ _(Saved in patient clinic records)_`;
               {filteredPatients.map(p => {
                 const isWaiting = isWaitingPatient(p);
                 const isCompleted = (p.status || "").toLowerCase().includes("complete");
+                const pendingReqCount = getPatientPendingApptCount(p);
 
                 return (
                   <article
@@ -5397,7 +5447,19 @@ _(Saved in patient clinic records)_`;
                   >
                     <div className="mobile-patient-top">
                       <div>
-                        <span className="patient-id-badge">{p.patientId}</span>
+                        <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap", marginBottom: "2px" }}>
+                          <span className="patient-id-badge">{p.patientId}</span>
+                          {pendingReqCount > 0 && (
+                            <button
+                              type="button"
+                              className="patient-appt-blink-badge"
+                              onClick={(ev) => { ev.stopPropagation(); openPatientProfile(p.patientId); }}
+                              title="Pending appointment request — tap to respond"
+                            >
+                              🔔 {pendingReqCount} Req
+                            </button>
+                          )}
+                        </div>
                         <h3 className="mobile-patient-name" style={{ color: "#0f172a" }}>{p.name || p.patientName || "Patient"}</h3>
                         <p className="mobile-patient-sub" style={{ color: "#0f172a" }}>{p.age}y • {p.gender} • +91 {p.phone}</p>
                       </div>
@@ -5656,14 +5718,15 @@ _(Saved in patient clinic records)_`;
           <div className="enquiries-view">
             <div className="section-header-row enquiries-modern-banner">
               {(() => {
-                const activeCount = enquiries.filter(e => e.status !== "Hidden" && e.status !== "Hidden / Spam" && e.status !== "Completed" && !isEnquiryEnrolled(e)).length;
+                const firstTimeLeads = enquiries.filter(e => isWebsiteConsultationLead(e));
+                const activeCount = firstTimeLeads.filter(e => e.status !== "Hidden" && e.status !== "Hidden / Spam" && e.status !== "Completed" && !isEnquiryEnrolled(e)).length;
                 return (
                   <div className="enq-banner-copy">
-                    <span className="enq-banner-eyebrow">LIVE PATIENT PIPELINE • GOOGLE SHEET SYNCED</span>
+                    <span className="enq-banner-eyebrow">FIRST-TIME ONLINE BOOKING LEADS • GOOGLE SHEET SYNCED</span>
                     <h2>Website Consultation Leads</h2>
                     <div className="enq-banner-counts">
                       <span className="enq-count-pill active">{activeCount} Active</span>
-                      <span className="enq-count-pill total">{enquiries.length} Total</span>
+                      <span className="enq-count-pill total">{firstTimeLeads.length} Total</span>
                     </div>
                   </div>
                 );
@@ -5694,10 +5757,11 @@ _(Saved in patient clinic records)_`;
             {/* Segmented Leads Navigation Sub-Tabs */}
             <div className="enquiry-subtabs-bar">
               {(() => {
-                const activeCount = enquiries.filter(e => e.status !== "Hidden" && e.status !== "Hidden / Spam" && e.status !== "Completed" && !isEnquiryEnrolled(e)).length;
-                const convertedCount = enquiries.filter(e => isEnquiryEnrolled(e) || e.status === "Completed").length;
-                const hiddenCount = enquiries.filter(e => e.status === "Hidden" || e.status === "Hidden / Spam").length;
-                const allCount = enquiries.length;
+                const firstTimeLeads = enquiries.filter(e => isWebsiteConsultationLead(e));
+                const activeCount = firstTimeLeads.filter(e => e.status !== "Hidden" && e.status !== "Hidden / Spam" && e.status !== "Completed" && !isEnquiryEnrolled(e)).length;
+                const convertedCount = firstTimeLeads.filter(e => isEnquiryEnrolled(e) || e.status === "Completed").length;
+                const hiddenCount = firstTimeLeads.filter(e => e.status === "Hidden" || e.status === "Hidden / Spam").length;
+                const allCount = firstTimeLeads.length;
                 return (
                   <>
                     <button
@@ -5751,6 +5815,7 @@ _(Saved in patient clinic records)_`;
             {/* Clean, Separated Cards Grid */}
             {(() => {
               const filteredLeads = enquiries.filter(e => {
+                if (!isWebsiteConsultationLead(e)) return false;
                 const isHidden = e.status === "Hidden" || e.status === "Hidden / Spam";
                 const isConverted = isEnquiryEnrolled(e) || e.status === "Completed";
 
@@ -8582,12 +8647,19 @@ _(Saved in patient clinic records)_`;
               {/* Patient Requested Appointments & Online Bookings */}
               {(() => {
                 const cleanSelectedPhone = String(selectedPatient.phone || "").replace(/\D/g, "").slice(-10);
+                const statusPriority = (st) => {
+                  const s = String(st || "").trim().toLowerCase();
+                  if (s === "pending approval" || s === "pending" || s === "requested") return 0;
+                  if (s === "approved" || s === "confirmed" || s === "booked") return 1;
+                  if (s === "rejected" || s === "doctor not available" || s === "cancelled") return 2;
+                  return 3;
+                };
                 const patientApts = (enquiries || []).filter(
                   (a) =>
                     a.linkedPatientId === selectedPatient.patientId ||
                     a.patientId === selectedPatient.patientId ||
                     (cleanSelectedPhone && a.phone && String(a.phone).replace(/\D/g, "").slice(-10) === cleanSelectedPhone)
-                );
+                ).slice().sort((a, b) => statusPriority(a.status) - statusPriority(b.status));
                 if (patientApts.length === 0) return null;
                 return (
                   <div
@@ -8604,11 +8676,23 @@ _(Saved in patient clinic records)_`;
                       <strong style={{ fontSize: "14px", color: "#0f172a" }}>
                         🗓️ Online Visit Bookings &amp; Appointment Requests ({patientApts.length})
                       </strong>
-                      <span style={{ fontSize: "12px", color: "#64748b" }}>
-                        Approve, complete, or reject patient requests
+                      <span style={{ fontSize: "11.5px", color: "#475569", fontWeight: "600" }}>
+                        {patientApts.length > 2 ? "Scroll inside box to view all" : "Approve, complete, reject, or revoke"}
                       </span>
                     </div>
-                    <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+                    <div
+                      className="patient-profile-appts-scroll"
+                      style={{
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: "10px",
+                        maxHeight: "340px",
+                        overflowY: "auto",
+                        overscrollBehavior: "contain",
+                        WebkitOverflowScrolling: "touch",
+                        paddingRight: "4px"
+                      }}
+                    >
                       {patientApts.map((apt, idx) => {
                         const aptId = apt.id || apt.enquiryId || `apt-${idx}`;
                         const aptDate = cleanDateOnly(apt.appointmentDate || apt.date);
@@ -8782,26 +8866,77 @@ _(Saved in patient clinic records)_`;
                                   </button>
                                 </>
                               )}
-                              {isRejected && selectedPatient.phone && (
-                                <a
-                                  href={getAppointmentWhatsAppUrl({ name: selectedPatient.name, phone: selectedPatient.phone, date: aptDate, time: aptTime, rejectionReason: apt.rejectionReason || "Doctor Not Available on Selected Date" }, "rejected")}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  style={{
-                                    display: "inline-flex",
-                                    alignItems: "center",
-                                    gap: "4px",
-                                    background: "#16a34a",
-                                    color: "#ffffff",
-                                    fontSize: "12px",
-                                    fontWeight: "800",
-                                    padding: "6px 12px",
-                                    borderRadius: "7px",
-                                    textDecoration: "none"
-                                  }}
-                                >
-                                  💬 Send Rejection on WhatsApp
-                                </a>
+                              {isRejected && (
+                                <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", alignItems: "center", width: "100%" }}>
+                                  <button
+                                    type="button"
+                                    className="appt-revoke-approve-btn"
+                                    onClick={() => openTimingApprovalModal({ id: aptId, appointmentId: aptId, enquiryId: aptId, appointmentDate: aptDate, date: aptDate, time: aptTime, name: selectedPatient.name, phone: selectedPatient.phone, patientId: selectedPatient.patientId, service: apt.service || apt.reason || apt.painArea })}
+                                    style={{
+                                      background: "#16a34a",
+                                      color: "#ffffff",
+                                      border: "none",
+                                      padding: "6px 12px",
+                                      borderRadius: "7px",
+                                      fontSize: "12px",
+                                      fontWeight: "800",
+                                      cursor: "pointer",
+                                      boxShadow: "0 2px 6px rgba(22, 163, 74, 0.25)"
+                                    }}
+                                  >
+                                    ✅ Revoke &amp; Approve
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="appt-revoke-pending-btn"
+                                    onClick={async () => {
+                                      setEnquiries((prev) =>
+                                        prev.map((e) =>
+                                          (String(e.id) === String(aptId) || String(e.enquiryId) === String(aptId) || (e.appointmentId && String(e.appointmentId) === String(aptId)))
+                                            ? { ...e, status: "Pending Approval", rejectionReason: "" }
+                                            : e
+                                        )
+                                      );
+                                      setLeadActionToast(`↩️ Rejection revoked for ${aptDate}. Status moved back to Pending.`);
+                                      setTimeout(() => setLeadActionToast(""), 3500);
+                                      await api.updateEnquiryStatus(aptId, "Pending Approval", selectedPatient.patientId, aptTime, "");
+                                      fetchEnquiries();
+                                    }}
+                                    style={{
+                                      background: "#eff6ff",
+                                      color: "#1d4ed8",
+                                      border: "1.5px solid #93c5fd",
+                                      padding: "6px 11px",
+                                      borderRadius: "7px",
+                                      fontSize: "12px",
+                                      fontWeight: "800",
+                                      cursor: "pointer"
+                                    }}
+                                  >
+                                    ↩️ Revoke to Pending
+                                  </button>
+                                  {selectedPatient.phone && (
+                                    <a
+                                      href={getAppointmentWhatsAppUrl({ name: selectedPatient.name, phone: selectedPatient.phone, date: aptDate, time: aptTime, rejectionReason: apt.rejectionReason || "Doctor Not Available on Selected Date" }, "rejected")}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      style={{
+                                        display: "inline-flex",
+                                        alignItems: "center",
+                                        gap: "4px",
+                                        background: "#0f766e",
+                                        color: "#ffffff",
+                                        fontSize: "12px",
+                                        fontWeight: "800",
+                                        padding: "6px 12px",
+                                        borderRadius: "7px",
+                                        textDecoration: "none"
+                                      }}
+                                    >
+                                      💬 Send Rejection on WhatsApp
+                                    </a>
+                                  )}
+                                </div>
                               )}
                             </div>
                           </div>
@@ -11020,8 +11155,8 @@ _(Saved in patient clinic records)_`;
   >
     <span className="nav-icon-4">☰</span>
     <span className="nav-label-4">More</span>
-    {(enquiries.filter(e => e.status !== "Hidden" && e.status !== "Hidden / Spam" && !isEnquiryEnrolled(e)).length + todayExpectedList.length) > 0 && (
-      <span className="bottom-nav-badge orange">{enquiries.filter(e => e.status !== "Hidden" && e.status !== "Hidden / Spam" && !isEnquiryEnrolled(e)).length + todayExpectedList.length}</span>
+    {(enquiries.filter(e => isWebsiteConsultationLead(e) && e.status !== "Hidden" && e.status !== "Hidden / Spam" && !isEnquiryEnrolled(e)).length + todayExpectedList.length + doctorNotifications.filter(n => n.kind === "appointment").length) > 0 && (
+      <span className="bottom-nav-badge orange">{enquiries.filter(e => isWebsiteConsultationLead(e) && e.status !== "Hidden" && e.status !== "Hidden / Spam" && !isEnquiryEnrolled(e)).length + todayExpectedList.length + doctorNotifications.filter(n => n.kind === "appointment").length}</span>
     )}
   </button>
 </nav>

@@ -958,6 +958,8 @@ function handleDoctorUpdateEnquiryStatus(ss, data) {
         eSheet.getRange(rNum, 12).setValue("REASON:" + rejectionReason);
       } else if (confirmedTime) {
         eSheet.getRange(rNum, 12).setValue("TIME:" + confirmedTime);
+      } else {
+        eSheet.getRange(rNum, 12).setValue("");
       }
       eSheet.getRange(rNum, 14).setValue(new Date().toISOString());
       logAudit("DOCTOR", AUTHORIZED_DOCTOR_EMAIL, "UPDATE_ENQUIRY_STATUS", targetId + "->" + nextStatus, "OK");
